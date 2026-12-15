@@ -1,0 +1,4 @@
+interface:
+  display_name: "我的设计偏好"
+  short_description: "用克制的层次、自然的动效和细致的交互，让产品既有生命力又适合长时间使用"
+  default_prompt: "请用 $my-design 评审这个界面，找出最影响质感和情绪的细节，给出适合这个产品的改进方案。"
