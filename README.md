@@ -1,4 +1,4 @@
-# Pulse 3.1 · 有机生命
+# Pulse 3.1.1 · 有机生命
 
 Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、TypeScript 和 Three.js 编译后随 EXE 一同分发，在浏览器里直接运行。
 
@@ -12,12 +12,12 @@ Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、
 
 ## 独立预览
 
-本分支 `codex/organic` 从 Pulse 3.0 融合版的 `3a7c5a1` 创建。在本工作目录执行 `pnpm package` 会生成 [Windows x64 部署包](dist/Pulse-3.1.0-organic-windows-x64.zip) 和 [SHA-256 文件](dist/Pulse-3.1.0-organic-windows-x64.zip.sha256)。包中不含采样数据、访问凭据或项目源码。
+本分支 `codex/organic` 从 Pulse 3.0 融合版的 `3a7c5a1` 创建。在本工作目录执行 `pnpm package` 会生成 [Windows x64 部署包](dist/Pulse-3.1.1-organic-windows-x64.zip) 和 [SHA-256 文件](dist/Pulse-3.1.1-organic-windows-x64.zip.sha256)。包中不含采样数据、访问凭据或项目源码。
 
 在项目根目录运行以下命令后打开 [有机生命本机预览](http://127.0.0.1:9617/)。
 
 ```powershell
-.\dist\Pulse-3.1.0-organic-windows-x64\Pulse.exe -no-open -listen 127.0.0.1:9617 -data output\preview-organic-history
+.\dist\Pulse-3.1.1-organic-windows-x64\Pulse.exe -no-open -listen 127.0.0.1:9617 -data output\preview-organic-history
 ```
 
 关闭浏览器后预览程序继续采集，运行对应版本目录中的 `Stop-Preview.cmd` 可以停止它。该命令使用独立的本机端口与数据目录，已有的本机预览和远端正式服务可继续运行。三版共用正式服务名 `PulseMonitor`，并排体验时只需运行预览。

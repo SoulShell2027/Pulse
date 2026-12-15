@@ -552,7 +552,6 @@
     width: 100%;
     max-width: 100%;
     border-radius: 28px 28px 0 0;
-    padding-bottom: env(safe-area-inset-bottom);
     max-height: 90dvh;
   }
   dialog[open] {
@@ -569,7 +568,10 @@
     }
   }
   .dialog-body {
-    padding: 15px 20px 26px;
+    --dialog-inset: 20px;
+  }
+  .dialog-body > header {
+    padding-block: 14px 9px;
   }
 }
 @media (max-width: 596px) {

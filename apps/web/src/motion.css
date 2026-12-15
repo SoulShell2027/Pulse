@@ -769,6 +769,7 @@ dialog.leaving::backdrop {
 }
 dialog .dialog-body {
   --accent: inherit;
+  border-radius: inherit;
   background-color: var(--panel);
 }
 .dialog-body .device-image .gpu-art {
@@ -1034,9 +1035,6 @@ dialog .dialog-body {
     height: 34px;
   }
 }
-.dialog-body:not(:has(.device-image)) header {
-  background: transparent;
-}
 :root[data-page='history'] .chart-line,
 .dialog-body .chart-line,
 .primary .chart-line {
@@ -1062,11 +1060,6 @@ dialog .dialog-body {
   from {
     opacity: 0.15;
     transform: translateY(8px) scale(0.995);
-  }
-}
-@media (max-height: 640px) {
-  .dialog-body:not(:has(.device-image)) header {
-    background: var(--panel);
   }
 }
 

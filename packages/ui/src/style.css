@@ -62,7 +62,7 @@
   border-radius: 21px;
   padding: 7px;
   min-width: 198px;
-  max-height: min(62dvh, 480px);
+  max-height: min(var(--menu-room, 100dvh), var(--menu-limit, min(62dvh, 480px)));
   overflow: auto;
   overscroll-behavior: contain;
   animation: appear 0.2s var(--ease);
@@ -76,6 +76,13 @@
 .menu.right {
   right: 0;
   transform-origin: top right;
+}
+.menu.glass[data-up] {
+  inset-block: auto calc(100% + 10px);
+  transform-origin: left bottom;
+}
+.menu.right[data-up] {
+  transform-origin: right bottom;
 }
 .menu-item {
   padding: 9px 12px;
@@ -200,6 +207,7 @@ dialog {
   color: var(--ink);
   padding: 0;
   box-shadow: var(--floating);
+  overflow: hidden;
   max-height: 88dvh;
   overscroll-behavior: contain;
 }
@@ -215,18 +223,50 @@ dialog::backdrop {
   -webkit-backdrop-filter: blur(7px);
 }
 .dialog-body {
-  padding: 24px 28px 30px;
+  --dialog-inset: 28px;
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+  border-radius: inherit;
+  overflow: hidden;
 }
 .dialog-body > header {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
-  position: sticky;
-  top: 0;
-  z-index: 4;
-  background: var(--panel);
-  margin: -9px 0 10px;
-  padding: 8px 0;
+  padding: 22px var(--dialog-inset) 12px;
+  gap: 12px;
+}
+.dialog-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-inline-end: 4px;
+  scroll-padding-block: 14px 24px;
+  outline-offset: -4px;
+  border-radius: 0 0 20px 20px;
+}
+.dialog-content {
+  padding: 6px var(--dialog-inset) calc(var(--dialog-inset) + env(safe-area-inset-bottom));
+  padding-inline-end: max(4px, calc(var(--dialog-inset) - 4px - var(--gutter, 0px)));
+}
+@media (forced-colors: none) and (prefers-contrast: no-preference) {
+  .dialog-scroll[data-above] {
+    --fade-start: 14px;
+  }
+  .dialog-scroll[data-below] {
+    --fade-end: 24px;
+  }
+  .dialog-scroll:is([data-above], [data-below]) {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black var(--fade-start, 0px),
+      black calc(100% - var(--fade-end, 0px)),
+      transparent
+    );
+  }
 }
 .dismiss {
   height: 36px;
@@ -245,5 +285,71 @@ dialog::backdrop {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Keep native scrolling, hit testing, and keyboard access. Only paint the thumb. */
+@property --scroll-strength {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 34%;
+}
+html {
+  scrollbar-gutter: stable;
+}
+@media (any-pointer: fine) and (forced-colors: none) and (prefers-contrast: no-preference) {
+  :where(html, .dialog-scroll, .menu.glass) {
+    --scroll-ink: color-mix(in srgb, var(--secondary) 82%, var(--aqua, var(--blue)));
+    --scroll-strength: 34%;
+  }
+  .dialog-scroll {
+    --scroll-strength: 22%;
+    transition: --scroll-strength 360ms ease-out;
+  }
+  .dialog-scroll:is([data-scrolling], :focus-visible) {
+    --scroll-strength: 53%;
+    transition-duration: 110ms;
+  }
+  @supports selector(::-webkit-scrollbar) {
+    :where(html, .dialog-scroll, .menu.glass)::-webkit-scrollbar {
+      width: 12px;
+      height: 12px;
+      background: transparent;
+    }
+    :where(html, .dialog-scroll, .menu.glass)::-webkit-scrollbar-button {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+    :where(html, .dialog-scroll, .menu.glass)::-webkit-scrollbar-track {
+      background: transparent;
+      margin-block: 10px;
+    }
+    .dialog-scroll::-webkit-scrollbar-track {
+      margin-block: 6px 20px;
+    }
+    .menu.glass::-webkit-scrollbar-track {
+      margin-block: 16px;
+    }
+    :where(html, .dialog-scroll, .menu.glass)::-webkit-scrollbar-thumb {
+      min-height: 36px;
+      border-radius: 99px;
+      border: 4px solid transparent;
+      background-clip: padding-box;
+      background-color: color-mix(in srgb, var(--scroll-ink) var(--scroll-strength), transparent);
+    }
+    :where(html, .dialog-scroll, .menu.glass)::-webkit-scrollbar-thumb:hover {
+      border-width: 3px;
+      background-color: color-mix(in srgb, var(--scroll-ink) 64%, transparent);
+    }
+    :where(html, .dialog-scroll, .menu.glass)::-webkit-scrollbar-thumb:active {
+      background-color: color-mix(in srgb, var(--scroll-ink) 82%, transparent);
+    }
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    :where(html, .dialog-scroll, .menu.glass) {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in srgb, var(--scroll-ink) 62%, transparent) transparent;
+    }
   }
 }

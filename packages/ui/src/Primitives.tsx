@@ -54,8 +54,33 @@ export function Popover({
 }) {
   const [open, setOpen] = useState(false),
     wrap = useRef<HTMLDivElement>(null),
+    menu = useRef<HTMLDivElement>(null),
     toggle = useRef<HTMLButtonElement>(null),
     id = useId()
+  useLayoutEffect(() => {
+    if (!open) return
+    const anchor = wrap.current!,
+      list = menu.current!
+    // The page reserves its sticky toolbar and mobile navigation in scroll-padding.
+    function place() {
+      const bounds = anchor.getBoundingClientRect()
+      const style = getComputedStyle(document.documentElement)
+      const top = parseFloat(style.scrollPaddingTop) || 0
+      const bottom = parseFloat(style.scrollPaddingBottom) || 0
+      const below = innerHeight - bottom - bounds.bottom - 10
+      const above = bounds.top - top - 10
+      const up = below < list.scrollHeight && above > below
+      list.toggleAttribute('data-up', up)
+      list.style.setProperty('--menu-room', Math.max(0, Math.floor(up ? above : below)) + 'px')
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, { passive: true })
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place)
+    }
+  }, [open])
   useEffect(() => {
     if (!open) return
     const close = (e: Event) => {
@@ -102,6 +127,7 @@ export function Popover({
       {open && (
         <div
           id={id}
+          ref={menu}
           className={'menu glass ' + align}
           onKeyDown={(e) => {
             if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
@@ -125,6 +151,37 @@ export function Popover({
     </div>
   )
 }
+// Keep the content aligned to the title with either classic or overlay scrollbars.
+function observeScrollArea(area: HTMLDivElement) {
+  let timer = 0
+  function edges() {
+    const range = area.scrollHeight - area.clientHeight
+    area.toggleAttribute('data-above', area.scrollTop > 1)
+    area.toggleAttribute('data-below', area.scrollTop < range - 1)
+  }
+  function measure() {
+    area.style.setProperty('--gutter', area.offsetWidth - area.clientWidth + 'px')
+    area.tabIndex = area.scrollHeight > area.clientHeight ? 0 : -1
+    edges()
+  }
+  function onScroll() {
+    edges()
+    area.toggleAttribute('data-scrolling', true)
+    window.clearTimeout(timer)
+    timer = window.setTimeout(() => area.removeAttribute('data-scrolling'), 860)
+  }
+  const observer = new ResizeObserver(measure)
+  observer.observe(area)
+  observer.observe(area.firstElementChild!)
+  area.addEventListener('scroll', onScroll, { passive: true })
+  measure()
+  return () => {
+    observer.disconnect()
+    window.clearTimeout(timer)
+    area.removeEventListener('scroll', onScroll)
+  }
+}
+
 export function Dialog({
   title,
   color = 'var(--blue)',
@@ -137,6 +194,7 @@ export function Dialog({
   close: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const viewport = useRef<HTMLDivElement>(null)
   const origin = useRef<HTMLElement | null>(null),
     leaving = useRef(false)
   function flight(d: HTMLDialogElement, reverse: boolean) {
@@ -192,8 +250,13 @@ export function Dialog({
         '.mini-card,.resource,.history-card,.allocation,tr,.band button,.vitals button',
       ) ?? trigger
     d.showModal()
+    const area = viewport.current!
+    const disconnect = observeScrollArea(area)
+    // Let Page Up/Down work immediately while preserving the close button for short dialogs.
+    if (area.tabIndex === 0) area.focus({ preventScroll: true })
     const anim = flight(d, false)
     return () => {
+      disconnect()
       anim?.cancel()
       d.close()
     }
@@ -225,7 +288,9 @@ export function Dialog({
             </svg>
           </button>
         </header>
-        {children}
+        <div className="dialog-scroll" ref={viewport} role="region" aria-label={title + '内容'}>
+          <div className="dialog-content">{children}</div>
+        </div>
       </div>
     </dialog>
   )

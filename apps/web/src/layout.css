@@ -34,7 +34,7 @@
   color: var(--muted);
 }
 .main-metric .menu {
-  max-height: min(51dvh, 380px);
+  --menu-limit: min(51dvh, 380px);
 }
 .reading {
   font-size: 3.125rem;
