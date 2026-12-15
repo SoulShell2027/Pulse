@@ -4,13 +4,15 @@ package telemetry
 // process memory is MiB, and network rates are MiB/s.
 type Metrics map[string]float64
 type GPU struct {
-	Index    int     `json:"index"`
-	Name     string  `json:"name"`
-	Driver   string  `json:"driver"`
-	Total    float64 `json:"total"`
-	Limit    float64 `json:"limit"`
-	MaxClock int     `json:"maxClock"`
-	Values   Metrics `json:"values"`
+	adapterLUID string
+	Engines     Metrics `json:"engines,omitempty"`
+	Index       int     `json:"index"`
+	Name        string  `json:"name"`
+	Driver      string  `json:"driver"`
+	Total       float64 `json:"total"`
+	Limit       float64 `json:"limit"`
+	MaxClock    int     `json:"maxClock"`
+	Values      Metrics `json:"values"`
 }
 type Disk struct {
 	Letter string  `json:"letter"`
@@ -18,21 +20,27 @@ type Disk struct {
 	Used   float64 `json:"used"`
 }
 type System struct {
-	Name    string  `json:"name"`
-	IP      string  `json:"ip"`
-	Uptime  int64   `json:"uptime"`
-	CPU     string  `json:"cpu"`
-	Threads int     `json:"threads"`
-	Total   float64 `json:"total"`
-	Disks   []Disk  `json:"disks"`
-	Values  Metrics `json:"values"`
+	Name     string    `json:"name"`
+	IP       string    `json:"ip"`
+	Uptime   int64     `json:"uptime"`
+	CPU      string    `json:"cpu"`
+	Threads  int       `json:"threads"`
+	Total    float64   `json:"total"`
+	Disks    []Disk    `json:"disks"`
+	Values   Metrics   `json:"values"`
+	Cores    []Core    `json:"cores,omitempty"`
+	Drives   []Drive   `json:"drives,omitempty"`
+	Adapters []Adapter `json:"adapters,omitempty"`
+	Sensors  []Sensor  `json:"sensors,omitempty"`
 }
 type Process struct {
-	PID    int      `json:"pid"`
-	Name   string   `json:"name"`
-	GPU    *float64 `json:"gpu"`
-	Memory float64  `json:"memory"`
-	Shared float64  `json:"shared"`
+	Engines     Metrics  `json:"engines,omitempty"`
+	IdleSeconds *int64   `json:"idleSeconds,omitempty"`
+	PID         int      `json:"pid"`
+	Name        string   `json:"name"`
+	GPU         *float64 `json:"gpu"`
+	Memory      float64  `json:"memory"`
+	Shared      float64  `json:"shared"`
 }
 type Snapshot struct {
 	Time      int64     `json:"time"`

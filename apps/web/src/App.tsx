@@ -20,6 +20,8 @@ import {
   Cpu,
   Info,
   Download,
+  CircuitBoard,
+  Telescope,
 } from 'lucide-react'
 import { Popover, Segment } from '@pulse/ui'
 import {
@@ -40,13 +42,23 @@ import { useRhythm, Rhythm, Mark } from './Rhythm'
 import { sceneName } from './scene/edition'
 import { Stage } from './scene/Stage'
 import { HostInfo, Processes, Resources } from './Resources'
+import { Hardware } from './Hardware'
+import { Insights } from './Insights'
 
 const nav = [
   ['overview', '概览', LayoutGrid],
+  ['hardware', '硬件', CircuitBoard],
   ['processes', '进程', ListFilter],
-  ['history', '历史趋势', ChartSpline],
+  ['history', '历史', ChartSpline],
+  ['insights', '洞察', Telescope],
 ] as const
-const titles = { overview: '算力概览', processes: '进程监控', history: '历史趋势' }
+const titles = {
+  overview: '算力概览',
+  hardware: '硬件监测',
+  processes: '进程监控',
+  history: '历史趋势',
+  insights: '运行洞察',
+}
 const themes = [
   ['system', '跟随系统', Monitor],
   ['light', '浅色', Sun],
@@ -367,6 +379,14 @@ export function App() {
                     />
                   </div>
                 </>
+              ) : page === 'hardware' ? (
+                <Hardware {...view} />
+              ) : page === 'insights' ? (
+                <Insights
+                  {...view}
+                  key={[sys?.name, gpu?.index, gpu?.name].join(':')}
+                  paused={paused || error || loading}
+                />
               ) : page === 'processes' ? (
                 <Processes data={data} />
               ) : (
@@ -402,7 +422,7 @@ export function App() {
             )}
             <footer>
               <span>
-                Pulse · {sceneName} <i /> 每 2 秒采样 <i /> 保留 24 小时
+                Pulse 4.0 · {sceneName} <i /> 每 2 秒采样 <i /> 保留 24 小时
               </span>
               <span>上次更新 {time(data.live.time)}</span>
             </footer>

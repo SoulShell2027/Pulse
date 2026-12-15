@@ -24,6 +24,21 @@ export function useMonitor(span: Span, gpu: number, delay: number, paused: boole
         if (!r.ok) throw Error()
         const data: Data = await r.json()
         if (!data.live?.time || !data.history?.points) throw Error()
+        // Normalize raw 0/1 signals once for charts and CSV. Event detection uses raw samples.
+        for (const key of ['powerCap', 'thermal'] as const) {
+          for (const g of data.live.gpus) if (g.values[key] != null) g.values[key] *= 100
+          for (const pt of data.history.points) if (pt.v[key] != null) pt.v[key] *= 100
+          const stats = data.history.stats[key]
+          if (stats) {
+            stats.min *= 100
+            stats.max *= 100
+            stats.avg *= 100
+          }
+        }
+        for (const g of data.live.gpus)
+          for (const key of ['compute', 'graphics', 'copy'] as const) {
+            if (g.engines?.[key] != null) g.values[key] = g.engines[key]
+          }
         if (!dead) {
           setFrame({ data, range: span, id: gpu })
           setError(false)

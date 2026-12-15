@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"net"
@@ -79,6 +80,23 @@ func Handler(st *history.Store, assets fs.FS, access Access, version string) htt
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Write(b)
+	})
+	mux.HandleFunc("GET /api/energy", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		from, e1 := strconv.ParseInt(q.Get("from"), 10, 64)
+		to, e2 := strconv.ParseInt(q.Get("to"), 10, 64)
+		index, e3 := strconv.Atoi(q.Get("gpu"))
+		if e1 != nil || e2 != nil || e3 != nil || index < 0 || index > 31 || from <= 0 || to <= from || to-from > history.Day.Milliseconds() {
+			http.Error(w, "invalid interval", 400)
+			return
+		}
+		measurement, ok := st.Measure(from, to, index)
+		if !ok {
+			http.Error(w, "no data for GPU", 404)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(measurement)
 	})
 	mux.HandleFunc("GET /api/", http.NotFound)
 	files := http.FileServer(http.FS(assets))

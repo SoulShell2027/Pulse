@@ -1,19 +1,22 @@
 package telemetry
 
 import (
-	"golang.org/x/sys/windows"
 	"time"
 	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
 
 // The Windows display driver ships NVML. Load only from System32; no toolkit,
 // user scripts, background nvidia-smi process or cgo is required.
 type nvidia struct {
-	dll     *windows.LazyDLL
-	funcs   map[string]*windows.LazyProc
-	driver  string
-	ready   bool
-	nextTry time.Time
+	dll             *windows.LazyDLL
+	funcs           map[string]*windows.LazyProc
+	driver          string
+	ready           bool
+	nextTry         time.Time
+	adapters        map[pciAddress]string
+	refreshAdapters time.Time
 }
 
 func (n *nvidia) proc(name string) *windows.LazyProc {
@@ -45,7 +48,9 @@ func (n *nvidia) init() bool {
 		return false
 	}
 	n.nextTry = time.Now().Add(30 * time.Second)
-	n.dll = windows.NewLazySystemDLL("nvml.dll")
+	if n.dll == nil {
+		n.dll = windows.NewLazySystemDLL("nvml.dll")
+	}
 	n.funcs = map[string]*windows.LazyProc{}
 	if !n.call("Init_v2") {
 		return false
@@ -61,6 +66,7 @@ func (n *nvidia) close() {
 	if n.ready {
 		n.call("Shutdown")
 		n.ready = false
+		n.refreshAdapters = time.Time{}
 	}
 }
 func (n *nvidia) read() []GPU {
@@ -72,6 +78,10 @@ func (n *nvidia) read() []GPU {
 	if !n.call("DeviceGetCount_v2", uintptr(unsafe.Pointer(&count))) || count == 0 {
 		n.close()
 		return result
+	}
+	if now := time.Now(); !now.Before(n.refreshAdapters) {
+		n.adapters = windowsAdapters()
+		n.refreshAdapters = now.Add(time.Minute)
 	}
 	for i := range min(count, 32) {
 		var handle uintptr
@@ -127,6 +137,8 @@ func (n *nvidia) read() []GPU {
 		if n.call("DeviceGetPerformanceState", handle, uintptr(unsafe.Pointer(&x))) && x <= 15 {
 			g.Values["pstate"] = float64(x)
 		}
+		g.adapterLUID = n.adapterLUID(handle)
+		n.readDetails(handle, g.Values)
 		result = append(result, g)
 	}
 	if len(result) == 0 {

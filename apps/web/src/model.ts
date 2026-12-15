@@ -18,8 +18,19 @@ export const ranges = [
   ['24h', '24 小时'],
 ] as const
 export type Span = (typeof ranges)[number][0]
-export type Page = 'overview' | 'processes' | 'history'
+export type Page = 'overview' | 'hardware' | 'processes' | 'history' | 'insights'
 export type Metric = keyof typeof metrics
+function extra(
+  title: string,
+  unit: string,
+  Icon: typeof Activity,
+  hue: string,
+  places: number,
+  info: string,
+  scale = 1,
+) {
+  return { title, unit, color: 'var(--' + hue + ')', Icon, places, info, scale }
+}
 export const metrics = {
   gpu: {
     title: 'GPU 利用率',
@@ -120,31 +131,191 @@ export const metrics = {
     scale: 0.1,
     info: '物理以太网和无线网卡的合计发送速率。',
   },
+  compute: extra(
+    '计算引擎',
+    '%',
+    Cpu,
+    'blue',
+    1,
+    'Windows 报告的计算引擎忙碌时间。不同引擎可以同时工作。',
+  ),
+  graphics: extra(
+    '3D 引擎',
+    '%',
+    ChartNoAxesColumn,
+    'cyan',
+    1,
+    '部分通用计算也可能由驱动调度到 3D 引擎。',
+  ),
+  copy: extra('复制引擎', '%', ArrowDown, 'violet', 1, '显卡复制引擎用于搬运数据，百分比表示活动时间。'),
+  encode: extra('视频编码', '%', Activity, 'green', 1, '由 NVIDIA 驱动报告的视频编码器利用率。'),
+  decode: extra('视频解码', '%', Activity, 'orange', 1, '由 NVIDIA 驱动报告的视频解码器利用率。'),
+  memClock: extra('显存频率', 'MHz', MemoryStick, 'violet', 0, '显存的当前时钟频率。', 100),
+  smClock: extra('计算频率', 'MHz', Gauge, 'blue', 0, '流式多处理器的时钟频率。', 100),
+  videoClock: extra('视频频率', 'MHz', Gauge, 'cyan', 0, '视频引擎的当前时钟频率。', 100),
+  pcieRx: extra('PCIe 接收', 'MiB/s', ArrowDown, 'green', 2, '显卡通过 PCIe 总线接收数据的速率。'),
+  pcieTx: extra('PCIe 发送', 'MiB/s', ArrowUp, 'orange', 2, '显卡通过 PCIe 总线发送数据的速率。'),
+  instant: extra(
+    '瞬时功耗',
+    'W',
+    Zap,
+    'green',
+    1,
+    '驱动返回的显卡瞬时功耗。与可能经过时间平均的常规功耗读数分开显示。',
+  ),
+  memTemp: extra('显存温度', '°C', Thermometer, 'orange', 0, '显存温度，仅在设备提供读数时显示。'),
+  powerCap: extra(
+    '功耗限频',
+    '%',
+    Zap,
+    'orange',
+    0,
+    '触发功耗限制时为 100%，未触发为 0%。汇总点显示触发采样的比例。',
+  ),
+  thermal: extra(
+    '温度限频',
+    '%',
+    Thermometer,
+    'orange',
+    0,
+    '触发温度限制时为 100%，未触发为 0%。汇总点显示触发采样的比例。',
+  ),
+  cpuMHz: extra(
+    'CPU 频率',
+    'MHz',
+    Gauge,
+    'blue',
+    0,
+    'Windows 性能计数器报告的频率，部分平台仅提供标称频率。',
+    100,
+  ),
+  cpuUtility: extra(
+    'CPU 性能利用率',
+    '%',
+    Activity,
+    'cyan',
+    1,
+    '以标称频率为基准的处理器工作量，睿频时可能高于 100%。',
+  ),
+  cpuTemp: extra('CPU 温度', '°C', Thermometer, 'orange', 1, '硬件传感器提供的处理器温度。'),
+  cpuPower: extra('CPU 封装功耗', 'W', Zap, 'green', 1, 'CPU 封装功耗，不包含显卡和机箱其他设备。'),
+  available: extra('可用内存', 'GiB', MemoryStick, 'green', 2, '可供新分配的物理内存。'),
+  commit: extra(
+    '已提交内存',
+    'GiB',
+    MemoryStick,
+    'violet',
+    2,
+    'Windows 已承诺以物理内存或分页文件支持的内存量。',
+  ),
+  commitLimit: extra('提交上限', 'GiB', MemoryStick, 'cyan', 2, '系统当前允许提交的内存总量。'),
+  cache: extra('缓存内存', 'GiB', MemoryStick, 'blue', 2, 'Windows 系统缓存占用量。'),
+  pagesIn: extra('页面读入', '页/秒', ArrowDown, 'orange', 0, '为解决硬页面错误而从磁盘读入的页面数。'),
+  read: extra('磁盘读取', 'MiB/s', ArrowDown, 'blue', 2, '所有物理磁盘的总读取速率。'),
+  write: extra('磁盘写入', 'MiB/s', ArrowUp, 'orange', 2, '所有物理磁盘的总写入速率。'),
+  iops: extra('磁盘操作', 'IOPS', Activity, 'green', 0, '所有物理磁盘每秒完成的读写操作次数。'),
+  latency: extra('磁盘响应', 'ms', Gauge, 'cyan', 2, '物理磁盘完成一次读写操作的平均时间。'),
+  queue: extra('磁盘队列', '项', ChartNoAxesColumn, 'violet', 1, '当前正在处理或等待完成的磁盘请求数。'),
 }
 export const keys = Object.keys(metrics) as Metric[]
-type Values = Partial<Record<Metric | 'pstate' | 'reserved' | 'free', number>>
+export type Engine = 'compute' | 'graphics' | 'copy' | 'encode' | 'decode'
+export const engines: Engine[] = ['compute', 'graphics', 'copy', 'encode', 'decode']
+export type EngineValues = Partial<Record<Engine, number>>
+type Extra =
+  | 'pstate'
+  | 'reserved'
+  | 'free'
+  | 'pcieGen'
+  | 'pcieGenMax'
+  | 'pcieWidth'
+  | 'pcieWidthMax'
+  | 'powerCapSec'
+  | 'thermalSec'
+  | 'hwThermalSec'
+  | 'ecc'
+  | 'eccCorrected'
+  | 'eccUncorrected'
+  | 'fanRPM'
+  | 'encoderSessions'
+  | 'encoderFPS'
+  | 'encoderLatency'
+  | 'average'
+  | 'energyWh'
+  | 'powerBrake'
+  | 'powerBrakeSec'
+  | 'computeContexts'
+  | 'graphicsContexts'
+type Values = Partial<Record<Metric | Extra, number>>
+export type Incident = {
+  kind: 'hot' | 'lowVram' | 'powerCap' | 'thermal' | 'gap'
+  start: number
+  end: number
+  value: number
+  active: boolean
+}
+export type InsightsData = {
+  energyWh?: number
+  energySec: number
+  todayWh?: number
+  todaySec: number
+  idleWh?: number
+  idleEnergySec: number
+  classifiedWh?: number
+  idleSec: number
+  busySec: number
+  loadSec: number
+  hours: { t: number; label: string; date: string; wh: number; sec: number }[]
+  events: Incident[]
+}
+export type Drive = {
+  id: number
+  name: string
+  model?: string
+  health?: string
+  values: Partial<
+    Record<'read' | 'write' | 'iops' | 'latency' | 'queue' | 'temp' | 'wear' | 'hours', number>
+  >
+}
+export type Adapter = {
+  name: string
+  values: Partial<Record<'rx' | 'tx' | 'rxTotal' | 'txTotal' | 'rxLink' | 'txLink', number>>
+}
 export type GPU = {
   name: string
   index: number
   driver: string
   total: number
+  engines?: EngineValues
   maxClock: number
   limit: number
   values: Values
 }
-export type Proc = { pid: number; name: string; gpu: number | null; memory: number; shared: number }
+export type Proc = {
+  pid: number
+  name: string
+  gpu: number | null
+  memory: number
+  shared: number
+  engines?: EngineValues
+  idleSeconds?: number
+}
 export type Sys = {
   name: string
   ip: string
   uptime: number
   cpu: string
   threads: number
+  cores?: { id: string; load?: number; mhz?: number }[]
+  drives?: Drive[]
+  adapters?: Adapter[]
+  sensors?: { name: string; unit: string; value: number }[]
   total: number
   disks: { letter: string; used: number; total: number }[]
   values: Values
 }
 export type Stat = { min: number; max: number; avg: number; n: number; peakAt?: number }
 export type Series = {
+  insights?: InsightsData
   points: { t: number; v: Values }[]
   start: number
   step: number

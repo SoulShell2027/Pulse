@@ -29,6 +29,8 @@ type Reader struct {
 	last          cpuTimes
 	disks         []Disk
 	diskRead      time.Time
+	perf          hostCounters
+	aux           hostSensors
 }
 
 func New() *Reader {
@@ -41,7 +43,11 @@ func New() *Reader {
 	}
 	return c
 }
-func (r *Reader) Close() { r.nv.close(); r.pdh.close() }
+func (r *Reader) Close() {
+	r.nv.close()
+	r.pdh.close()
+	r.perf.close()
+}
 func cpuUsage(old, cur cpuTimes) (float64, bool) {
 	total := cur.kernel + cur.user
 	prev := old.kernel + old.user
@@ -61,6 +67,7 @@ func (r *Reader) system(now time.Time) System {
 	if ok, _, _ := memoryStatus.Call(uintptr(unsafe.Pointer(&mem))); ok != 0 {
 		sys.Total = float64(mem.Total) / GiB
 		m["ram"] = float64(mem.Total-mem.Available) / GiB
+		m["available"] = float64(mem.Available) / GiB
 	}
 	var c cpuTimes
 	if ok, _, _ := systemTimes.Call(uintptr(unsafe.Pointer(&c.idle)), uintptr(unsafe.Pointer(&c.kernel)), uintptr(unsafe.Pointer(&c.user))); ok != 0 {
@@ -74,7 +81,9 @@ func (r *Reader) system(now time.Time) System {
 		r.diskRead = now
 	}
 	sys.Disks = r.disks
-	r.readNetwork(now, m)
+	sys.Adapters = r.readNetwork(now, m)
+	r.perf.sample(&sys, now)
+	r.aux.update(&sys, now)
 	sys.IP = r.ip
 	return sys
 }
@@ -100,11 +109,12 @@ func readDisks() []Disk {
 	}
 	return disks
 }
-func (r *Reader) readNetwork(now time.Time, m Metrics) {
+func (r *Reader) readNetwork(now time.Time, m Metrics) []Adapter {
 	ifaces, err := net.Interfaces()
 	if err != nil {
-		return
+		return nil
 	}
+	var adapters []Adapter
 	latest := map[int]network{}
 	var rx, tx uint64
 	valid := false
@@ -138,10 +148,20 @@ func (r *Reader) readNetwork(now time.Time, m Metrics) {
 			}
 		}
 		latest[iface.Index] = network{row.InOctets, row.OutOctets}
+		stats := Metrics{"rxTotal": float64(row.InOctets) / GiB, "txTotal": float64(row.OutOctets) / GiB}
+		if row.ReceiveLinkSpeed > 0 && row.ReceiveLinkSpeed != ^uint64(0) {
+			stats["rxLink"] = float64(row.ReceiveLinkSpeed) / 1e6
+		}
+		if row.TransmitLinkSpeed > 0 && row.TransmitLinkSpeed != ^uint64(0) {
+			stats["txLink"] = float64(row.TransmitLinkSpeed) / 1e6
+		}
+		adapters = append(adapters, Adapter{Name: iface.Name, Values: stats})
 		old, ok := r.io[iface.Index]
 		if !ok || elapsed <= 0 || row.InOctets < old.rx || row.OutOctets < old.tx {
 			continue
 		}
+		stats["rx"] = float64(row.InOctets-old.rx) / elapsed / MiB
+		stats["tx"] = float64(row.OutOctets-old.tx) / elapsed / MiB
 		rx += row.InOctets - old.rx
 		tx += row.OutOctets - old.tx
 		valid = true
@@ -152,9 +172,11 @@ func (r *Reader) readNetwork(now time.Time, m Metrics) {
 	}
 	r.io = latest
 	r.seen = now
+	return adapters
 }
 func (r *Reader) Read() Snapshot {
 	now := time.Now()
-	processes, ok := r.pdh.read()
-	return Snapshot{Time: now.UnixMilli(), System: r.system(now), GPUs: r.nv.read(), Processes: processes, Counters: ok}
+	gpus := r.nv.read()
+	processes, ok := r.pdh.read(gpus)
+	return Snapshot{Time: now.UnixMilli(), System: r.system(now), GPUs: gpus, Processes: processes, Counters: ok}
 }

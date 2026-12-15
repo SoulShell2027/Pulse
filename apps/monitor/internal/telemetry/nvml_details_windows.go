@@ -1,0 +1,170 @@
+package telemetry
+
+import (
+	"math"
+	"unsafe"
+)
+
+// The driver may support only a subset of the fields on a given SKU. Check
+// every status, even if nvmlDeviceGetFieldValues itself returned success.
+// Layout of nvmlFieldValue_t for the Windows x64 ABI (nvml.h).
+type nvField struct {
+	id, scope          uint32
+	timestamp, latency int64
+	kind, status       uint32
+	raw                uint64
+}
+
+func (field nvField) number() (float64, bool) {
+	if field.status != 0 {
+		return 0, false
+	}
+	var x float64
+	switch field.kind {
+	case 0:
+		x = math.Float64frombits(field.raw)
+	case 1, 2: // unsigned int and unsigned long are both 32-bit on Windows.
+		x = float64(uint32(field.raw))
+	case 3:
+		x = float64(field.raw)
+	case 4:
+		x = float64(int64(field.raw))
+	case 5:
+		x = float64(int32(field.raw))
+	case 6:
+		x = float64(uint16(field.raw))
+	default:
+		return 0, false
+	}
+	return x, x >= 0 && x < 1<<63
+}
+
+// NVIDIA's current nvml.h uses 74, 269–271 for NVML_FI_DEV_CLOCKS_EVENT_REASON_*
+// in nanoseconds. Avoid the old 251–253 IDs now used for power smoothing.
+// Never add software and hardware throttle durations; they can overlap.
+var gpuFields = [...]struct {
+	id      uint32
+	key     string
+	divisor float64
+}{
+	{74, "powerCapSec", 1e9},
+	{269, "thermalSec", 1e9},
+	{270, "hwThermalSec", 1e9},
+	{271, "powerBrakeSec", 1e9},
+	{82, "memTemp", 1},    // NVML_FI_DEV_MEMORY_TEMP, °C
+	{185, "average", 1e3}, // GPU scope, 1 s average, mW
+	{186, "instant", 1e3},
+	{191, "energyWh", 3_600_000}, // mJ since driver was loaded
+}
+
+func (n *nvidia) fields(h uintptr, m Metrics) {
+	var fields [len(gpuFields)]nvField
+	for i, f := range gpuFields {
+		fields[i] = nvField{id: f.id, status: 1}
+	}
+	if !n.call("DeviceGetFieldValues", h, uintptr(len(fields)), uintptr(unsafe.Pointer(&fields[0]))) {
+		return
+	}
+	for i, f := range gpuFields {
+		if x, ok := fields[i].number(); ok && fields[i].id == f.id {
+			m[f.key] = x / f.divisor
+		}
+	}
+}
+
+func fillClockReasons(m Metrics, supported, active uint64) {
+	// nvmlClocksEventReasonSwPowerCap, SwThermalSlowdown |
+	// HwThermalSlowdown, and HwPowerBrakeSlowdown (external brake).
+	for _, r := range [...]struct {
+		key  string
+		mask uint64
+	}{{"powerCap", 0x04}, {"thermal", 0x20 | 0x40}, {"powerBrake", 0x80}} {
+		if active&r.mask != 0 {
+			m[r.key] = 1
+		} else if supported&r.mask != 0 {
+			m[r.key] = 0
+		}
+	}
+}
+
+func (n *nvidia) readDetails(h uintptr, m Metrics) {
+	// Query counts with a zero-sized array. NVML_ERROR_INSUFFICIENT_SIZE (7)
+	// reports the current count when there are matching processes. The counts
+	// may overlap, don't identify a task, and aren't sampled as history.
+	for _, contexts := range [...]struct{ key, method string }{
+		{"computeContexts", "DeviceGetComputeRunningProcesses_v3"},
+		{"graphicsContexts", "DeviceGetGraphicsRunningProcesses_v3"},
+	} {
+		if p := n.proc(contexts.method); p != nil {
+			var count uint32
+			rc, _, _ := p.Call(h, uintptr(unsafe.Pointer(&count)), 0)
+			if rc == 0 || (rc == 7 && count > 0) {
+				m[contexts.key] = float64(count)
+			}
+		}
+	}
+	for i, key := range [...]string{"smClock", "memClock", "videoClock"} {
+		var freq uint32
+		if n.call("DeviceGetClockInfo", h, uintptr(i+1), uintptr(unsafe.Pointer(&freq))) {
+			m[key] = float64(freq)
+		}
+	}
+	for _, link := range [...]struct{ key, method string }{
+		{"pcieGen", "DeviceGetCurrPcieLinkGeneration"}, {"pcieGenMax", "DeviceGetMaxPcieLinkGeneration"},
+		{"pcieWidth", "DeviceGetCurrPcieLinkWidth"}, {"pcieWidthMax", "DeviceGetMaxPcieLinkWidth"},
+	} {
+		var x uint32
+		if n.call(link.method, h, uintptr(unsafe.Pointer(&x))) && x != 0 {
+			m[link.key] = float64(x)
+		}
+	}
+	// NVML reports KB/s averaged over a short window, relative to the GPU.
+	for i, key := range [...]string{"pcieTx", "pcieRx"} {
+		var kb uint32
+		if n.call("DeviceGetPcieThroughput", h, uintptr(i), uintptr(unsafe.Pointer(&kb))) {
+			m[key] = float64(kb) / 1024
+		}
+	}
+	for _, media := range [...]struct{ key, method string }{
+		{"encode", "DeviceGetEncoderUtilization"}, {"decode", "DeviceGetDecoderUtilization"},
+	} {
+		var load, period uint32
+		if n.call(media.method, h, uintptr(unsafe.Pointer(&load)), uintptr(unsafe.Pointer(&period))) && load <= 100 {
+			m[media.key] = float64(load)
+		}
+	}
+	var sessions, fps, latency uint32
+	if n.call("DeviceGetEncoderStats", h, uintptr(unsafe.Pointer(&sessions)), uintptr(unsafe.Pointer(&fps)), uintptr(unsafe.Pointer(&latency))) {
+		m["encoderSessions"] = float64(sessions)
+		if sessions > 0 {
+			m["encoderFPS"] = float64(fps)
+			m["encoderLatency"] = float64(latency) / 1000
+		}
+	}
+	var rpm struct{ version, fan, speed uint32 }
+	rpm.version = uint32(unsafe.Sizeof(rpm)) | 1<<24 // nvmlFanSpeedInfo_v1, fan 0
+	if n.call("DeviceGetFanSpeedRPM", h, uintptr(unsafe.Pointer(&rpm))) {
+		m["fanRPM"] = float64(rpm.speed)
+	}
+	var active, supported uint64
+	if n.call("DeviceGetCurrentClocksEventReasons", h, uintptr(unsafe.Pointer(&active))) ||
+		n.call("DeviceGetCurrentClocksThrottleReasons", h, uintptr(unsafe.Pointer(&active))) {
+		if !n.call("DeviceGetSupportedClocksEventReasons", h, uintptr(unsafe.Pointer(&supported))) {
+			n.call("DeviceGetSupportedClocksThrottleReasons", h, uintptr(unsafe.Pointer(&supported)))
+		}
+		fillClockReasons(m, supported, active)
+	}
+	n.fields(h, m)
+	var ecc, pending uint32
+	if n.call("DeviceGetEccMode", h, uintptr(unsafe.Pointer(&ecc)), uintptr(unsafe.Pointer(&pending))) && ecc <= 1 {
+		m["ecc"] = float64(ecc)
+		if ecc == 1 {
+			for i, key := range [...]string{"eccCorrected", "eccUncorrected"} {
+				var count uint64
+				if n.call("DeviceGetTotalEccErrors", h, uintptr(i), 0, uintptr(unsafe.Pointer(&count))) {
+					m[key] = float64(count) // volatile since driver load
+				}
+			}
+		}
+	}
+}

@@ -1,7 +1,7 @@
 {
   "name": "@pulse/ui",
   "private": true,
-  "version": "3.1.1",
+  "version": "4.0.0",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

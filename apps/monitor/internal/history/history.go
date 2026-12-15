@@ -18,19 +18,43 @@ const Day = 24 * time.Hour
 const fileLayout = "20060102-15"
 const suffix = ".pulse-v1.jsonl"
 
-// Stable on-disk schema. Samples have no process names or identifiers.
-var keys = [...]string{"cpu", "ram", "rx", "tx", "gpu", "vram", "temp", "power", "clock", "fan", "bus"}
+// Store only machine-level metrics, never process names or identifiers.
+// The original s/v arrays are frozen. New metrics live in optional x arrays,
+// indexed independently for hosts and cards. Append to each set in order.
+// Old rows have no x array; never interpret a missing slot as a zero sample.
+var hostKeys = [...]string{"cpu", "ram", "rx", "tx"}
+var gpuKeys = [...]string{"gpu", "vram", "temp", "power", "clock", "fan", "bus"}
+var hostExtra = [...]string{
+	"cpuMHz", "cpuUtility", "available", "commit", "commitLimit", "cache", "pagesIn",
+	"read", "write", "iops", "latency", "queue", "cpuTemp", "cpuPower",
+}
+var gpuExtra = [...]string{
+	"memClock", "smClock", "videoClock", "pcieRx", "pcieTx", "encode", "decode",
+	"instant", "powerCap", "thermal", "memTemp", "compute", "graphics", "copy",
+}
+
+const hostOffset = len(hostKeys) + len(gpuKeys)
+const gpuOffset = hostOffset + len(hostExtra)
+
+var keys = func() []string {
+	all := append(hostKeys[:], gpuKeys[:]...)
+	all = append(all, hostExtra[:]...)
+	return append(all, gpuExtra[:]...)
+}()
 
 type device struct {
-	ExcludesReserved bool       `json:"ex,omitempty"`
-	Index            int        `json:"i"`
-	Name             string     `json:"name"`
-	Values           [7]float32 `json:"v"`
+	ExcludesReserved bool                  `json:"ex,omitempty"`
+	Index            int                   `json:"i"`
+	Name             string                `json:"name"`
+	Values           [len(gpuKeys)]float32 `json:"v"`
+	Extra            []float32             `json:"x,omitempty"`
+	FreePct          *float32              `json:"freePct,omitempty"`
 }
 type frame struct {
-	At    int64      `json:"t"`
-	Host  [4]float32 `json:"s"`
-	Cards []device   `json:"g"`
+	At    int64                  `json:"t"`
+	Host  [len(hostKeys)]float32 `json:"s"`
+	Extra []float32              `json:"x,omitempty"`
+	Cards []device               `json:"g"`
 }
 
 func value(m telemetry.Metrics, id string) float32 {
@@ -39,14 +63,42 @@ func value(m telemetry.Metrics, id string) float32 {
 	}
 	return -1
 }
+
+func extension(ids []string, values, engines telemetry.Metrics) []float32 {
+	var extra []float32
+	for i, k := range ids {
+		source := values
+		if k == "compute" || k == "graphics" || k == "copy" {
+			source = engines
+		}
+		x := value(source, k)
+		if x < 0 {
+			continue
+		}
+		if extra == nil {
+			extra = make([]float32, 0, len(ids))
+		}
+		for len(extra) < i {
+			extra = append(extra, -1)
+		}
+		extra = append(extra, x)
+	}
+	return extra
+}
+
 func capture(s telemetry.Snapshot) frame {
-	f := frame{At: s.Time}
+	f := frame{At: s.Time, Extra: extension(hostExtra[:], s.System.Values, nil)}
 	for i := range f.Host {
 		f.Host[i] = value(s.System.Values, keys[i])
 	}
 	for _, g := range s.GPUs {
 		_, v2 := g.Values["reserved"]
 		d := device{Index: g.Index, Name: g.Name, ExcludesReserved: v2}
+		d.Extra = extension(gpuExtra[:], g.Values, g.Engines)
+		if free, ok := g.Values["free"]; ok && g.Total > 0 && free >= 0 && free <= g.Total {
+			pct := float32(100 * free / g.Total)
+			d.FreePct = &pct
+		}
 		for i := range d.Values {
 			d.Values[i] = value(g.Values, keys[i+len(f.Host)])
 		}
@@ -170,23 +222,28 @@ type Point struct {
 	Values telemetry.Metrics `json:"v"`
 }
 type Report struct {
-	Step   int64           `json:"step"`
-	Start  int64           `json:"start"`
-	Points []Point         `json:"points"`
-	Stats  map[string]Stat `json:"stats"`
+	Step     int64           `json:"step"`
+	Start    int64           `json:"start"`
+	Points   []Point         `json:"points"`
+	Stats    map[string]Stat `json:"stats"`
+	Insights Insights        `json:"insights"`
 }
 type Response struct {
 	Live       telemetry.Snapshot `json:"live"`
 	History    Report             `json:"history"`
 	Persistent bool               `json:"persistent"`
 }
-type bucket [len(keys)]Stat
+type bucket [gpuOffset + len(gpuExtra)]Stat
 
-func (b *bucket) update(f frame, index int, name string, reserved float32) {
+func (b *bucket) update(f *frame, index int, name string, reserved float32) {
 	for i, x := range f.Host {
 		b[i].add(x, f.At)
 	}
-	for _, d := range f.Cards {
+	for i, x := range f.Extra[:min(len(f.Extra), len(hostExtra))] {
+		b[hostOffset+i].add(x, f.At)
+	}
+	for n := range f.Cards {
+		d := &f.Cards[n]
 		if d.Index == index && d.Name == name {
 			for i, x := range d.Values {
 				// v1.0.0 used NVML's original counter, including the driver reserve.
@@ -195,6 +252,9 @@ func (b *bucket) update(f frame, index int, name string, reserved float32) {
 				}
 				b[len(f.Host)+i].add(x, f.At)
 			}
+			for i, x := range d.Extra[:min(len(d.Extra), len(gpuExtra))] {
+				b[gpuOffset+i].add(x, f.At)
+			}
 			break
 		}
 	}
@@ -202,6 +262,7 @@ func (b *bucket) update(f frame, index int, name string, reserved float32) {
 func rounded(x float64) float64 { return math.Round(x*1e5) / 1e5 }
 func report(frames []frame, end int64, seconds int, index int, name string, reserved float32) Report {
 	start := end - int64(seconds)*1000
+	insights := analyze(frames, start, end, index, name, true)
 	begin := sort.Search(len(frames), func(i int) bool { return frames[i].At >= start })
 	frames = frames[begin:]
 	// On a fresh install a 24h view may only have minutes of data.
@@ -216,7 +277,7 @@ func report(frames []frame, end int64, seconds int, index int, name string, rese
 			}
 		}
 	}
-	h := Report{Start: start, Step: step, Points: make([]Point, 0, 182), Stats: map[string]Stat{}}
+	h := Report{Start: start, Step: step, Points: make([]Point, 0, 182), Stats: map[string]Stat{}, Insights: insights}
 	var totals, bin bucket
 	var t int64
 	flush := func() {
@@ -232,7 +293,8 @@ func report(frames []frame, end int64, seconds int, index int, name string, rese
 		h.Points = append(h.Points, p)
 		bin = bucket{}
 	}
-	for _, f := range frames {
+	for j := range frames {
+		f := &frames[j]
 		if t > 0 && (step == 2000 || f.At/step != t/step) {
 			flush()
 		}

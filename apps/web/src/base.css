@@ -281,8 +281,8 @@ hr {
   color: var(--link);
 }
 nav.switcher {
-  --items: 3;
-  width: max(322px, 15rem);
+  --items: 5;
+  width: min(40vw, 462px);
   min-height: 44px;
 }
 nav a {

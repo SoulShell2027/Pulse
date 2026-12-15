@@ -14,7 +14,7 @@ function current(d: Data, g: GPU | undefined, k: Metric) {
 }
 
 type Link = { time: number | null; owner: string; set: (owner: string, time: number | null) => void }
-function Trend({
+export function Trend({
   linked,
   k,
   data,
@@ -53,7 +53,7 @@ function Trend({
       color={m.color}
       mini={mini}
       minScale={m.scale}
-      cap={m.unit === '%' && k !== 'fan' ? 100 : undefined}
+      cap={m.unit === '%' && k !== 'fan' && k !== 'cpuUtility' ? 100 : undefined}
       fixed={k === 'gpu' && !zoom}
       peak={peak}
       annotate={annotate}
@@ -309,7 +309,33 @@ export function MetricDetail({ k, data, gpu, close }: ReadProps & { close: () =>
   )
 }
 
+const groups: Record<string, Metric[]> = {
+  常用: ['gpu', 'vram', 'temp', 'power', 'clock', 'fan', 'bus', 'cpu', 'ram', 'rx', 'tx'],
+  显卡: [
+    'gpu',
+    'vram',
+    'bus',
+    'temp',
+    'memTemp',
+    'power',
+    'instant',
+    'clock',
+    'smClock',
+    'memClock',
+    'videoClock',
+    'fan',
+    'powerCap',
+    'thermal',
+  ],
+  引擎: ['compute', 'graphics', 'copy', 'encode', 'decode', 'pcieRx', 'pcieTx'],
+  处理器: ['cpu', 'cpuUtility', 'cpuMHz', 'cpuTemp', 'cpuPower'],
+  内存: ['ram', 'available', 'commit', 'commitLimit', 'cache', 'pagesIn'],
+  存储与网络: ['read', 'write', 'iops', 'queue', 'latency', 'rx', 'tx'],
+}
 export function History({ gpu, data, detail }: View) {
+  const [category, filter] = useState('常用')
+  const active = Object.keys(groups).filter((name) => groups[name].some((k) => data.history.stats[k]))
+  const currentGroup = active.includes(category) ? category : '常用'
   const [cursor, select] = useState<{ owner: string; time: number | null }>({ owner: '', time: null })
   const set = useCallback(
     (owner: string, time: number | null) =>
@@ -324,8 +350,22 @@ export function History({ gpu, data, detail }: View) {
   return (
     <>
       <HistoryBand data={data} gpu={gpu} at={at} detail={detail} />
+      <div className="categories" role="group" aria-label="指标分类">
+        {active.map((name) => (
+          <button
+            key={name}
+            aria-pressed={currentGroup === name}
+            onClick={() => {
+              filter(name)
+              select({ owner: '', time: null })
+            }}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
       <section className="history-grid" data-inspecting={at != null}>
-        {keys
+        {groups[currentGroup]
           .filter((k) => data.history.stats[k])
           .map((k) => {
             const { Icon, title, color } = metrics[k]

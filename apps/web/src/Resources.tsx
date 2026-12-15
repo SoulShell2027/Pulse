@@ -26,6 +26,8 @@ import type { View } from './Trends'
 import { ProcessBand } from './Band'
 import { Rolling } from './Rolling'
 import { GpuArt } from './GpuArt'
+import { EngineBars } from './Hardware'
+import { engines, metrics, type Engine } from './model'
 
 function List({ items }: { items: [string, string][] }) {
   return (
@@ -297,14 +299,20 @@ function Level({
 }
 
 export function Processes({ data, more }: { data: Data; more?: () => void }) {
+  const [kind, setKind] = useState<Engine | 'all' | 'resident'>('all')
   const [sort, setSort] = useState<Sort>('memory'),
     [desc, reverse] = useState(true),
     [query, search] = useState(''),
     [selected, pick] = useState<Proc>()
-  const table = useRows(query)
+  const table = useRows(query + ':' + kind)
   const all = data.live.processes
   const maxMiB = Math.max(1, ...all.map((p) => p.memory))
   const items = all
+    .filter(
+      (p) =>
+        kind === 'all' ||
+        (kind === 'resident' ? (p.idleSeconds ?? 0) >= 60 : (p.engines?.[kind] ?? 0) > 0),
+    )
     .filter((row) => (row.name + ' ' + row.pid).toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => {
       const x = a[sort] ?? -1,
@@ -331,7 +339,7 @@ export function Processes({ data, more }: { data: Data; more?: () => void }) {
           <h2>
             GPU 进程
             <span className="count">
-              {query ? items.length + ' / ' : ''}
+              {query || kind !== 'all' ? items.length + ' / ' : ''}
               {all.length}
             </span>
           </h2>
@@ -358,6 +366,15 @@ export function Processes({ data, more }: { data: Data; more?: () => void }) {
             </label>
           )}
         </div>
+        {!more && (
+          <div className="categories process-filters" role="group" aria-label="按活动引擎筛选">
+            {(['all', ...engines, 'resident'] as const).map((id) => (
+              <button key={id} aria-pressed={kind === id} onClick={() => setKind(id)}>
+                {id === 'all' ? '全部' : id === 'resident' ? '显存驻留' : metrics[id].title}
+              </button>
+            ))}
+          </div>
+        )}
         {!more && (
           <div className="sort-controls">
             <label>
@@ -448,7 +465,7 @@ export function Processes({ data, more }: { data: Data; more?: () => void }) {
           <div className="empty">
             {!data.live.counters
               ? 'Windows GPU 计数器暂不可用'
-              : query
+              : query || kind !== 'all'
                 ? '未找到匹配的进程'
                 : '暂无使用 GPU 的进程'}
           </div>
@@ -456,7 +473,8 @@ export function Processes({ data, more }: { data: Data; more?: () => void }) {
         {!more && (
           <p className="explain">
             列出全部显卡上的活跃进程。GPU
-            百分比取进程最忙的引擎。专用显存条以占用最高的进程为基准。共享资源可能重复计数。
+            百分比取进程最忙的引擎。筛选显示当前有该引擎活动的进程。显存驻留指专用显存至少 256 MiB 且连续
+            60 秒引擎负载低于 1%。显存条相对最高进程，共享资源可能重复计数。
           </p>
         )}
         {info && (
@@ -474,6 +492,10 @@ export function Processes({ data, more }: { data: Data; more?: () => void }) {
                 ['共享内存', memory(info.shared)],
               ]}
             />
+            {info.engines && <EngineBars values={info.engines} />}
+            {info.idleSeconds != null && (
+              <p className="instrument-note">持有显存且引擎低负载已持续 {duration(info.idleSeconds)}</p>
+            )}
             <p className="explain">
               {active
                 ? '数值来自 Windows 性能计数器，涵盖该进程使用的所有显卡。'

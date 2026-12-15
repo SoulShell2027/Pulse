@@ -1,0 +1,535 @@
+import { useEffect, useState } from 'react'
+import {
+  Activity,
+  ArrowUpRight,
+  BatteryCharging,
+  CalendarClock,
+  ClipboardList,
+  Clock,
+  MemoryStick,
+  Timer,
+  Zap,
+} from 'lucide-react'
+import {
+  duration,
+  fmt,
+  memory,
+  percent,
+  shortName,
+  time,
+  type Data,
+  type GPU,
+  type Incident,
+  type InsightsData,
+} from './model'
+import { SectionTitle, quantity } from './Hardware'
+import { Trend, type View } from './Trends'
+import { Rolling } from './Rolling'
+
+function elapsed(sec: number) {
+  const n = Math.round(sec)
+  return n >= 3600
+    ? duration(n)
+    : n >= 60
+      ? Math.floor(n / 60) + ' 分钟' + (n % 60 ? ' ' + (n % 60) + ' 秒' : '')
+      : n === 0 && sec > 0
+        ? '不足 1 秒'
+        : n + ' 秒'
+}
+function energy(n?: number) {
+  return n == null ? '—' : n >= 1000 ? quantity(n / 1000, 'kWh', 3) : quantity(n, 'Wh', 2)
+}
+function charge(n?: number, price?: number) {
+  if (n == null || price == null) return '—'
+  const c = (n * price) / 1000
+  return c > 0 && c < 0.001 ? '< ¥0.001' : '¥' + fmt(c, c < 0.1 ? 3 : 2)
+}
+
+function stored(key: string) {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+function save(key: string, v: string) {
+  try {
+    localStorage.setItem(key, v)
+  } catch {
+    /* Session-only when storage is unavailable. */
+  }
+}
+
+type Measurement = { from: number; to?: number; wh?: number; sec?: number }
+function readMeter(key: string): Measurement | undefined {
+  try {
+    const value = JSON.parse(stored(key) ?? 'null')
+    if (Number.isSafeInteger(value?.from) && (!value.to || Number.isSafeInteger(value.to))) return value
+  } catch {
+    /* No valid saved interval. */
+  }
+}
+
+function TaskMeter({
+  data,
+  gpu,
+  price,
+  paused,
+}: {
+  data: Data
+  gpu: GPU
+  price?: number
+  paused: boolean
+}) {
+  const now = data.live.time
+  const key = 'pulse.measurement.' + data.live.system.name + '.' + gpu.index + '.' + gpu.name
+  const [task, setTask] = useState(() => readMeter(key))
+  const [error, failed] = useState(false)
+  const [retry, tryAgain] = useState(0)
+  const running = !!task && !task.to,
+    expired = running && (now - task.from > 86400000 || now < task.from)
+  const from = task?.from,
+    to = task?.to ?? now,
+    storedResult = task?.to != null && task.sec != null
+  const update = (t: Measurement) => {
+    save(key, JSON.stringify(t))
+    setTask(t)
+    failed(false)
+  }
+  useEffect(() => {
+    if (!from || to <= from || expired || storedResult || paused) return
+    const ctrl = new AbortController()
+    const timer = window.setTimeout(() => {
+      ctrl.abort()
+      failed(true)
+    }, 5200)
+    fetch('/api/energy?from=' + from + '&to=' + to + '&gpu=' + gpu.index, {
+      signal: ctrl.signal,
+      cache: 'no-store',
+    })
+      .then(async (r) => {
+        if (!r.ok) throw Error()
+        const report: InsightsData = await r.json()
+        if (ctrl.signal.aborted) return
+        const t = { from, to: task?.to, wh: report.energyWh, sec: report.energySec }
+        if (t.to) save(key, JSON.stringify(t))
+        setTask(t)
+        failed(false)
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) failed(true)
+      })
+      .finally(() => window.clearTimeout(timer))
+    return () => {
+      window.clearTimeout(timer)
+      ctrl.abort()
+    }
+  }, [from, to, gpu.index, task?.to, expired, key, paused, storedResult, retry])
+  return (
+    <section className="panel instrument task-meter">
+      <SectionTitle
+        icon={Timer}
+        aside={
+          <button
+            className="action"
+            disabled={paused || now === from || (!running && gpu.values.power == null)}
+            onClick={() => update(running && !expired ? { from: task.from, to: now } : { from: now })}
+          >
+            {running && !expired ? '结束计量' : task ? '重新计量' : '开始计量'}
+          </button>
+        }
+      >
+        任务计量
+      </SectionTitle>
+      {task && !expired ? (
+        <>
+          <div className="meter-result">
+            <strong>{energy(task.wh)}</strong>
+            <span>{charge(task.wh, price)}</span>
+          </div>
+          <p className="instrument-note">
+            {stamp(task.from)} – {task.to ? stamp(task.to) : '计量中'} · 有效采样 {elapsed(task.sec ?? 0)}
+          </p>
+        </>
+      ) : (
+        <p className="explain">
+          {expired
+            ? '已超出历史保留范围，请重新计量。'
+            : '在任务开始和结束时各点一次，记录这段时间的能耗与费用。'}
+        </p>
+      )}
+      {error && task?.to && (
+        <button
+          className="link"
+          disabled={paused}
+          onClick={() => {
+            failed(false)
+            tryAgain(retry + 1)
+          }}
+        >
+          重试本次计量
+        </button>
+      )}
+      <p className="instrument-note">
+        {error
+          ? '暂时无法读取能耗，请稍后重试。'
+          : gpu.values.power == null
+            ? '设备未报告功耗。'
+            : '按最近采样时间计量整张显卡，含同时运行的其他任务。最长 24 小时。'}
+      </p>
+    </section>
+  )
+}
+
+function stamp(t: number) {
+  return new Date(t).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' }) + ' ' + time(t)
+}
+
+function Hours({ report }: { report: InsightsData }) {
+  const [hour, setHour] = useState<number>()
+  const last = report.hours.at(-1)
+  if (!last) return null
+  const selected = report.hours.find((h) => h.t === hour) ?? last
+  const peak = Math.max(0.001, ...report.hours.map((h) => h.wh))
+  return (
+    <details className="readout">
+      <summary>分时用电 · {report.hours.length} 个小时段</summary>
+      <div className="hour-bars">
+        {report.hours.map((h) => (
+          <button
+            key={h.t}
+            onClick={() => setHour(h.t)}
+            aria-pressed={h.t === selected.t}
+            aria-label={h.date + ' ' + h.label + ' ' + energy(h.wh)}
+            title={h.date + ' ' + h.label + ' · ' + energy(h.wh)}
+          >
+            <i style={{ height: Math.max(1, (h.wh / peak) * 100) + '%' }} />
+          </button>
+        ))}
+      </div>
+      <p className="instrument-note">
+        主机时间 {selected.date} {selected.label} 所在时段 · {energy(selected.wh)} · 有效{' '}
+        {elapsed(selected.sec)}
+      </p>
+    </details>
+  )
+}
+const events = {
+  gap: '采样中断',
+  hot: '持续高温',
+  powerCap: '功耗限频',
+  thermal: '温度限频',
+  lowVram: '显存紧张',
+}
+function reason(e: Incident) {
+  const length = e.end === e.start ? '单次采样' : elapsed((e.end - e.start) / 1000)
+  return [
+    e.kind === 'hot'
+      ? '峰值 ' + quantity(e.value, '°C')
+      : e.kind === 'lowVram'
+        ? '最低剩余 ' + percent(e.value)
+        : '',
+    length,
+    e.active ? '持续中' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+function Findings({ report }: { report: InsightsData }) {
+  const [all, toggle] = useState(false)
+  const list = report.events
+  return (
+    <section className="panel instrument">
+      <SectionTitle icon={ClipboardList} aside={<span>最近 {list.length} 项</span>}>
+        事件记录
+      </SectionTitle>
+      {list.length ? (
+        <ol className="event-list">
+          {list.slice(0, all ? 50 : 4).map((e) => (
+            <li key={e.kind + e.start}>
+              <span>{stamp(e.start)}</span>
+              <strong>{events[e.kind]}</strong>
+              <small>{reason(e)}</small>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="explain">所选时段的有效采样中没有记录到事件。</p>
+      )}
+      {list.length > 4 && (
+        <button className="link" onClick={() => toggle(!all)}>
+          {all ? '收起' : '查看全部记录'}
+        </button>
+      )}
+      <details className="readout">
+        <summary>事件如何判定</summary>
+        <p className="instrument-note">
+          限频使用驱动报告的状态。GPU 核心达到 85 °C 持续 30 秒，或可用显存不高于 5% 持续 10
+          秒时记录。这些是看板提醒阈值。相邻采样间隔超过 4.6 秒记为中断。每个区间最多展示最近 50
+          项，缺失指标不参与判断。
+        </p>
+      </details>
+    </section>
+  )
+}
+
+function activity(gpu: GPU) {
+  const { values: v, engines: e } = gpu
+  const items: [string, number | undefined][] = [
+    ['计算', e?.compute],
+    ['3D / 通用计算', e?.graphics],
+    ['数据复制', e?.copy],
+    ['视频编码', v.encode],
+    ['视频解码', v.decode],
+  ]
+  const top = items.filter(([, n]) => n != null).sort((a, b) => b[1]! - a[1]!)[0]
+  if (top && top[1]! >= 10) return top[0] + '引擎活跃 · ' + percent(top[1])
+  if (v.gpu == null) return '等待读数'
+  return v.gpu < 10 ? '轻载运行' : v.gpu >= 90 ? '高负载运转' : '正在工作'
+}
+
+function Efficiency({ report: r }: { report: InsightsData }) {
+  if (!r.classifiedWh || r.idleWh == null) return null
+  const share = Math.min(1, r.idleWh / r.classifiedWh)
+  return (
+    <div className="efficiency">
+      <svg viewBox="0 0 60 60" aria-hidden="true">
+        <circle cx="30" cy="30" r="24" fill="none" stroke="var(--track)" strokeWidth="5" />
+        <circle
+          cx="30"
+          cy="30"
+          r="24"
+          fill="none"
+          stroke="var(--aqua)"
+          strokeWidth="5"
+          pathLength="100"
+          strokeDasharray={share * 100 + ' 100'}
+          transform="rotate(-90 30 30)"
+        />
+      </svg>
+      <div>
+        所选时段 · 轻载用电占比<strong>{percent(share * 100)}</strong>
+      </div>
+    </div>
+  )
+}
+function Diagnosis({ gpu, data }: { gpu: GPU; data: Data }) {
+  const v = gpu.values
+  const hints = [
+    ...(data.live.system.drives ?? [])
+      .filter((d) => ['Warning', 'Unhealthy'].includes(d.health ?? ''))
+      .map((d) => '磁盘 ' + d.name + ' 报告健康异常，请查看硬件详情。'),
+    v.eccUncorrected ? '驱动记录了未纠正的显存错误。请检查 ECC 计数。' : '',
+    v.thermal ? '驱动报告温度限频，建议对照温度与风扇曲线。' : '',
+    v.powerCap ? '功耗限制正在压低频率。' : '',
+    v.powerBrake ? '驱动报告外部供电限制。' : '',
+    v.free != null && gpu.total > 0 && v.free / gpu.total <= 0.05
+      ? '可用显存低于或等于 5%，请检查大显存进程。'
+      : '',
+    (v.gpu ?? 100) < 30 && (data.live.system.values.cpu ?? 0) >= 90
+      ? 'CPU 高负载、GPU 较空闲，可排查数据准备环节。'
+      : '',
+    (gpu.engines?.copy ?? 0) >= 85 && (v.gpu ?? 100) < 50
+      ? '复制引擎繁忙，可排查主机与显卡之间的数据传输。'
+      : '',
+  ].filter(Boolean)
+  return (
+    <section className="panel instrument">
+      <SectionTitle
+        icon={Activity}
+        aside={
+          <a className="link" href="#hardware">
+            查看硬件 <ArrowUpRight size={16} />
+          </a>
+        }
+      >
+        当前任务特征
+      </SectionTitle>
+      <strong className="insight-lead">{activity(gpu)}</strong>
+      {hints.length ? (
+        hints.map((text) => (
+          <p className="instrument-note" key={text}>
+            {text}
+          </p>
+        ))
+      ) : (
+        <p className="instrument-note">
+          {v.thermal == null || v.powerCap == null
+            ? '部分限频信号不可用。'
+            : '当前未触发功耗或温度限频。'}{' '}
+          引擎活动只能提示负载类型。
+        </p>
+      )}
+      <div className="constraint-row">
+        {(
+          [
+            ['功耗限制', v.powerCap],
+            ['温度限制', v.thermal],
+          ] as const
+        ).map(([label, n]) => (
+          <span key={label}>
+            {label} <b>{n == null ? '—' : n ? '触发' : '未触发'}</b>
+          </span>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function Residents({ data }: { data: Data }) {
+  const list = data.live.processes
+    .filter((p) => (p.idleSeconds ?? 0) >= 60)
+    .sort((a, b) => b.memory - a.memory)
+  return (
+    <section className="panel instrument">
+      <SectionTitle
+        icon={MemoryStick}
+        aside={
+          <a className="link" href="#processes">
+            查看进程 <ArrowUpRight size={16} />
+          </a>
+        }
+      >
+        低负载显存驻留
+      </SectionTitle>
+      {list.length ? (
+        <ol className="event-list residents">
+          {list.slice(0, 4).map((p) => (
+            <li key={p.pid}>
+              <strong title={p.name}>{p.name}</strong>
+              <span>{memory(p.memory)}</span>
+              <small>{elapsed(p.idleSeconds!)}</small>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="explain">{data.live.counters ? '暂无符合条件的进程。' : '进程读数不可用。'}</p>
+      )}
+      <p className="instrument-note">
+        全部显卡中，专用显存至少 256 MiB 且引擎负载持续低于 1% 达 60 秒的进程。可能包含正常的模型缓存。
+      </p>
+    </section>
+  )
+}
+
+export function Insights({ data, gpu, detail, paused }: View & { paused: boolean }) {
+  const [text, setPrice] = useState(() => stored('pulse.price') ?? '')
+  const price = text.trim() !== '' && Number.isFinite(+text) && +text >= 0 ? +text : undefined
+  const r = data.history.insights
+  if (!r) return <section className="panel instrument">采集服务尚未提供洞察数据。</section>
+  if (!gpu)
+    return (
+      <>
+        <section className="panel instrument">
+          <SectionTitle icon={Activity}>主机活动</SectionTitle>
+          <p className="explain">
+            未检测到受支持的显卡，暂时无法估算显卡能耗。CPU 平均利用率{' '}
+            {percent(data.history.stats.cpu?.avg)}。
+          </p>
+          <Trend data={data} k="cpu" />
+        </section>
+        <Findings report={r} />
+      </>
+    )
+  return (
+    <>
+      <section className="panel instrument energy-hero">
+        <div className="energy-main">
+          <SectionTitle
+            icon={Zap}
+            aside={
+              <button className="link" onClick={() => detail('power')}>
+                {shortName(gpu.name)} <ArrowUpRight size={16} />
+              </button>
+            }
+          >
+            显卡用电估算
+          </SectionTitle>
+          <div className="energy-total">
+            <Rolling text={energy(r.energyWh)} />
+            <span>{price != null && charge(r.energyWh, price)}</span>
+          </div>
+          <p className="instrument-note">有效采样 {elapsed(r.energySec)} · 仅计显卡，跳过缺测时段</p>
+          <div className="power-heading">
+            <span>显卡功耗</span>
+            <span>均值 {quantity(data.history.stats.power?.avg, 'W', 1)}</span>
+          </div>
+          <div className="energy-trace">
+            <Trend k="power" data={data} annotate />
+          </div>
+          <Hours report={r} />
+        </div>
+        <div className="today-summary">
+          <SectionTitle icon={CalendarClock}>今日累计</SectionTitle>
+          <strong>{energy(r.todayWh)}</strong>
+          <p className="instrument-note">主机零点起 · 有效 {elapsed(r.todaySec)}</p>
+          <label>
+            本地电价{' '}
+            <span>
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="any"
+                placeholder="未设置"
+                aria-label="本地电价"
+                value={text}
+                onChange={(e) => {
+                  const v = e.target.value
+                  setPrice(v)
+                  if (v === '' || +v >= 0) save('pulse.price', v)
+                }}
+              />{' '}
+              元/kWh
+            </span>
+          </label>
+          <p className="instrument-note">
+            {price == null
+              ? text
+                ? '请输入非负单价。'
+                : '填写单价后估算电费，仅存于此浏览器。'
+              : '今日预估电费 ' + charge(r.todayWh, price)}
+          </p>
+          <Efficiency report={r} />
+        </div>
+      </section>
+      <div className="instruments insight-grid">
+        <section className="panel instrument">
+          <SectionTitle icon={Clock} aside={<span>有效 {elapsed(r.loadSec)}</span>}>
+            负载分布
+          </SectionTitle>
+          {r.loadSec > 0 ? (
+            <>
+              <div className="time-share" aria-hidden>
+                <i style={{ width: (r.idleSec * 100) / r.loadSec + '%' }} />
+                <i style={{ width: (r.busySec * 100) / r.loadSec + '%' }} />
+              </div>
+              <div className="time-labels">
+                {[
+                  ['轻载 · 低于 10%', r.idleSec],
+                  ['工作', Math.max(0, r.loadSec - r.idleSec - r.busySec)],
+                  ['高载 · 90% 起', r.busySec],
+                ].map(([label, n]) => (
+                  <div key={label}>
+                    {label}
+                    <strong>{elapsed(n as number)}</strong>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <p className="instrument-note">等待连续的 GPU 利用率采样</p>
+          )}
+          <p className="instrument-note">
+            <BatteryCharging size={16} /> 轻载用电 {energy(r.idleWh)} · 有效 {elapsed(r.idleEnergySec)}
+          </p>
+        </section>
+        <TaskMeter gpu={gpu} data={data} paused={paused} price={price} />
+        <Diagnosis gpu={gpu} data={data} />
+        <Residents data={data} />
+      </div>
+      <Findings report={r} />
+    </>
+  )
+}
