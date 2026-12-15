@@ -36,6 +36,8 @@ import {
 } from './model'
 import { useMonitor } from './useMonitor'
 import { Hero, SmallCards, MetricDetail, History } from './Trends'
+import { sceneName } from './scene/edition'
+import { Stage } from './scene/Stage'
 import { HostInfo, Processes, Resources } from './Resources'
 
 const nav = [
@@ -55,11 +57,11 @@ function Preferences({ retry }: { retry: () => void }) {
   const [theme, setTheme] = useState<Theme>(() => {
     try {
       const value = localStorage.getItem('pulse.theme')
-      if (value === 'light' || value === 'dark') return value
+      if (value === 'light' || value === 'dark' || value === 'system') return value
     } catch {
       /* Preferences are optional. */
     }
-    return 'system'
+    return 'dark'
   })
   const [full, setFull] = useState(!!document.fullscreenElement)
   useLayoutEffect(() => {
@@ -212,7 +214,7 @@ export function App() {
     return () => window.removeEventListener('hashchange', sync)
   }, [])
   useEffect(() => {
-    document.title = titles[page] + ' · Pulse' + (sys ? ' · ' + sys.name : '')
+    document.title = titles[page] + ' · Pulse ' + sceneName + (sys ? ' · ' + sys.name : '')
   }, [page, sys?.name])
 
   const host = () => openDetail('host')
@@ -223,7 +225,7 @@ export function App() {
   const status = paused ? '已暂停' : error ? '正在重连' : data ? '实时更新' : '连接中'
   const view = data ? { data, gpu, detail: openDetail, onHost: host } : null
   const selectedMetric =
-    data && !data.history.stats[metric] && !(metric in (sys?.values ?? {}))
+    data && (!gpu || !data.history.stats[metric]) && !(metric in (sys?.values ?? {}))
       ? gpu && data.history.stats.gpu
         ? 'gpu'
         : 'cpu'
@@ -264,7 +266,7 @@ export function App() {
           </nav>
           <div className="tools">
             <div className={'status ' + (paused ? 'hold' : error || !data ? 'down' : '')} role="status">
-              <i />
+              <i key={data?.live.time} />
               {status}
             </div>
             <div className="tool-group">
@@ -286,7 +288,7 @@ export function App() {
           </div>
         </div>
       </header>
-      <main className="wrap">
+      <main className={'wrap' + (paused || error ? ' is-static' : '')}>
         <div className="page-head">
           <h1>{titles[page]}</h1>
           {page === 'processes' && data && (
@@ -343,6 +345,7 @@ export function App() {
             >
               {page === 'overview' ? (
                 <>
+                  <Stage {...view} error={error} paused={paused} onPause={() => pause((v) => !v)} />
                   <Hero {...view} k={selectedMetric} onMetric={setMetric} />
                   <SmallCards {...view} />
                   <div className="bottom-grid">

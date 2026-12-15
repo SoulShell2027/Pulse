@@ -1,7 +1,8 @@
 {
   "name": "pulse-monitor",
   "private": true,
-  "version": "2.0.0",
+  "version": "3.0.0",
+  "edition": "fusion",
   "packageManager": "pnpm@11.2.2",
   "engines": {
     "node": ">=22.13"

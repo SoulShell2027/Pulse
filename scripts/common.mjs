@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { readFileSync } from 'node:fs'
 export const root = fileURLToPath(new URL('../', import.meta.url))
 export const goDir = root + 'apps/monitor'
-export const version = JSON.parse(readFileSync(root + 'package.json', 'utf8')).version
+export const { version, edition } = JSON.parse(readFileSync(root + 'package.json', 'utf8'))
 export const pkg = process.env.npm_execpath
 if (process.platform !== 'win32' || !pkg) throw new Error('Use pnpm on Windows x64')
 export function run(cmd, args, cwd = root) {

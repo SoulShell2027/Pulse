@@ -1,6 +1,6 @@
 import { mkdirSync, copyFileSync, writeFileSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { root, run, goDir, pnpm, version } from './common.mjs'
+import { root, run, goDir, pnpm, version, edition } from './common.mjs'
 import { icon } from './icon.mjs'
 const dist = root + 'dist/'
 mkdirSync(dist, { recursive: true })
@@ -14,7 +14,7 @@ run(
     'build',
     '-trimpath',
     '-ldflags',
-    '-s -w -H=windowsgui -X main.version=' + version,
+    '-s -w -H=windowsgui -X main.version=' + version + '-' + edition,
     '-o',
     dist + 'Pulse.exe',
     '.',
@@ -22,7 +22,7 @@ run(
   goDir,
 )
 if (process.argv.includes('--zip')) {
-  const label = 'Pulse-' + version + '-windows-x64'
+  const label = 'Pulse-' + version + '-' + edition + '-windows-x64'
   const dir = dist + label + '/'
   mkdirSync(dir, { recursive: true })
   const scripts = ['Install.cmd', 'Uninstall.cmd', 'Stop-Preview.cmd', 'Pulse-Service.ps1', 'README.txt']

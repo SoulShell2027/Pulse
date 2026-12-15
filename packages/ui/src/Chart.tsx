@@ -320,7 +320,15 @@ export function Chart({
         ))}
         {!mini && last && !selected && (
           <g>
-            <circle cx={last.x} cy={last.top} r="8" fill={color} opacity=".16" />
+            <circle
+              className="live-echo"
+              key={last.t}
+              cx={last.x}
+              cy={last.top}
+              r="8"
+              fill={color}
+              opacity=".16"
+            />
             <circle
               cx={last.x}
               cy={last.top}

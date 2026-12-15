@@ -1,8 +1,8 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Chart, Dialog, Glyph, Popover } from '@pulse/ui'
-import { Check, ChevronDown, ChevronRight, Server, Maximize2, Minimize2, Info } from 'lucide-react'
-import { metrics, keys, value, shortName, fmt, time, type Data, type Metric, type GPU } from './model'
-import { GpuArt } from './GpuArt'
+import { Check, ChevronDown, ChevronRight, Maximize2, Minimize2, Info } from 'lucide-react'
+import { metrics, keys, value, fmt, time, type Data, type Metric, type GPU } from './model'
+import { Rolling } from './Rolling'
 
 export type View = { data: Data; gpu?: GPU; detail: (k: Metric) => void }
 type ReadProps = { k: Metric; data: Data; gpu?: GPU }
@@ -60,7 +60,7 @@ function Reading({ k, data, gpu }: ReadProps) {
   const n = current(data, gpu, k)
   return (
     <div className="reading">
-      {value(k, n)}
+      <Rolling text={value(k, n)} />
       {n != null && <span>{metrics[k].unit}</span>}
     </div>
   )
@@ -159,7 +159,7 @@ function MetricPicker({ k, data, onMetric }: ReadProps & { onMetric: (k: Metric)
 }
 
 // Match the driver's memory counter version. Legacy used memory includes the reserve.
-function Capacity({ data, gpu, detail, onHost }: View & { onHost: () => void }) {
+function Capacity({ data, gpu, detail }: View) {
   const s = data.live.system,
     k = gpu ? 'vram' : 'ram'
   const total = gpu ? gpu.total : s.total,
@@ -171,20 +171,6 @@ function Capacity({ data, gpu, detail, onHost }: View & { onHost: () => void }) 
   const { Icon, color } = metrics[k]
   return (
     <section className="panel capacity">
-      <button className="hardware" onClick={onHost} aria-label="查看设备信息">
-        <div className="hardware-text">
-          <span className="eyebrow">
-            {gpu ? 'GPU ' + gpu.index : 'CPU'} <ChevronRight size={14} />
-          </span>
-          <strong>{gpu ? shortName(gpu.name) : s.cpu || '系统处理器'}</strong>
-          <span>{gpu ? (gpu.driver ? '驱动 ' + gpu.driver : s.name) : '未检测到 NVIDIA 显卡'}</span>
-        </div>
-        {gpu ? (
-          <GpuArt pro={gpu.name.includes('PRO')} />
-        ) : (
-          <Server className="cpu-art" size={66} strokeWidth={1.25} />
-        )}
-      </button>
       <button
         className="allocation"
         onClick={() => detail(k)}
@@ -205,7 +191,7 @@ function Capacity({ data, gpu, detail, onHost }: View & { onHost: () => void }) 
           <ChevronRight size={17} />
         </span>
         <div className="reading">
-          {fmt(free, 2)}
+          <Rolling text={fmt(free, 2)} />
           {free != null && <span>GiB</span>}
         </div>
         <div className="capacity-bar" aria-hidden="true">
@@ -219,6 +205,10 @@ function Capacity({ data, gpu, detail, onHost }: View & { onHost: () => void }) 
         <div className="legend">
           <span>已用 {fmt(used, 2)} GiB</span>
           <span>总计 {fmt(total || undefined, 2)} GiB</span>
+        </div>
+        <div className="memory-trend">
+          <span>{metrics[k].title}趋势</span>
+          <Trend data={data} k={k} mini />
         </div>
       </button>
     </section>

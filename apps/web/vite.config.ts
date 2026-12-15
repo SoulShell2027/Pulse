@@ -8,5 +8,17 @@ export default defineConfig({
     strictPort: true,
     proxy: { '/api': { target: 'http://127.0.0.1:9611', changeOrigin: true } },
   },
-  build: { outDir: '../monitor/ui', emptyOutDir: true, sourcemap: false },
+  build: {
+    outDir: '../monitor/ui',
+    emptyOutDir: true,
+    sourcemap: false,
+    rollupOptions: {
+      output: {
+        // Keep geometry and math separate from the lazy WebGL renderer.
+        manualChunks(id) {
+          if (id.endsWith('/three/build/three.core.js')) return 'three-core'
+        },
+      },
+    },
+  },
 })
