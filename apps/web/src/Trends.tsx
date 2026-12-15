@@ -1,7 +1,9 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useCallback, useMemo, useState, type CSSProperties } from 'react'
 import { Chart, Dialog, Glyph, Popover } from '@pulse/ui'
 import { Check, ChevronDown, ChevronRight, Maximize2, Minimize2, Info } from 'lucide-react'
 import { metrics, keys, value, fmt, time, type Data, type Metric, type GPU } from './model'
+import { HistoryBand } from './Band'
+import { Indicator } from './Indicator'
 import { Rolling } from './Rolling'
 
 export type View = { data: Data; gpu?: GPU; detail: (k: Metric) => void }
@@ -11,7 +13,9 @@ function current(d: Data, g: GPU | undefined, k: Metric) {
   return g?.values[k] ?? d.live.system.values[k]
 }
 
+type Link = { time: number | null; owner: string; set: (owner: string, time: number | null) => void }
 function Trend({
+  linked,
   k,
   data,
   mini = false,
@@ -20,6 +24,7 @@ function Trend({
 }: {
   k: Metric
   data: Data
+  linked?: Link
   mini?: boolean
   zoom?: boolean
   annotate?: boolean
@@ -37,6 +42,7 @@ function Trend({
     annotate && stat?.peakAt && stat.max > stat.min ? { t: stat.peakAt, y: stat.max } : undefined
   return (
     <Chart
+      linked={linked}
       key={k + '-' + (data.live.time - h.start) + '-' + Number(zoom)}
       title={m.title}
       start={start}
@@ -56,11 +62,11 @@ function Trend({
   )
 }
 
-function Reading({ k, data, gpu }: ReadProps) {
-  const n = current(data, gpu, k)
+function Reading({ k, data, gpu, at }: ReadProps & { at?: number | null }) {
+  const n = at != null ? data.history.points.find((p) => p.t === at)?.v[k] : current(data, gpu, k)
   return (
     <div className="reading">
-      <Rolling text={value(k, n)} />
+      <Rolling text={value(k, n, at != null && data.history.step > 2000)} />
       {n != null && <span>{metrics[k].unit}</span>}
     </div>
   )
@@ -170,7 +176,7 @@ function Capacity({ data, gpu, detail }: View) {
   const reserveNote = reserved > 0 ? '系统预留 ' + fmt(reserved * 1024, 0) + ' MiB' : ''
   const { Icon, color } = metrics[k]
   return (
-    <section className="panel capacity">
+    <section className="panel capacity" style={{ '--accent': color } as CSSProperties}>
       <button
         className="allocation"
         onClick={() => detail(k)}
@@ -220,7 +226,7 @@ export function Hero(props: View & { k: Metric; onMetric: (k: Metric) => void; o
   const [zoom, setZoom] = useState(false)
   return (
     <div className="hero">
-      <section className="panel primary">
+      <section className="panel primary" style={{ '--accent': metrics[k].color } as CSSProperties}>
         <div className="chart-heading">
           <div className="main-metric">
             <MetricPicker {...props} />
@@ -254,6 +260,7 @@ export function SmallCards({ data, gpu, detail }: View) {
         return (
           <button
             className="panel mini-card"
+            data-metric={k}
             key={k}
             onClick={() => detail(k)}
             style={{ '--accent': color } as CSSProperties}
@@ -264,6 +271,7 @@ export function SmallCards({ data, gpu, detail }: View) {
               {title}
               <ChevronRight size={16} />
             </span>
+            <Indicator k={k} n={current(data, gpu, k)} />
             <Reading k={k} data={data} gpu={gpu} />
             {data.history.stats[k] ? (
               <Trend data={data} k={k} mini />
@@ -282,7 +290,7 @@ export function MetricDetail({ k, data, gpu, close }: ReadProps & { close: () =>
     s = data.history.stats[k]
   const [zoom, setZoom] = useState(false)
   return (
-    <Dialog title={m.title} close={close}>
+    <Dialog title={m.title} close={close} color={m.color}>
       <div className="card-value">
         <Reading k={k} gpu={gpu} data={data} />
         <Limit k={k} gpu={gpu} data={data} />
@@ -302,31 +310,51 @@ export function MetricDetail({ k, data, gpu, close }: ReadProps & { close: () =>
 }
 
 export function History({ gpu, data, detail }: View) {
+  const [cursor, select] = useState<{ owner: string; time: number | null }>({ owner: '', time: null })
+  const set = useCallback(
+    (owner: string, time: number | null) =>
+      select((old) => {
+        if (time == null && owner !== old.owner) return old
+        return old.time === time && owner === old.owner ? old : { owner, time }
+      }),
+    [],
+  )
+  const at = data.history.points.some((p) => p.t === cursor.time) ? cursor.time : null
+  const linked = { time: at, owner: cursor.owner, set }
   return (
-    <section className="history-grid">
-      {keys
-        .filter((k) => data.history.stats[k])
-        .map((k) => {
-          const { Icon, title, color } = metrics[k]
-          return (
-            <div className="panel history-card" key={k}>
-              <div className="chart-heading">
-                <div>
-                  <button className="picker" onClick={() => detail(k)}>
-                    <Glyph color={color}>
-                      <Icon size={18} />
-                    </Glyph>
-                    {title}
-                    <ChevronRight size={15} />
-                  </button>
-                  <Reading k={k} data={data} gpu={gpu} />
+    <>
+      <HistoryBand data={data} gpu={gpu} at={at} detail={detail} />
+      <section className="history-grid" data-inspecting={at != null}>
+        {keys
+          .filter((k) => data.history.stats[k])
+          .map((k) => {
+            const { Icon, title, color } = metrics[k]
+            return (
+              <div className="panel history-card" key={k} style={{ '--accent': color } as CSSProperties}>
+                <div className="chart-heading">
+                  <div>
+                    <button className="picker" onClick={() => detail(k)}>
+                      <Glyph color={color}>
+                        <Icon size={18} />
+                      </Glyph>
+                      {title}
+                      <ChevronRight size={15} />
+                    </button>
+                    <Reading k={k} data={data} gpu={gpu} at={at} />
+                    {at != null && (
+                      <span className="sample-stamp">
+                        {time(at)}
+                        {data.history.step > 2000 ? ' 均值' : ''}
+                      </span>
+                    )}
+                  </div>
+                  <Stats k={k} data={data} />
                 </div>
-                <Stats k={k} data={data} />
+                <Trend k={k} data={data} linked={linked} />
               </div>
-              <Trend k={k} data={data} />
-            </div>
-          )
-        })}
-    </section>
+            )
+          })}
+      </section>
+    </>
   )
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useLayoutEffect, useRef, type CSSProperties } from 'react'
 import { Gauge, Glyph, Dialog } from '@pulse/ui'
 import {
   AppWindow,
@@ -23,6 +23,8 @@ import {
 } from 'lucide-react'
 import { fmt, percent, memory, duration, time, type Proc, type GPU, type Sys, type Data } from './model'
 import type { View } from './Trends'
+import { ProcessBand } from './Band'
+import { Rolling } from './Rolling'
 import { GpuArt } from './GpuArt'
 
 function List({ items }: { items: [string, string][] }) {
@@ -214,12 +216,94 @@ const cols: { id: Sort; title: string }[] = [
   { id: 'memory', title: '专用显存' },
   { id: 'shared', title: '共享内存' },
 ]
+// FLIP only changed rows. Use offsets in the table, independent of page scroll.
+function useRows(query: string) {
+  const table = useRef<HTMLTableElement>(null)
+  const frame = useRef(new Map<string, { top: number; node: HTMLTableRowElement }>())
+  const filter = useRef(query)
+  useLayoutEffect(() => {
+    const host = table.current!
+    const rows = Array.from(host.tBodies[0].rows)
+    const next = new Map(rows.map((row) => [row.dataset.key!, { top: row.offsetTop, node: row }]))
+    const prev = frame.current
+    frame.current = next
+    const changed = filter.current !== query
+    filter.current = query
+    if (
+      changed ||
+      !prev.size ||
+      !next.size ||
+      document.hidden ||
+      document.documentElement.dataset.rest === 'true' ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      return
+    const ease = 'cubic-bezier(.18,.81,.25,1)'
+    const base = host.getBoundingClientRect().top
+    for (const [id, { node, top }] of next) {
+      const before = prev.get(id)
+      if (base + top < -100 || base + top > innerHeight + 100) continue
+      if (!before)
+        node.animate(
+          [
+            { opacity: 0, transform: 'translateY(7px)' },
+            { opacity: 1, transform: 'none' },
+          ],
+          { duration: 390, easing: ease },
+        )
+      else if (before.top !== top)
+        node.animate([{ transform: 'translateY(' + (before.top - top) + 'px)' }, { transform: 'none' }], {
+          duration: 440,
+          easing: ease,
+        })
+    }
+    for (const [id, { node, top }] of prev) {
+      if (next.has(id) || base + top < -100 || base + top > innerHeight) continue
+      const ghost = document.createElement('table')
+      ghost.ariaHidden = 'true'
+      ghost.inert = true
+      ghost.className = 'leaving-row'
+      ghost.style.top = top + 'px'
+      ghost.createTBody().append(node.cloneNode(true))
+      host.parentElement?.append(ghost)
+      const fade = ghost.animate([{ opacity: 0.5 }, { opacity: 0, transform: 'translateX(12px)' }], {
+        duration: 210,
+      })
+      fade.onfinish = fade.oncancel = () => ghost.remove()
+    }
+  })
+  return table
+}
+
+function Level({
+  width,
+  text,
+  relative = false,
+}: {
+  width: number | null
+  text: string
+  relative?: boolean
+}) {
+  return (
+    <span className="level" title={relative ? '条长相对当前显存占用最高的进程' : undefined}>
+      <Rolling text={text} />
+      {width != null && (
+        <i aria-hidden="true">
+          <b style={{ width: Math.min(100, Math.max(0, width)) + '%' }} />
+        </i>
+      )}
+    </span>
+  )
+}
+
 export function Processes({ data, more }: { data: Data; more?: () => void }) {
   const [sort, setSort] = useState<Sort>('memory'),
     [desc, reverse] = useState(true),
     [query, search] = useState(''),
     [selected, pick] = useState<Proc>()
+  const table = useRows(query)
   const all = data.live.processes
+  const maxMiB = Math.max(1, ...all.map((p) => p.memory))
   const items = all
     .filter((row) => (row.name + ' ' + row.pid).toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => {
@@ -240,152 +324,164 @@ export function Processes({ data, more }: { data: Data; more?: () => void }) {
   }
   const Arrow = desc ? ArrowDown : ArrowUp
   return (
-    <section className={'panel processes ' + (more ? 'compact' : '')}>
-      <div className="section-title">
-        <h2>
-          GPU 进程
-          <span className="count">
-            {query ? items.length + ' / ' : ''}
-            {all.length}
-          </span>
-        </h2>
-        {more ? (
-          <button className="link" onClick={more}>
-            查看全部
-            <ChevronRight size={14} />
-          </button>
-        ) : (
-          <label className="search">
-            <Search size={16} />
-            <input
-              aria-label="搜索进程或 PID"
-              type="search"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-              placeholder="搜索进程或 PID"
-            />
-            {query && (
-              <button onClick={() => search('')} aria-label="清除搜索">
-                <X size={15} />
-              </button>
-            )}
-          </label>
-        )}
-      </div>
-      {!more && (
-        <div className="sort-controls">
-          <label>
-            <ArrowDownWideNarrow size={17} />按
-            <select
-              aria-label="选择进程排序方式"
-              value={sort}
-              onChange={(e) => toggle(e.target.value as Sort)}
-            >
-              {cols.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button onClick={() => reverse((v) => !v)}>
-            <Arrow size={16} />
-            {desc ? '降序' : '升序'}
-          </button>
+    <>
+      {!more && <ProcessBand list={all} pick={pick} />}
+      <section className={'panel processes ' + (more ? 'compact' : '')}>
+        <div className="section-title">
+          <h2>
+            GPU 进程
+            <span className="count">
+              {query ? items.length + ' / ' : ''}
+              {all.length}
+            </span>
+          </h2>
+          {more ? (
+            <button className="link" onClick={more}>
+              查看全部
+              <ChevronRight size={14} />
+            </button>
+          ) : (
+            <label className="search">
+              <Search size={16} />
+              <input
+                aria-label="搜索进程或 PID"
+                type="search"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+                placeholder="搜索进程或 PID"
+              />
+              {query && (
+                <button onClick={() => search('')} aria-label="清除搜索">
+                  <X size={15} />
+                </button>
+              )}
+            </label>
+          )}
         </div>
-      )}
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              {cols.slice(0, more ? 4 : 5).map(({ id, title }) => (
-                <th
-                  key={id}
-                  className={id}
-                  aria-sort={sort === id ? (desc ? 'descending' : 'ascending') : 'none'}
-                >
-                  <button onClick={() => toggle(id)}>
-                    {title}
-                    {sort === id ? (
-                      <Arrow size={13} color="var(--blue)" />
-                    ) : !more ? (
-                      <ChevronsUpDown size={13} />
-                    ) : (
-                      <ArrowUpDown size={11} />
-                    )}
-                  </button>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {items.slice(0, more ? 4 : undefined).map((p) => (
-              <tr key={p.pid} onClick={() => pick(p)}>
-                <td className="name">
-                  <button className="process-name" title={p.name} onClick={() => pick(p)}>
-                    <AppIcon name={p.name} />
-                    <span>{p.name}</span>
-                  </button>
-                </td>
-                <td className="pid">
-                  <span className="cell-label">PID </span>
-                  {p.pid}
-                </td>
-                <td className="gpu">
-                  <span className="cell-label">GPU </span>
-                  {percent(p.gpu)}
-                </td>
-                <td className="memory">
-                  <span className="cell-label">专用显存 </span>
-                  {memory(p.memory)}
-                </td>
-                {!more && (
-                  <td className="shared">
-                    <span className="cell-label">共享内存 </span>
-                    {memory(p.shared)}
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!items.length && (
-        <div className="empty">
-          {!data.live.counters
-            ? 'Windows GPU 计数器暂不可用'
-            : query
-              ? '未找到匹配的进程'
-              : '暂无使用 GPU 的进程'}
-        </div>
-      )}
-      {!more && (
-        <p className="explain">
-          列出 Windows 全部显卡上的活跃进程。GPU
-          列取进程最忙引擎的利用率。共享资源可能被多个进程计入，显存数值不宜直接相加。
-        </p>
-      )}
-      {info && (
-        <Dialog title="进程详情" close={() => pick(undefined)}>
-          <div className="process-title">
-            <AppIcon name={info.name} />
-            {info.name}
+        {!more && (
+          <div className="sort-controls">
+            <label>
+              <ArrowDownWideNarrow size={17} />按
+              <select
+                aria-label="选择进程排序方式"
+                value={sort}
+                onChange={(e) => toggle(e.target.value as Sort)}
+              >
+                {cols.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button onClick={() => reverse((v) => !v)}>
+              <Arrow size={16} />
+              {desc ? '降序' : '升序'}
+            </button>
           </div>
-          <List
-            items={[
-              ['进程 ID', String(info.pid)],
-              ['最忙 GPU 引擎', percent(info.gpu)],
-              ['专用显存', memory(info.memory)],
-              ['共享内存', memory(info.shared)],
-            ]}
-          />
+        )}
+        <div className="table-wrap">
+          <table ref={table}>
+            <thead>
+              <tr>
+                {cols.slice(0, more ? 4 : 5).map(({ id, title }) => (
+                  <th
+                    key={id}
+                    className={id}
+                    aria-sort={sort === id ? (desc ? 'descending' : 'ascending') : 'none'}
+                  >
+                    <button onClick={() => toggle(id)}>
+                      {title}
+                      {sort === id ? (
+                        <Arrow size={13} color="var(--blue)" />
+                      ) : !more ? (
+                        <ChevronsUpDown size={13} />
+                      ) : (
+                        <ArrowUpDown size={11} />
+                      )}
+                    </button>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {items.slice(0, more ? 4 : undefined).map((p) => (
+                <tr
+                  key={p.pid + p.name}
+                  data-key={p.pid + p.name}
+                  style={{ '--activity': Math.max(0, Math.min(1, (p.gpu ?? 0) / 100)) } as CSSProperties}
+                  onClick={(e) => {
+                    e.currentTarget.querySelector('button')?.focus({ preventScroll: true })
+                    pick(p)
+                  }}
+                >
+                  <td className="name">
+                    <button className="process-name" title={p.name} onClick={() => pick(p)}>
+                      <AppIcon name={p.name} />
+                      <span>{p.name}</span>
+                    </button>
+                  </td>
+                  <td className="pid">
+                    <span className="cell-label">PID </span>
+                    {p.pid}
+                  </td>
+                  <td className="gpu">
+                    <span className="cell-label">GPU </span>
+                    <Level width={p.gpu} text={percent(p.gpu)} />
+                  </td>
+                  <td className="memory">
+                    <span className="cell-label">专用显存 </span>
+                    <Level relative width={(100 * p.memory) / maxMiB} text={memory(p.memory)} />
+                  </td>
+                  {!more && (
+                    <td className="shared">
+                      <span className="cell-label">共享内存 </span>
+                      <Rolling text={memory(p.shared)} />
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {!items.length && (
+          <div className="empty">
+            {!data.live.counters
+              ? 'Windows GPU 计数器暂不可用'
+              : query
+                ? '未找到匹配的进程'
+                : '暂无使用 GPU 的进程'}
+          </div>
+        )}
+        {!more && (
           <p className="explain">
-            {active
-              ? '数值来自 Windows 性能计数器，涵盖该进程使用的所有显卡。'
-              : '进程已退出或不再使用 GPU，显示最后一次选中的记录。'}
+            列出全部显卡上的活跃进程。GPU
+            百分比取进程最忙的引擎。专用显存条以占用最高的进程为基准。共享资源可能重复计数。
           </p>
-        </Dialog>
-      )}
-    </section>
+        )}
+        {info && (
+          <Dialog title="进程详情" close={() => pick(undefined)}>
+            <div className="process-title">
+              <AppIcon name={info.name} />
+              {info.name}
+            </div>
+            {info.gpu != null && <Gauge value={info.gpu} color="var(--blue)" />}
+            <List
+              items={[
+                ['进程 ID', String(info.pid)],
+                ['最忙 GPU 引擎', percent(info.gpu)],
+                ['专用显存', memory(info.memory)],
+                ['共享内存', memory(info.shared)],
+              ]}
+            />
+            <p className="explain">
+              {active
+                ? '数值来自 Windows 性能计数器，涵盖该进程使用的所有显卡。'
+                : '进程已退出或不再使用 GPU，显示最后一次选中的记录。'}
+            </p>
+          </Dialog>
+        )}
+      </section>
+    </>
   )
 }

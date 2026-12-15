@@ -36,6 +36,7 @@ import {
 } from './model'
 import { useMonitor } from './useMonitor'
 import { Hero, SmallCards, MetricDetail, History } from './Trends'
+import { useRhythm, Rhythm, Mark } from './Rhythm'
 import { sceneName } from './scene/edition'
 import { Stage } from './scene/Stage'
 import { HostInfo, Processes, Resources } from './Resources'
@@ -204,6 +205,14 @@ export function App() {
   const { data, error, retry, loading, displayedGPU } = useMonitor(span, id, 2000, paused)
   const gpu = data?.live.gpus.find((g) => g.index === displayedGPU) ?? data?.live.gpus[0]
   const sys = data?.live.system
+  const rhythm = useRhythm(
+    page,
+    gpu ? gpu.values.gpu : sys?.values.cpu,
+    gpu?.values.temp,
+    paused || error || !data,
+    data?.live.time,
+    gpu?.index,
+  )
   useEffect(() => {
     const sync = () => {
       setPage(currentPage())
@@ -231,12 +240,12 @@ export function App() {
         : 'cpu'
       : metric
   return (
-    <>
+    <Rhythm.Provider value={rhythm}>
       <header className="top">
         <div className="wrap bar">
           <div className="brand">
             <a className="logo" href="#overview" aria-label="Pulse 首页">
-              <img width="35" height="35" alt="" src="/pulse.svg" />
+              <Mark />
               <span>Pulse</span>
             </a>
             {data && (
@@ -393,13 +402,13 @@ export function App() {
             )}
             <footer>
               <span>
-                Pulse <i /> 每 2 秒采样 <i /> 保留 24 小时
+                Pulse · {sceneName} <i /> 每 2 秒采样 <i /> 保留 24 小时
               </span>
               <span>上次更新 {time(data.live.time)}</span>
             </footer>
           </>
         )}
       </main>
-    </>
+    </Rhythm.Provider>
   )
 }

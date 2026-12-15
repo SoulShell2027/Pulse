@@ -35,15 +35,15 @@ export function field() {
           vec4 view=modelViewMatrix*vec4(p,1.);
           gl_Position=projectionMatrix*view;
           gl_PointSize=clamp(size*scale/(-view.z),1.,20.);
-          vec3 blue=vec3(.095,.28,1.);
-          vec3 ice=vec3(.07,.96,1.);
-          vec3 pink=vec3(1.,.18,.79);
-          vec3 violet=vec3(.55,.21,1.);
+          vec3 blue=vec3(.06,.67,.61);
+          vec3 ice=vec3(.11,1.,.78);
+          vec3 pink=vec3(1.,.27,.12);
+          vec3 violet=vec3(.96,.66,.28);
           vec3 color=mix(ice,blue,smoothstep(.02,.45,hue));
           color=mix(color,violet,smoothstep(.42,.7,hue));
           color=mix(color,pink,smoothstep(.69,1.,hue));
           tint=mix(color,mix(vec3(1.,.12,.045),vec3(1.,.66,.2),hue),heat);
-          alpha=shine;
+          alpha=shine*.91;
         }
       `,
       fragmentShader: `
@@ -79,5 +79,5 @@ export const motes = `
   p=vec3(cos(a)*r,sin(b)*r*.58+.15*sin(t+a),sin(a)*r*.65);
   hue=.5+.47*sin(a+v*3.);
   size=.014+.042*pow(fract(u*117.),5.);
-  shine=(.19+.38*pow(.5+.5*sin(t*1.7+u*493.),3.))*(.72+load);
+  shine=(.19+.38*pow(.5+.5*sin(t*1.7+u*493.),3.))*(.72+load)*0.82;
 `

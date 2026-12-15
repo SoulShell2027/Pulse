@@ -316,10 +316,10 @@ export function buildCard(scene: T.Scene, renderer: T.WebGLRenderer, fusion: boo
   light(0xffeed6, 2, -3, 4, 0.46)
   const key = light(0x9ddbff, 4, 3, -2, 2.3)
   const bounce = light(0x667ff8, -3, -2, 1, 1.4)
-  const idle = new T.Color(fusion ? 0x2fcfff : 0xb8dcff),
-    active = new T.Color(0xa083ff),
+  const idle = new T.Color(fusion ? 0x39ffcc : 0xb8dcff),
+    active = new T.Color(0x33dfcc),
     hot = new T.Color(0xff713f)
-  const left = new T.Color(fusion ? 0x9b50ff : 0x688eb7)
+  const left = new T.Color(fusion ? 0xffa275 : 0x688eb7)
   let angle = 0
   return {
     subject,
@@ -327,8 +327,8 @@ export function buildCard(scene: T.Scene, renderer: T.WebGLRenderer, fusion: boo
     update({ t, beat, dt, load, heat, fan }) {
       body.rotation.set(
         0.318 + 0.055 * Math.sin(t * 0.63),
-        -0.455 + 0.142 * Math.sin(t * 0.46),
-        0.11 + 0.027 * Math.sin(t * 0.54),
+        -0.46 + 0.095 * Math.sin(t * 0.46),
+        0.13 + 0.027 * Math.sin(t * 0.54),
         'YXZ',
       )
       body.position.y = 0.06 * Math.sin(beat * 1.35) - 0.024
@@ -340,7 +340,7 @@ export function buildCard(scene: T.Scene, renderer: T.WebGLRenderer, fusion: boo
       bounce.color.copy(left).lerp(hot, heat)
       key.position.x = 3.2 + Math.sin(beat) * 2
       key.intensity = (fusion ? 4 : 2.3) + load * 2.2
-      bounce.intensity = (fusion ? 2.35 : 1.2) + Math.sin(beat * 1.65) * 0.37
+      bounce.intensity = (fusion ? 1.7 : 1.2) + Math.sin(beat * 1.65) * 0.37
       scene.environmentRotation.y = 0.16 + Math.sin(t * 0.4) * 0.165
     },
     dispose() {

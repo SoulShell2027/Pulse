@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowUpRight, Expand, RotateCcw, Shrink, Pause, Play } from 'lucide-react'
 import { metrics, value, shortName, type Metric } from '../model'
 import { GpuArt } from '../GpuArt'
 import type { View } from '../Trends'
 import { Rolling } from '../Rolling'
 import type { mountScene, Signal } from './engine'
+import { Rhythm } from '../Rhythm'
 import { edition, sceneName } from './edition'
 
 type Props = View & { paused: boolean; error: boolean; onPause: () => void; onHost: () => void }
@@ -84,8 +85,13 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Pro
   const unit = gpu ?? data.live.system
   const utilization = gpu ? gpu.values.gpu : unit.values.cpu
   const load = Math.min(1, Math.max(0, (utilization ?? 0) / 100))
-  const heat = Math.min(1, Math.max(0, ((gpu?.values.temp ?? 0) - 70) / 16))
-  const signal: Signal = { load, heat, fan: Math.max(0, (gpu?.values.fan ?? 0) / 100), frozen: freeze }
+  const { heat, energy } = useContext(Rhythm)
+  const signal: Signal = {
+    load: energy,
+    heat,
+    fan: Math.max(0, (gpu?.values.fan ?? 0) / 100),
+    frozen: freeze,
+  }
   const state = paused
     ? '已暂停'
     : error
@@ -99,7 +105,7 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Pro
             : load < 0.9
               ? '负载较高'
               : '全速运转'
-  const tint = heat > 0.6 ? '#ff9654' : load >= 0.85 ? '#cb8eff' : load >= 0.35 ? '#8da2ff' : ''
+  const tint = heat > 0.6 ? '#ff9654' : load >= 0.85 ? 'var(--key)' : ''
   function wake() {
     root.current?.classList.remove('quiet')
     clearTimeout(start.current)

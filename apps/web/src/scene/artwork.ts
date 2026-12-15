@@ -21,8 +21,8 @@ export function createArtwork(scene: T.Scene, renderer: T.WebGLRenderer): Artwor
       float bend=sin(2.*a+t*.63+seed*2.45);
       float rail=4.16+d*(.72+.38*bend)+.24*sin(a*3.-t*.46+seed)+.45*seed;
       float z=sin(a)*1.56;
-      float y=cos(a)*(.66-seed*1.76)-.64*z+(.31+.76*seed)*bend+
-        d*(.48+.43*sin(4.*a+t*.71))+.09*cos(t+a*5.);
+      float y=.62*cos(a+seed*2.11)-.57*z+(.5+.34*seed)*bend+
+        d*(.78+.61*sin(3.*a+t*.63))+.19*cos(t*.66+a*4.+seed);
       p=vec3(rail*cos(a),y,z);
       hue=.46+.44*cos(a+seed*.92)+.07*sin(t*.66+4.*a)+.15*load;
       float streak=pow(.5+.5*cos(3.*a-t*1.42+v*.5+seed),7.);
@@ -52,7 +52,7 @@ export function createArtwork(scene: T.Scene, renderer: T.WebGLRenderer): Artwor
     update(f) {
       card.update(f)
       update(f)
-      orbit.rotation.z = 0.12 * Math.sin(f.beat * 0.47)
+      orbit.rotation.z = 0.105 * Math.sin(f.beat * 0.47)
     },
   }
 }

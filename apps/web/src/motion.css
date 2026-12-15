@@ -1,0 +1,1077 @@
+/* Atmospheric lighting belongs behind the controls, never over the text. */
+:root {
+  --aqua: #066bc9;
+  --iris: #7650c8;
+  --rad: 24px;
+  --veil: 6%;
+  --max-light: 0.48;
+  --mark: #0a6ccd;
+  --mark2: #6558db;
+  --pulse: color-mix(in srgb, var(--aqua), #ff812f calc(var(--thermal, 0) * 86%));
+}
+:root[data-theme='dark'] {
+  --mark: var(--aqua);
+  --mark2: var(--iris);
+  --blue: var(--aqua);
+  --link: color-mix(in srgb, var(--aqua) 79%, white);
+  --grid: color-mix(in srgb, var(--aqua) 12%, var(--panel));
+  --hairline: color-mix(in srgb, var(--aqua) 12%, transparent);
+  --glass: color-mix(in srgb, var(--bg) 75%, transparent);
+  --raised: color-mix(in srgb, var(--aqua) 14%, var(--panel));
+  --switch: #cadbff0b;
+  --track: color-mix(in srgb, var(--aqua) 10%, var(--panel));
+}
+body {
+  background:
+    radial-gradient(
+      ellipse 68% 670px at 19% -120px,
+      color-mix(in srgb, var(--pulse) var(--veil), transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 56% 900px at 93% -80px,
+      color-mix(in srgb, var(--iris) var(--veil), transparent),
+      transparent
+    );
+}
+.top::before {
+  background:
+    linear-gradient(
+      105deg,
+      color-mix(in srgb, var(--pulse) 6%, transparent),
+      transparent 32%,
+      transparent 74%,
+      color-mix(in srgb, var(--iris) 4%, transparent)
+    ),
+    var(--glass);
+}
+.top::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--pulse),
+    transparent 33%,
+    transparent 65%,
+    var(--iris),
+    transparent
+  );
+  background-size: 155% 100%;
+  opacity: 0.38;
+  animation: flow-pan 8s ease-in-out alternate infinite;
+}
+@keyframes flow-pan {
+  to {
+    background-position: 100% 0;
+  }
+}
+.logo .pulse-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  border-radius: 31%;
+  width: 36px;
+  aspect-ratio: 1;
+  flex: none;
+  color: #fff;
+  background: linear-gradient(140deg, var(--mark), var(--mark2));
+  box-shadow:
+    inset 0 1px 1px #fff8,
+    0 0 23px color-mix(in srgb, var(--pulse) 28%, transparent);
+  transition:
+    border-radius 0.64s var(--ease),
+    background 0.5s;
+}
+.pulse-mark svg {
+  width: 87%;
+  filter: drop-shadow(0 1px 3px #203c7788);
+  transition:
+    transform 0.7s var(--ease),
+    opacity 0.5s;
+}
+.signal-runner {
+  stroke-dasharray: 18 108;
+  animation: flow-signal 2.8s linear infinite;
+}
+@keyframes flow-signal {
+  from {
+    stroke-dashoffset: 18;
+  }
+  to {
+    stroke-dashoffset: -108;
+  }
+}
+.pulse-mark i,
+.pulse-mark b,
+.pulse-mark i:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 0.45s;
+}
+:root[data-docked] .pulse-mark {
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--mark2), #07192f 65%);
+}
+:root[data-docked] .pulse-mark svg {
+  transform: scale(0.6);
+  opacity: 0.9;
+}
+:root[data-docked] .pulse-mark i,
+:root[data-docked] .pulse-mark b,
+:root[data-docked] .pulse-mark i:after {
+  opacity: 1;
+}
+.pulse-mark i {
+  border: 2px solid transparent;
+  border-top-color: var(--mark);
+  border-bottom-color: var(--mark2);
+  animation: flow-spin 5s linear infinite;
+}
+.pulse-mark i:after {
+  inset: 2px;
+  border: 1.5px solid transparent;
+  border-left-color: #ffffffe3;
+  border-right-color: var(--mark);
+  animation: flow-spin 2.7s linear infinite reverse;
+}
+.pulse-mark b {
+  background: radial-gradient(circle, white 2%, var(--mark) 15%, transparent 62%);
+  animation: flow-bloom 2.9s ease-in-out alternate infinite;
+}
+.handoff {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
+  z-index: 24;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 4%, var(--pulse) 24%, transparent 71%);
+  box-shadow: 0 0 28px var(--pulse);
+}
+@keyframes flow-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes flow-bloom {
+  from {
+    transform: scale(0.67);
+    opacity: 0.3;
+  }
+  to {
+    transform: scale(1.35);
+    opacity: 0.9;
+  }
+}
+.switcher::before,
+nav.switcher::before {
+  background: linear-gradient(128deg, color-mix(in srgb, var(--pulse) 12%, var(--raised)), var(--raised));
+  box-shadow:
+    inset 0 1px 1px var(--edge),
+    inset 0 0 0 1px var(--hairline),
+    0 3px 9px #03051410;
+  transition: transform 0.52s cubic-bezier(0.25, 0.99, 0.28, 1.1);
+}
+nav.switcher a[aria-current] svg {
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--pulse) 54%, transparent));
+}
+.status:not(.down, .hold) i {
+  animation: flow-led 3.2s ease-in-out alternate infinite;
+}
+@keyframes flow-led {
+  to {
+    box-shadow:
+      0 0 12px #19df99b8,
+      0 0 0 4px #17dc9538;
+  }
+}
+.stage.fusion {
+  --tone: var(--mark);
+  --key: var(--mark2);
+  background: var(--scene-color, #070d1c);
+}
+.stage.fusion::before {
+  background: var(--nebula);
+}
+.fusion .stage-aura {
+  opacity: 0.3;
+  animation: flow-scene 7s ease-in-out infinite;
+}
+@keyframes flow-scene {
+  0%,
+  100% {
+    opacity: 0.17;
+    transform: scale(0.91) translateX(-3%);
+  }
+  48% {
+    opacity: calc(0.32 + var(--effort, 0) * 0.21);
+    transform: scale(1.11) translateX(3%);
+  }
+}
+.stage .spectrum i {
+  animation-name: flow-bars;
+  animation-duration: 1.2s;
+}
+@keyframes flow-bars {
+  from {
+    transform: scaleY(0.27);
+  }
+  to {
+    transform: scaleY(1.22);
+  }
+}
+.stage:not(.is-expanded) {
+  border-radius: var(--rad);
+  box-shadow:
+    inset 0 0 0 1px var(--hairline),
+    0 10px 50px color-mix(in srgb, var(--pulse) 6%, transparent);
+}
+:root[data-theme='light'] .stage {
+  --tone: #a5e9ff;
+  --key: #b168ff;
+}
+.panel,
+.dialog-body,
+.resource {
+  position: relative;
+  isolation: isolate;
+}
+.panel,
+.dialog-body {
+  --accent: var(--pulse);
+  background:
+    linear-gradient(
+      128deg,
+      color-mix(in srgb, var(--accent) calc(var(--veil) * 0.56), transparent),
+      transparent 51%
+    ),
+    var(--panel);
+  border-radius: var(--rad);
+  box-shadow:
+    0 0 0 1px var(--hairline),
+    inset 0 1px 0 #e2f0ff10,
+    0 9px 24px #00000009;
+}
+.panel:before,
+.dialog-body:before,
+.resource:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(
+    --luster,
+    radial-gradient(
+      ellipse at 78% 2%,
+      color-mix(in srgb, var(--accent) 22%, transparent),
+      transparent 59%
+    )
+  );
+  animation: flow-luster 7.4s ease-in-out infinite;
+}
+.panel:nth-child(2n):before {
+  animation-delay: -2.1s;
+}
+.panel:nth-child(3n):before {
+  animation-delay: -4.3s;
+}
+.panel:nth-child(5n):before {
+  animation-delay: -5.7s;
+}
+@keyframes flow-luster {
+  0%,
+  100% {
+    opacity: 0.1;
+  }
+  46% {
+    opacity: var(--max-light);
+  }
+}
+.panel:after,
+.dialog-body:after,
+.resource:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(
+    ellipse 248px 188px at var(--px, 50%) var(--py, 20%),
+    color-mix(in srgb, var(--accent, var(--aqua)) 13%, transparent),
+    transparent 100%
+  );
+  opacity: 0;
+  transition: opacity 0.44s;
+}
+[data-lit]:after {
+  opacity: 1;
+}
+.resource:before {
+  animation: none;
+  opacity: 0;
+}
+.panel:has(.menu) {
+  z-index: 6;
+}
+@media (hover: hover) {
+  .mini-card:hover {
+    transform: perspective(650px) rotateX(var(--pitch, 0deg)) rotateY(var(--bank, 0deg)) translateY(-3px);
+  }
+  .mini-card:hover,
+  .history-card:hover,
+  .capacity:hover {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent) 31%, transparent),
+      0 6px 32px color-mix(in srgb, var(--accent) 9%, transparent);
+  }
+}
+/* Metrics and live traces */
+.indicator {
+  position: absolute;
+  right: 7%;
+  top: 26%;
+  width: clamp(37px, 4.1vw, 60px);
+  pointer-events: none;
+  color: var(--accent);
+  opacity: 0.81;
+  filter: drop-shadow(0 0 9px color-mix(in srgb, var(--accent) 32%, transparent));
+}
+.rotor,
+.tick {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.rotor {
+  transform-box: view-box;
+  animation: flow-spin 9s linear infinite;
+}
+.vapour {
+  stroke-dasharray: 13 7;
+  animation: flow-heat 3.8s linear infinite;
+}
+@keyframes flow-heat {
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+.tick {
+  animation: flow-tick 0.93s ease-in-out infinite alternate;
+}
+@keyframes flow-tick {
+  from {
+    transform: scaleY(0.45);
+    opacity: 0.5;
+  }
+  to {
+    transform: scaleY(1.1);
+  }
+}
+.current-path {
+  stroke-width: 2;
+  stroke-dasharray: 36 8;
+  animation: flow-trace 2.7s linear infinite;
+}
+@keyframes flow-trace {
+  to {
+    stroke-dashoffset: -88;
+  }
+}
+.gauge > div,
+.capacity-bar span,
+.level > i > b {
+  position: relative;
+  overflow: hidden;
+  transition: width 0.85s var(--ease);
+}
+.gauge > div::before,
+.level > i > b:before,
+.capacity-bar span:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-102%);
+  background: linear-gradient(100deg, transparent 10%, #edfaffbd 58%, transparent 85%);
+  animation: flow-pass 3.4s cubic-bezier(0.35, 0.4, 0.65, 0.68) infinite;
+}
+@keyframes flow-pass {
+  68%,
+  100% {
+    transform: translateX(102%);
+  }
+}
+.capacity-bar {
+  height: 12px;
+  box-shadow: 0 0 17px color-mix(in srgb, var(--violet) 11%, transparent);
+}
+.capacity-bar span {
+  background: linear-gradient(90deg, var(--violet), var(--iris));
+}
+.capacity-bar span:after {
+  content: '';
+  position: absolute;
+  inset: -2px -30% 0;
+  background: radial-gradient(ellipse 40% 75% at center bottom, #fff8, transparent 70%) 0 0/40% 150%;
+  animation: flow-tide 4.6s ease-in-out alternate infinite;
+}
+@keyframes flow-tide {
+  to {
+    background-position: 100% 100%;
+  }
+}
+.network button svg {
+  animation: flow-down 2.4s ease-in-out infinite;
+}
+.network button:last-child svg {
+  animation-direction: reverse;
+}
+@keyframes flow-down {
+  0% {
+    transform: translateY(-3px);
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(3px);
+    opacity: 0.35;
+  }
+}
+.resources .glyph,
+.history-card .glyph,
+.process-title .glyph,
+.process-name .glyph {
+  position: relative;
+  isolation: isolate;
+}
+.glyph:after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  z-index: -1;
+  pointer-events: none;
+  box-shadow:
+    0 0 14px currentColor,
+    inset 0 0 6px currentColor;
+  animation: flow-light 3s ease-in-out alternate infinite;
+  opacity: 0.13;
+}
+@keyframes flow-light {
+  from {
+    opacity: 0.045;
+  }
+  to {
+    opacity: calc(0.18 + var(--activity, 0) * 0.65);
+  }
+}
+.resource:nth-child(2n) .glyph:after,
+tr:nth-child(2n) .glyph:after {
+  animation-delay: -1.7s;
+}
+tr:nth-child(3n) .glyph:after {
+  animation-delay: -3s;
+}
+.resources .resource:first-child .glyph svg {
+  animation: flow-chip 2.4s ease-in-out infinite alternate;
+}
+@keyframes flow-chip {
+  to {
+    filter: drop-shadow(0 0 4px currentColor);
+    opacity: 0.66;
+  }
+}
+.chart-line {
+  filter: drop-shadow(0 1px 4px color-mix(in srgb, var(--accent) var(--halo, 30%), transparent));
+}
+.chart-current {
+  color: color-mix(in srgb, var(--accent) 22%, white);
+  opacity: var(--streak, 0.82);
+  stroke-dasharray: 4 104;
+  stroke-dashoffset: 6;
+  animation: flow-signal 6.5s ease-in-out infinite;
+}
+.chart-tip {
+  stroke-dasharray: 1;
+  animation: grow 0.76s var(--ease) both;
+}
+@keyframes grow {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  55% {
+    stroke-dashoffset: 0;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.peak-flare {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: echo 1.8s var(--ease);
+}
+.chart-water {
+  opacity: 0.94;
+  animation: flow-depth 4.3s ease-in-out infinite alternate;
+}
+@keyframes flow-depth {
+  from {
+    opacity: 0.58;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.history-card:nth-child(2n) .chart-water {
+  animation-delay: -2s;
+}
+.history-card:nth-child(3n) .chart-current {
+  animation-delay: -4.1s;
+}
+.history-card:nth-child(2n) .chart-current,
+.mini-card:nth-child(2n) .chart-current {
+  animation-delay: -2.7s;
+}
+.scrub-line {
+  stroke-width: 1.5;
+  stroke-dasharray: none;
+  filter: drop-shadow(0 0 3px var(--accent));
+}
+.history-grid[data-inspecting='true'] .history-card:before {
+  animation-play-state: paused;
+}
+.history-card .chart-heading > div:first-child {
+  position: relative;
+}
+.history-card .reading {
+  transition: color 0.28s;
+}
+.history-grid[data-inspecting='true'] .reading {
+  color: var(--accent);
+}
+.sample-stamp {
+  color: var(--secondary);
+  font-size: 0.76rem;
+  position: absolute;
+  left: 0;
+  bottom: -15px;
+  white-space: nowrap;
+}
+.history-grid[data-inspecting='true'] .rolling i {
+  animation: none;
+}
+.plot .tooltip {
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+  box-shadow: 0 6px 15px #08112315;
+}
+.table-wrap {
+  position: relative;
+}
+.leaving-row {
+  position: absolute;
+  pointer-events: none;
+  left: 0;
+  z-index: 1;
+}
+.level {
+  display: inline-flex;
+  align-items: stretch;
+  flex-direction: column;
+  text-align: right;
+  gap: 5px;
+  min-width: min(82%, 105px);
+  vertical-align: middle;
+}
+.level .rolling {
+  display: inline-flex;
+  justify-content: flex-end;
+  font-weight: inherit;
+}
+.rolling i {
+  white-space: pre;
+}
+.level i {
+  font-style: inherit;
+}
+.level .rolling i {
+  animation-duration: 0.33s;
+}
+.processes:has(.search:focus-within) :is(.level .rolling i, .leaving-row) {
+  animation: none;
+}
+body:has(dialog[open]) :is(.panel, .stage, .top):before,
+body:has(dialog[open]) .panel .glyph:after,
+body:has(dialog[open]) .panel :is(.chart-current, .chart-water, .indicator *),
+body:has(dialog[open]) .panel :is(.level b, .gauge > div):before {
+  animation-play-state: paused !important;
+}
+:root[data-rest='true'] .panel .indicator * {
+  animation-play-state: paused !important;
+}
+.level > i {
+  height: 3px;
+  border-radius: 4px;
+  background: var(--track);
+}
+.level > i > b {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--aqua);
+}
+.memory .level > i > b {
+  background: var(--violet);
+}
+.processes:not(.compact) td.gpu,
+.processes:not(.compact) td.memory {
+  padding-top: 13px;
+}
+.processes:focus-within .level > i > b:before,
+.processes:focus-within .glyph:after {
+  animation-play-state: paused;
+}
+.processes tbody tr {
+  cursor: pointer;
+}
+.processes td {
+  transition: background-color 0.23s;
+}
+.processes tbody tr:focus-within td {
+  background: color-mix(in srgb, var(--aqua) 7%, transparent);
+}
+tr .glyph:after {
+  animation-name: flow-task;
+}
+@keyframes flow-task {
+  from {
+    opacity: calc(var(--activity) * 0.35);
+  }
+  to {
+    opacity: calc(0.03 + var(--activity) * 0.73);
+  }
+}
+.process-title + .gauge {
+  margin: 9px 0 22px;
+}
+.band {
+  display: grid;
+  grid-template-columns: 29% 17% 27% 27%;
+  align-items: center;
+  min-height: 148px;
+  overflow: hidden;
+  text-align: left;
+}
+.band[aria-label='同步读数'] {
+  grid-template-columns: 28% 21% 17% 17% 17%;
+}
+.band > button,
+.band-count {
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 5px;
+  position: relative;
+  padding: 12px 14px 12px 23px;
+  flex-direction: column;
+  border-radius: 18px;
+}
+.band > button {
+  margin-right: 14px;
+  transition:
+    background 0.32s,
+    transform 0.37s var(--ease);
+}
+.band > button:before {
+  content: '';
+  position: absolute;
+  left: 0;
+  height: 46px;
+  width: 1px;
+  background: var(--border);
+}
+.band > button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pulse) 8%, transparent);
+  transform: translateY(-2px);
+}
+.band canvas {
+  display: block;
+  width: 100%;
+  height: 148px;
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent, #000 11% 89%, transparent);
+}
+.band span,
+.band small {
+  font-size: 0.86rem;
+  font-weight: 510;
+  color: var(--secondary);
+  white-space: nowrap;
+}
+.band strong {
+  font-size: clamp(1.48rem, 2vw, 2rem);
+  line-height: 1.22;
+  font-weight: 570;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+.band em {
+  font-size: 0.52em;
+  letter-spacing: 0;
+  margin-left: 0.2em;
+}
+.band .band-count strong {
+  color: var(--pulse);
+}
+.band small {
+  font-size: 0.81rem;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: var(--muted);
+}
+:root dialog[open] {
+  animation: none;
+}
+dialog::backdrop {
+  backdrop-filter: blur(12px) saturate(0.81);
+  animation: soften 0.34s both;
+}
+dialog.leaving::backdrop {
+  animation: clear-backdrop 0.25s both;
+}
+@keyframes soften {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes clear-backdrop {
+  to {
+    opacity: 0;
+  }
+}
+dialog .dialog-body {
+  --accent: inherit;
+  background-color: var(--panel);
+}
+.dialog-body .device-image .gpu-art {
+  animation: flow-float 4.4s ease-in-out alternate infinite;
+}
+@keyframes flow-float {
+  to {
+    transform: translateY(-4px) rotate(0.8deg);
+  }
+}
+.dialog-body .facts > div {
+  animation: emerge 0.52s var(--ease) backwards;
+}
+.dialog-body .facts > div:nth-child(n + 2) {
+  animation-delay: 0.09s;
+}
+.dialog-body .facts > div:nth-child(n + 4) {
+  animation-delay: 0.16s;
+}
+
+@media (max-width: 1050px) {
+  .band .band-count,
+  .band > button {
+    padding: 9px 8px 9px 14px;
+    margin-right: 2px;
+  }
+  .band strong {
+    font-size: 1.34rem;
+  }
+  .indicator {
+    width: 37px;
+    top: 26%;
+  }
+}
+@media (max-width: 900px) {
+  .band,
+  .band[aria-label='同步读数'] {
+    grid-template-columns: 24% 21% 29% 26%;
+    min-height: 126px;
+  }
+  .band canvas {
+    height: 126px;
+  }
+  .band[aria-label='同步读数'] {
+    grid-template-columns: 24% 22% 18% 18% 18%;
+  }
+  .band strong {
+    font-size: 1.21rem;
+  }
+  .band span,
+  .band small {
+    font-size: 0.78rem;
+  }
+  .indicator {
+    width: 32px;
+    top: 31%;
+  }
+}
+@media (max-width: 740px) {
+  .logo .pulse-mark {
+    width: 31px;
+  }
+  .band,
+  .band[aria-label='同步读数'] {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    padding: 10px 14px 15px;
+    gap: 2px 0;
+  }
+  .band canvas {
+    height: 90px;
+  }
+  .band .band-count,
+  .band button {
+    padding: 9px 6px;
+    align-items: center;
+    text-align: center;
+    gap: 2px;
+  }
+  .band .band-count {
+    grid-area: 1/1/2/2;
+  }
+  .band canvas {
+    grid-area: 1/2/2/3;
+  }
+  .band .band-count strong {
+    font-size: 1.55rem;
+  }
+  .band button:first-of-type:before {
+    display: none;
+  }
+  .band[aria-label='同步读数'] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding-inline: 8px;
+  }
+  .band[aria-label='同步读数'] .band-count {
+    grid-column: 1/4;
+  }
+  .band[aria-label='同步读数'] canvas {
+    grid-column: 4/7;
+  }
+  .band[aria-label='同步读数'] button {
+    grid-column: span 2;
+  }
+  .band strong {
+    font-size: clamp(1.07rem, 4.7vw, 1.44rem);
+  }
+  .band button {
+    margin: 0;
+  }
+  .band span,
+  .band small {
+    font-size: 0.78rem;
+  }
+  .processes:not(.compact) td.gpu,
+  .processes:not(.compact) td.memory {
+    padding: 0;
+  }
+  .processes:not(.compact) .level .rolling {
+    justify-content: flex-start;
+  }
+  .processes:not(.compact) .level {
+    align-items: stretch;
+    text-align: left;
+    min-width: min(88%, 125px);
+  }
+  .processes:not(.compact) td.shared {
+    padding-bottom: 8px;
+  }
+  .compact .level {
+    min-width: 80%;
+  }
+  .indicator {
+    width: 44px;
+    top: 27%;
+  }
+  .sample-stamp {
+    bottom: -12px;
+    font-size: 0.71rem;
+  }
+}
+@media (max-width: 520px) {
+  .indicator {
+    width: 30px;
+    right: 7%;
+    top: 30%;
+  }
+  .mini-card[data-metric='clock'] .indicator {
+    display: none;
+  }
+  .level {
+    min-width: 58%;
+  }
+  .band strong {
+    letter-spacing: -0.045em;
+  }
+  .band small {
+    font-size: 0.7rem;
+  }
+}
+@media (max-width: 390px) {
+  .band strong {
+    font-size: 1.02rem;
+  }
+  .band span {
+    font-size: 0.73rem;
+  }
+  .indicator {
+    width: 26px;
+    top: 33%;
+    right: 8%;
+  }
+  .mini-card[data-metric='power'] .indicator {
+    top: 31%;
+    width: 23px;
+  }
+}
+:root[data-rest='true'] :is(.stage, .pulse-mark, .status, .panel, .dialog-body, .top),
+:root[data-rest='true'] :is(.stage, .pulse-mark, .status, .panel, .dialog-body) *,
+:root[data-rest='true'] :is(.stage, .panel, .top, .dialog-body *)::after,
+:root[data-rest='true'] :is(.stage, .panel, .dialog-body, .panel *, .dialog-body *)::before,
+:root[data-rest='true'] .panel *::after,
+[data-offscreen]
+  :is(.chart-current, .chart-water, .rotor, .vapour, .tick, .current-path, .stage-aura, .spectrum i),
+[data-offscreen]::before,
+[data-offscreen] *::before,
+[data-offscreen] *::after {
+  animation-play-state: paused !important;
+}
+:root[data-rest='true'] :is(.panel, .stage, .dialog-body) .rolling i,
+:root[data-rest='true'] .mini-card,
+:root[data-rest='true'] .plot,
+:root[data-rest='true'] .facts > div,
+:root[data-rest='true'] .mood span:last-child {
+  animation: none !important;
+}
+:root[data-rest='true'] .chart-current {
+  opacity: 0;
+}
+:root[data-rest='true'] .live-echo {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mini-card:hover {
+    transform: none;
+  }
+  .peak-flare,
+  .chart-current,
+  .chart-tip,
+  .signal-runner,
+  .level > i > b:before {
+    display: none;
+  }
+  .panel:before {
+    opacity: 0.2;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .top:before,
+  .menu.glass {
+    background: var(--panel);
+  }
+  .panel:before,
+  .panel:after,
+  .dialog-body:before,
+  .top:after {
+    display: none;
+  }
+}
+
+:root[data-asleep] *,
+:root[data-asleep] *::before,
+:root[data-asleep] *::after {
+  animation-play-state: paused !important;
+}
+@media (max-width: 370px) {
+  .mini-card[data-metric='power'] .indicator {
+    display: none;
+  }
+}
+@media (max-width: 340px) {
+  .indicator {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo .pulse-mark b {
+    animation: none !important;
+  }
+}
+
+:root[data-rest='true'] .pulse-mark i:after,
+:root[data-rest='true'] .status i:before,
+:root[data-rest='true'] .glyph:after {
+  animation-play-state: paused !important;
+}
+@media (max-width: 740px) {
+  .band button span {
+    white-space: normal;
+    text-align: center;
+  }
+  .band button:before {
+    height: 34px;
+  }
+}
+.dialog-body:not(:has(.device-image)) header {
+  background: transparent;
+}
+:root[data-page='history'] .chart-line,
+.dialog-body .chart-line,
+.primary .chart-line {
+  animation: draw-trace 0.68s var(--ease);
+}
+@keyframes draw-trace {
+  from {
+    stroke-dasharray: 0 100;
+  }
+  to {
+    stroke-dasharray: 100 100;
+  }
+}
+:root[data-rest='true'] .chart-line,
+[data-offscreen] .chart-line {
+  animation: none !important;
+}
+:root[data-page='processes'] .content,
+:root[data-page='history'] .content {
+  animation: open-page 0.46s var(--ease);
+}
+@keyframes open-page {
+  from {
+    opacity: 0.15;
+    transform: translateY(8px) scale(0.995);
+  }
+}
+@media (max-height: 640px) {
+  .dialog-body:not(:has(.device-image)) header {
+    background: var(--panel);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel .indicator {
+    filter: none;
+  }
+}

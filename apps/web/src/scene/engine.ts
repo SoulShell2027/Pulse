@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { intensity } from './edition'
 import { createArtwork } from './artwork'
 
 export interface Signal {
@@ -81,8 +82,8 @@ export function mountScene(canvas: HTMLCanvasElement, signal: Signal, failed: ()
     heat += (signal.heat - heat) * approach
     fan += (signal.fan - fan) * approach
     if (!still) {
-      t += dt
-      beat += dt * (0.68 + load * 1.45)
+      t += dt * intensity
+      beat += dt * intensity * (0.68 + load * 1.45)
     }
     art.subject.rotation.set(pitch, yaw, 0, 'YXZ')
     art.update({

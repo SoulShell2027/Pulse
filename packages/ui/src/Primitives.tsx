@@ -1,4 +1,12 @@
-import { useEffect, useRef, useId, useState, type ReactNode, type CSSProperties } from 'react'
+import {
+  useLayoutEffect,
+  useEffect,
+  useRef,
+  useId,
+  useState,
+  type ReactNode,
+  type CSSProperties,
+} from 'react'
 
 export function Segment<T extends string>({
   options,
@@ -119,35 +127,94 @@ export function Popover({
 }
 export function Dialog({
   title,
+  color = 'var(--blue)',
   children,
   close,
 }: {
   title: string
+  color?: string
   children: ReactNode
   close: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  const origin = useRef<HTMLElement | null>(null),
+    leaving = useRef(false)
+  function flight(d: HTMLDialogElement, reverse: boolean) {
+    if (!d.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const el = origin.current
+    d.getAnimations()
+      .filter((a) => a.id === 'expand-detail')
+      .forEach((a) => a.cancel())
+    const b = d.getBoundingClientRect()
+    const a = el?.isConnected ? el.getBoundingClientRect() : undefined
+    const source = a && a.width && a.bottom > 0 && a.top < innerHeight ? a : undefined
+    const start = source
+      ? 'translate(' +
+        (source.left + source.width / 2 - b.left - b.width / 2) +
+        'px,' +
+        (source.top + source.height / 2 - b.top - b.height / 2) +
+        'px) scale(' +
+        Math.min(0.92, Math.max(0.24, source.width / b.width)) +
+        ',' +
+        Math.min(0.85, Math.max(0.22, source.height / b.height)) +
+        ')'
+      : 'translateY(22px) scale(.94)'
+    const frames = [
+      { transform: start, opacity: 0 },
+      { transform: 'none', opacity: 1 },
+    ]
+    return d.animate(reverse ? frames.reverse() : frames, {
+      id: 'expand-detail',
+      duration: reverse ? 245 : 425,
+      easing: reverse ? 'cubic-bezier(.55,0,.74,.4)' : 'cubic-bezier(.18,.84,.23,1)',
+      fill: 'backwards',
+    })
+  }
+  function dismiss() {
+    if (leaving.current) return
+    leaving.current = true
     const d = dialog.current!
+    d.classList.add('leaving')
+    const anim = flight(d, true)
+    if (!anim) {
+      close()
+      return
+    }
+    anim.onfinish = anim.oncancel = () => {
+      if (dialog.current === d) close()
+    }
+  }
+  useLayoutEffect(() => {
+    const d = dialog.current!
+    const trigger = document.activeElement as HTMLElement | null
+    origin.current =
+      trigger?.closest<HTMLElement>(
+        '.mini-card,.resource,.history-card,.allocation,tr,.band button,.vitals button',
+      ) ?? trigger
     d.showModal()
-    return () => d.close()
+    const anim = flight(d, false)
+    return () => {
+      anim?.cancel()
+      d.close()
+    }
   }, [])
   return (
     <dialog
       ref={dialog}
+      style={{ '--accent': color } as CSSProperties}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault()
-        close()
+        dismiss()
       }}
       onClick={(e) => {
-        if (e.target === dialog.current) close()
+        if (e.target === dialog.current) dismiss()
       }}
     >
       <div className="dialog-body">
         <header>
           <h2>{title}</h2>
-          <button className="dismiss" onClick={close} aria-label="关闭">
+          <button className="dismiss" onClick={dismiss} aria-label="关闭">
             <svg width="14" height="14" viewBox="0 0 16 16">
               <path
                 d="M2 2l12 12M14 2L2 14"

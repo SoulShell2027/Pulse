@@ -2,6 +2,8 @@ import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type P
 
 type Datum = { t: number; y?: number }
 type Props = {
+  // Synchronized views must point to the same source sample, including gaps.
+  linked?: { time: number | null; owner: string; set: (owner: string, time: number | null) => void }
   data: Datum[]
   start: number
   end: number
@@ -47,6 +49,7 @@ function stroke(points: XY[]) {
     .join(' ')
 }
 export function Chart({
+  linked,
   data,
   start,
   end,
@@ -65,12 +68,21 @@ export function Chart({
   const ref = useRef<HTMLDivElement>(null),
     id = 'chart' + useId().replace(/[^a-zA-Z0-9]/g, '')
   const [dim, resize] = useState({ w: mini ? 220 : 640, h: mini ? 52 : 180, font: 12 })
-  const [cursor, hover] = useState<number | null>(null)
+  const [local, setLocal] = useState<number | null>(null)
+  const cursor = linked ? linked.time : local
+  const owner = !linked || linked.owner === id
+  const hover = (time: number | null) => {
+    if (linked) linked.set(id, time)
+    else setLocal(time)
+  }
   const [pinned, pin] = useState(false)
   const reset = () => {
     hover(null)
     pin(false)
   }
+  useEffect(() => {
+    if (!owner) pin(false)
+  }, [owner])
   useEffect(() => {
     if (!pinned) return
     function outside(e: Event) {
@@ -78,7 +90,7 @@ export function Chart({
     }
     document.addEventListener('pointerdown', outside)
     return () => document.removeEventListener('pointerdown', outside)
-  }, [pinned])
+  }, [pinned, linked?.set])
   useEffect(() => {
     const o = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect
@@ -159,7 +171,13 @@ export function Chart({
           0,
         )
   const selected =
-    cursor != null && pts.length && cursor >= pts[0].t && cursor <= end ? pts[index] : undefined
+    cursor != null &&
+    pts.length &&
+    cursor >= pts[0].t &&
+    cursor <= end &&
+    (!linked || pts[index].t === cursor)
+      ? pts[index]
+      : undefined
   const active = selected ?? last
   const interactive = !mini && !!last
   const describe = (p: XY) =>
@@ -231,7 +249,7 @@ export function Chart({
             }
       }
       onPointerLeave={() => {
-        if (!pinned) hover(null)
+        if (!pinned && owner) hover(null)
       }}
       onPointerCancel={reset}
       onPointerDown={
@@ -306,8 +324,10 @@ export function Chart({
         )}
         {paths.map((d, i) => (
           <g key={i}>
-            <path d={d.fill} fill={'url(#' + id + ')'} />
+            <path className="chart-water" d={d.fill} fill={'url(#' + id + ')'} />
             <path
+              className="chart-line"
+              pathLength="100"
               d={d.line}
               fill="none"
               stroke={color}
@@ -315,10 +335,33 @@ export function Chart({
               strokeLinejoin="round"
               strokeLinecap="round"
             />
+            {!d.single && i === paths.length - 1 && !selected && (
+              <path
+                className="chart-current"
+                d={d.line}
+                pathLength="100"
+                strokeLinecap="round"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={mini ? 2.2 : 3}
+              />
+            )}
             {d.single && <circle cx={d.single.x} cy={d.single.top} r={2.5} fill={color} />}
           </g>
         ))}
-        {!mini && last && !selected && (
+        {last && pts.length > 1 && !selected && pts[pts.length - 2].t >= last.t - step * 2.3 && (
+          <path
+            className="chart-tip"
+            key={last.t}
+            pathLength="1"
+            strokeLinecap="round"
+            d={stroke(pts.slice(-2))}
+            fill="none"
+            stroke={color}
+            strokeWidth={mini ? 2.2 : 3.1}
+          />
+        )}
+        {last && cursor == null && !mini && (
           <g>
             <circle
               className="live-echo"
@@ -342,12 +385,22 @@ export function Chart({
         {peak && high && !selected && (
           <g>
             <line x1={high.x} x2={high.x} y1={high.top} y2={high.top - 14} stroke={color} />
+            <circle
+              key={peak.t}
+              className="peak-flare"
+              cx={high.x}
+              cy={high.top}
+              r="8"
+              fill={color}
+              opacity="0"
+            />
             <circle cx={high.x} cy={high.top} r="4" fill="var(--panel)" stroke={color} strokeWidth={2} />
           </g>
         )}
         {selected && (
           <g>
             <line
+              className="scrub-line"
               x1={selected.x}
               x2={selected.x}
               y1={top}
@@ -383,7 +436,7 @@ export function Chart({
         </span>
       )}
       {!mini && !last && <div className="plot-empty">暂无采样数据</div>}
-      {selected && (
+      {selected && owner && (
         <div
           className="tooltip"
           style={{

@@ -1,0 +1,88 @@
+:root {
+  --rad: 29px;
+  --aqua: #077964;
+  --iris: #c34f43;
+  --scene-color: #061615;
+  --nebula:
+    radial-gradient(ellipse 45% 100% at 72% 67%, #96392d4a, transparent 81%),
+    radial-gradient(ellipse 48% 90% at 31% 26%, #087d747a, transparent 83%),
+    radial-gradient(ellipse 72% 90% at 28% 70%, #06364294, transparent 72%);
+}
+:root[data-theme='dark'] {
+  --bg: #061111;
+  --aqua: #62eed2;
+  --iris: #ffad83;
+  --violet: #fa9e90;
+  --cyan: #7dc7ff;
+  --green: #71ebac;
+  --orange: #ffb475;
+  --panel: #102120;
+  --secondary: #b3d1cc;
+  --muted: #99b9b3;
+  --veil: 12%;
+  --max-light: 0.62;
+  --mark: #2dbeaf;
+  --mark2: #146c6d;
+}
+:root .stage.fusion {
+  --tone: #61fddd;
+  --key: #ffa071;
+}
+.panel {
+  --luster:
+    radial-gradient(
+      ellipse 69% 91% at 89% 87%,
+      color-mix(in srgb, var(--accent) 20%, transparent),
+      transparent 90%
+    ),
+    radial-gradient(
+      ellipse 50% 60% at 9% 5%,
+      color-mix(in srgb, var(--accent) 13%, transparent),
+      transparent
+    );
+}
+.panel.band {
+  background:
+    radial-gradient(
+      ellipse 30% 130% at 10% 95%,
+      color-mix(in srgb, var(--iris) 14%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 50% 99% at 10% -5%,
+      color-mix(in srgb, var(--aqua) 20%, transparent),
+      transparent
+    ),
+    var(--panel);
+}
+.panel::before {
+  animation-name: flow-billow;
+  background-size: 135% 115%;
+}
+@keyframes flow-billow {
+  0%,
+  100% {
+    background-position: 4% 4%;
+    opacity: 0.24;
+  }
+  53% {
+    background-position: 95% 90%;
+    opacity: var(--max-light);
+  }
+}
+.capacity-bar {
+  height: 14px;
+}
+.band .band-count strong {
+  color: var(--aqua);
+}
+.band > button:last-of-type strong {
+  color: var(--iris);
+}
+:root .logo .pulse-mark {
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 6%, #93ffe2, #26b399 39%, #17525b 72%, #e29069);
+}
+:root .panel .glyph {
+  border-radius: 50%;
+}

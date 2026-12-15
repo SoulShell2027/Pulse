@@ -2,3 +2,6 @@
 @import './layout.css';
 @import './responsive.css';
 @import './scene/stage.css';
+
+@import './motion.css';
+@import './atmosphere.css';
