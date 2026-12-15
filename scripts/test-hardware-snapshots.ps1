@@ -133,3 +133,54 @@ try {
     if ($view) { $view.Dispose() }
     $map.Dispose()
 }
+
+# Populate only the in-memory fields in the pinned LHM type. Running its
+# controller constructor or Update() here would access actual hardware.
+$asus = $assembly.GetType('Pulse.Sensors.AsusChipset', $true)
+$matchBoard = $asus.GetMethod('Match', $staticFlags)
+$cached = $asus.GetMethod('Cached', $staticFlags)
+$named = $asus.GetMethod('AlreadyPresent', $staticFlags)
+$lhm = [Reflection.Assembly]::LoadFrom((Join-Path (Split-Path -Parent $assembly.Location) 'LibreHardwareMonitorLib.dll'))
+$nct = $lhm.GetType('LibreHardwareMonitor.Hardware.Motherboard.Lpc.Nct677X', $true)
+$sourceType = $nct.GetNestedType('TemperatureSourceData', 'NonPublic')
+$inputType = $nct.GetNestedType('SourceNct67Xxd', 'NonPublic')
+$chipType = $nct.GetProperty('Chip').PropertyType
+foreach ($case in @(
+    @{product='PRIME Z890-P WIFI'; chip='NCT6701D'; slot=10}
+    @{product='ROG STRIX Z790-A GAMING WIFI S'; chip='NCT6798D'; slot=13}
+)) {
+    $id = '/lpc/' + $case.chip.ToLowerInvariant() + '/0'
+    if ($matchBoard.Invoke($null, @('ASUSTeK COMPUTER INC.', $case.product)) -cne $id -or
+        $matchBoard.Invoke($null, @('Other', $case.product)) -or
+        $matchBoard.Invoke($null, @('ASUS', ($case.product + ' II')))) { throw 'Wrong ASUS board match' }
+    $controller = [Runtime.Serialization.FormatterServices]::GetUninitializedObject($nct)
+    $nct.GetField('<Chip>k__BackingField', $instanceFlags).SetValue($controller, [Enum]::Parse($chipType, $case.chip))
+    $sources = [Array]::CreateInstance($sourceType, 14)
+    $values = [Nullable[single][]]::new(14)
+    $nct.GetField('_temperaturesSource', $instanceFlags).SetValue($controller, $sources)
+    $nct.GetField('<Temperatures>k__BackingField', $instanceFlags).SetValue($controller, $values)
+    $entry = [Activator]::CreateInstance($sourceType)
+    $values[$case.slot] = 42.5
+    foreach ($source in @('PCH_CHIP_CPU_MAX_TEMP', 'AUXTIN0', 'PCH_CHIP_TEMP')) {
+        $sourceType.GetField('Source').SetValue($entry, [Enum]::Parse($inputType, $source))
+        $sources.SetValue($entry, $case.slot)
+        $item = $cached.Invoke($null, @($id, $controller))
+        if ($source -ne 'PCH_CHIP_TEMP' -and $item) { throw 'Wrong PCH source accepted' }
+    }
+    if (!$item -or $item.id -cne ($id + '/temperature/' + $case.slot) -or $item.name -cne 'PCH_CHIP_TEMP' -or
+        $item.device -cne ('Nuvoton ' + $case.chip) -or $item.kind -cne 'Temperature' -or $item.value -ne 42.5) {
+        throw "Missing PCH reading for $id"
+    }
+    $other = if ($case.slot -eq 10) { '/lpc/nct6798d/0' } else { '/lpc/nct6701d/0' }
+    if ($cached.Invoke($null, @($other, $controller)) -or
+        $cached.Invoke($null, @(($id -replace '/0$', '/1'), $controller)) -or $cached.Invoke($null, @($id, $null)) -or
+        !$named.Invoke($null, @($item, $item.id)) -or
+        !$named.Invoke($null, @((New-PulseReading '/board/1' 'Chipset' 'Temperature' 43), $item.id))) {
+        throw 'Unexpected chipset fallback or duplicate'
+    }
+    foreach ($invalid in @($null, 0, -1, 126, [single]::NaN, [single]::PositiveInfinity)) {
+        $values[$case.slot] = $invalid
+        if ($cached.Invoke($null, @($id, $controller))) { throw 'Invalid PCH value accepted' }
+    }
+}
+Write-Host 'ASUS PCH source, board matching, range and deduplication passed'

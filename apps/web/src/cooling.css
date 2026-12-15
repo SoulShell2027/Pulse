@@ -128,9 +128,9 @@ body:has(dialog[open]) .cooling-wheel {
   border-radius: 6px;
 }
 .sensor-trigger > span {
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .sensor-trigger:hover,
 .sensor-trigger[aria-expanded='true'] {
@@ -187,6 +187,114 @@ body:has(dialog[open]) .cooling-wheel {
   margin: 0;
   grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
 }
+.board-readout {
+  border-top: 1px solid var(--border);
+  margin-top: 16px;
+  padding-top: 16px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.board-readout > svg {
+  color: var(--aqua);
+  flex: none;
+}
+.board-readout > div {
+  flex: 1 1 min(230px, 80%);
+}
+.board-readout h3 {
+  margin: 0 0 3px;
+  font-size: 0.91rem;
+  font-weight: 600;
+}
+.board-readout small,
+.raw-sensors p {
+  color: var(--secondary);
+  font-size: 0.81rem;
+}
+.board-readout .link {
+  min-height: 38px;
+  color: var(--link);
+  font-size: 0.85rem;
+  gap: 3px;
+}
+.raw-sensors {
+  overflow-wrap: anywhere;
+}
+dialog .dialog-body:has(.raw-sensors) {
+  --luster: radial-gradient(
+    ellipse at 78% 2%,
+    color-mix(in srgb, var(--aqua) 13%, transparent),
+    transparent 60%
+  );
+  background: var(--panel);
+}
+.raw-sensors strong {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.raw-sensors p {
+  margin-top: 5px;
+}
+.raw-sensors .categories {
+  margin-block: 16px 6px;
+}
+.raw-sensors .categories button {
+  flex: 1 0 auto;
+  min-height: 38px;
+  padding: 7px;
+  font-size: 0.85rem;
+}
+.raw-sensors dl {
+  margin: 0;
+  animation: open-page 0.3s var(--ease);
+}
+.raw-sensors dl > div {
+  padding-block: 14px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+}
+.raw-sensors dl > div + div {
+  border-top: 1px solid var(--border);
+}
+.raw-sensors dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-weight: 550;
+}
+.raw-sensors small {
+  font-size: 0.74rem;
+  padding: 2px 7px;
+  border-radius: 8px;
+  color: var(--secondary);
+  background: var(--well);
+}
+.raw-sensors [data-confidence='confirmed'] {
+  color: var(--aqua);
+  background: color-mix(in srgb, var(--aqua) 9%, var(--panel));
+}
+.raw-sensors [data-confidence='inferred'] {
+  color: var(--link);
+  background: color-mix(in srgb, var(--blue) 8%, var(--panel));
+}
+.raw-sensors dd {
+  margin: 0;
+  font-weight: 600;
+}
+.raw-sensors dd + dd {
+  grid-column: 1/-1;
+  color: var(--secondary);
+  font-weight: 400;
+  line-height: 1.55;
+  font-size: 0.81rem;
+}
+.raw-sensors dd:nth-child(3) {
+  color: var(--muted);
+}
 .package-power {
   border-top: 1px solid var(--border);
   margin-top: 15px;
@@ -220,6 +328,9 @@ body:has(dialog[open]) .cooling-wheel {
   color: var(--ink);
 }
 @media (prefers-reduced-motion: reduce) {
+  .raw-sensors dl {
+    animation: none;
+  }
   .cooling-wheel {
     animation-play-state: paused !important;
   }

@@ -24,6 +24,7 @@ internal static class Program
     {
         internal readonly List<Reading> Sensors = new();
         internal bool Denied, Partial, CpuTemperature, CpuPower;
+        internal Reading? Chipset;
         private readonly Dictionary<string, int> deviceIndices = new();
 
         internal static bool IsCpu(string id) =>
@@ -79,6 +80,8 @@ internal static class Program
                     if (Sensors.Count == 512) { Partial = true; break; }
                     Add(reading);
                 }
+                if (hardware.HardwareType == HardwareType.SuperIO)
+                    Chipset ??= AsusChipset.Read(hardware);
             }
             catch (Exception ex) { Failed(ex); }
             try { foreach (var child in hardware.SubHardware) Visit(child); }
@@ -119,6 +122,8 @@ internal static class Program
     {
         var frame = new Frame { Partial = init.Partial, Denied = init.Denied };
         foreach (var hardware in computer.Hardware) frame.Visit(hardware);
+        if (frame.Chipset is Reading chip && frame.Sensors.Count < 512 &&
+            !frame.Sensors.Exists(s => AsusChipset.AlreadyPresent(s, chip.id))) frame.Add(chip);
         return frame;
     }
 

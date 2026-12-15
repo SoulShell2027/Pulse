@@ -19,6 +19,7 @@ type hostSensors struct {
 	hardware      chan boardSample
 	nextProbe     time.Time
 	helper        *sensorWorker
+	motherboard   boardMonitor
 }
 
 func (h *hostSensors) update(sys *System, now time.Time) {
@@ -64,6 +65,7 @@ func (h *hostSensors) update(sys *System, now time.Time) {
 		}
 	}
 	h.board(sys, now)
+	h.motherboard.annotate(sys, now)
 }
 
 type boardSample struct {

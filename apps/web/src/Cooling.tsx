@@ -1,7 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { Popover, Segment } from '@pulse/ui'
-import { ChevronDown } from 'lucide-react'
+import { Dialog, Popover, Segment } from '@pulse/ui'
+import { ChevronDown, ChevronRight, CircuitBoard } from 'lucide-react'
 import { fmt, percent, type Sensor, type Sys } from './model'
+import { boardSensor, boardTitle, confidenceLabels, regularSensor, sensorCaption } from './sensorDisplay'
 import type { View } from './Trends'
 import { Rolling } from './Rolling'
 import './cooling.css'
@@ -36,6 +37,9 @@ const unitTitles: Record<string, string> = {
   'L/h': '流量',
 }
 function title(s: Sensor) {
+  return sensorCaption(s, translatedName(s))
+}
+function translatedName(s: Sensor) {
   if (s.name === 'CPU Package') return s.unit === '°C' ? 'CPU 封装温度' : 'CPU 封装功耗'
   if (s.name === 'CPU Core' && s.unit === 'V') return 'CPU 核心电压'
   if (s.name === 'GPU Core' && s.unit === '°C') return 'GPU 核心温度'
@@ -57,7 +61,8 @@ const coreKey = (s: Sensor) => s.id?.split('/').slice(0, 3).join('/') + '/' + s.
 export function ProcessorMap({ sys }: { sys: Sys }) {
   const [mode, setMode] = useState<'load' | 'temp'>('load')
   const [pinned, pin] = useState<string>()
-  const temps = (sys.sensors ?? [])
+  const sensors = sys.sensors?.filter(regularSensor) ?? []
+  const temps = sensors
     .filter(
       (s) =>
         s.unit === '°C' && /cpu\//i.test(s.id ?? '') && /^(?:CPU )?(?:[PE]-)?Core #?\d+$/i.test(s.name),
@@ -66,7 +71,7 @@ export function ProcessorMap({ sys }: { sys: Sys }) {
   const threads = sys.cores ?? []
   if (!temps.length && !threads.length) return <p className="instrument-note">正在等待分线程性能计数器</p>
   const thermal = !threads.length || (mode === 'temp' && !!temps.length)
-  const voltage = new Map(sys.sensors?.filter((s) => s.unit === 'V').map((s) => [coreKey(s), reading(s)]))
+  const voltage = new Map(sensors.filter((s) => s.unit === 'V').map((s) => [coreKey(s), reading(s)]))
   const cells = thermal
     ? temps.map((s) => ({
         key: sensorKey(s),
@@ -153,11 +158,17 @@ export function ProcessorMap({ sys }: { sys: Sys }) {
 }
 
 export function sensorState(sys: Sys) {
-  if (sys.sensorSource === 'wmi') return '扩展传感器 · WMI'
-  const source = sys.sensorWMI ? '内置采集 + WMI' : '内置采集'
+  const source = sys.sensorSource === 'wmi' ? 'WMI' : sys.sensorWMI ? '内置采集 + WMI' : '内置采集'
   switch (sys.sensorStatus) {
-    case 'ok':
-      return source + ' · ' + (sys.sensors?.length ?? 0) + ' 项'
+    case 'ok': {
+      const total = sys.sensors?.length ?? 0
+      const regular = sys.sensors?.filter(regularSensor).length ?? 0
+      return (
+        source +
+        ' · ' +
+        (regular === total ? total + ' 项' : regular + ' 项常规 · ' + (total - regular) + ' 项待核')
+      )
+    }
     case 'starting':
       return '检测扩展传感器中'
     case 'limited':
@@ -294,13 +305,15 @@ function SensorPicker({
   choose: (s: string) => void
   label: string
 }) {
-  const caption = <span>{title(active)}</span>
+  const source = (s: Sensor) =>
+    [s.device, s.channel, s.label && s.channel !== s.name && s.name].filter(Boolean).join(' · ')
+  const caption = <span title={source(active)}>{title(active)}</span>
   return (
     <div className="sensor-pick">
       {options.length > 1 ? (
         <Popover
           className="sensor-trigger"
-          label={'切换' + label + ' · ' + [active.device, title(active)].filter(Boolean).join(' · ')}
+          label={'切换' + label + ' · ' + [title(active), source(active)].filter(Boolean).join(' · ')}
           trigger={
             <>
               {caption}
@@ -318,7 +331,7 @@ function SensorPicker({
             >
               <span>
                 {title(s)}
-                <small>{s.device}</small>
+                <small>{source(s)}</small>
               </span>
               <b>{reading(s)}</b>
             </button>
@@ -385,6 +398,79 @@ function SensorGroups({ sensors }: { sensors: Sensor[] }) {
   )
 }
 
+function BoardReadout({ sys }: { sys: Sys }) {
+  const [open, setOpen] = useState(false)
+  const [unit, setUnit] = useState('°C')
+  const board = sys.board
+  const inputs = sys.sensors?.filter(boardSensor) ?? []
+  if (!board && !inputs.length) return null
+  const units = Object.keys(unitTitles).filter((u) => inputs.some((s) => s.unit === u))
+  const active = units.includes(unit) ? unit : units[0]
+  const channels = inputs
+    .filter((s) => s.unit === active)
+    .sort((a, b) => byName(sensorKey(a), sensorKey(b)))
+  const name = boardTitle(board) || '主板监测'
+  const info = [board?.chip, board?.bios && 'BIOS ' + board.bios, board?.profile && '已适配']
+    .filter(Boolean)
+    .join(' · ')
+  const pending = inputs.filter((s) => !regularSensor(s)).length
+  return (
+    <>
+      <div className="board-readout">
+        <CircuitBoard size={22} aria-hidden />
+        <div>
+          <h3>{name}</h3>
+          {info && <small>{info}</small>}
+        </div>
+        {!!inputs.length && (
+          <button className="link" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+            原始传感器 <ChevronRight size={15} aria-hidden />
+          </button>
+        )}
+      </div>
+      {open && (
+        <Dialog title="原始传感器" close={() => setOpen(false)} color="var(--aqua)">
+          <div className="raw-sensors">
+            <strong>{name}</strong>
+            <p>{info}</p>
+            <p>
+              主板共 {inputs.length} 项{pending > 0 && `，其中 ${pending} 项待核，仅在此处显示`}。
+            </p>
+            {units.length > 1 && (
+              <div className="categories" role="group" aria-label="主板传感器类型">
+                {units.map((u) => (
+                  <button key={u} aria-pressed={active === u} onClick={() => setUnit(u)}>
+                    {unitTitles[u]} · {inputs.filter((s) => s.unit === u).length}
+                  </button>
+                ))}
+              </div>
+            )}
+            <dl key={active}>
+              {channels.map((s) => (
+                <div key={sensorKey(s)}>
+                  <dt>
+                    <span>{s.label || translatedName(s)}</span>
+                    {s.confidence && (
+                      <small data-confidence={s.confidence}>{confidenceLabels[s.confidence]}</small>
+                    )}
+                  </dt>
+                  <dd>{reading(s)}</dd>
+                  <dd>
+                    {[s.device !== board?.chip && s.device, s.channel !== s.name && s.channel, s.name]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </dd>
+                  {s.reason && <dd>{s.reason}</dd>}
+                </div>
+              ))}
+            </dl>
+          </div>
+        </Dialog>
+      )}
+    </>
+  )
+}
+
 function PowerShare({ cpu, gpu, index }: { cpu: number; gpu: number; index: number }) {
   const total = cpu + gpu
   return (
@@ -414,7 +500,7 @@ export function Cooling({ view }: { view: View }) {
   } = view
   const [fanId, chooseFan] = useState<string>()
   const [tempId, chooseTemp] = useState<string>()
-  const sensors = sys.sensors ?? []
+  const sensors = sys.sensors?.filter(regularSensor) ?? []
   const fans = sensors.filter((s) => s.unit === 'RPM')
   const temps = sensors.filter((s) => s.unit === '°C' && !/distance|tjmax|delta/i.test(s.name))
   const chip = temps.find(
@@ -466,7 +552,11 @@ export function Cooling({ view }: { view: View }) {
     <>
       {(fan || temp) && (
         <div className="cooling-monitor">
-          <Rotor rpm={fan?.value} temperature={temp?.value} pump={/pump|水泵/i.test(fan?.name ?? '')} />
+          <Rotor
+            rpm={fan?.value}
+            temperature={temp?.value}
+            pump={/pump|泵/i.test(fan?.label || fan?.name || '')}
+          />
           <div>
             {fan && <SensorPicker options={fans} active={fan} label="转速读数" choose={chooseFan} />}
             {temp && <SensorPicker options={temps} active={temp} label="温度读数" choose={chooseTemp} />}
@@ -476,6 +566,7 @@ export function Cooling({ view }: { view: View }) {
       {sys.values.cpuPower != null && gpu?.values.power != null && (
         <PowerShare cpu={sys.values.cpuPower} gpu={gpu.values.power} index={gpu.index} />
       )}
+      <BoardReadout sys={sys} />
       {sensors.length > 0 && <SensorGroups sensors={sensors} />}
       {sys.sensorStatus === 'limited' || sys.sensorStatus === 'unavailable' ? (
         <p className="instrument-note">
@@ -486,7 +577,7 @@ export function Cooling({ view }: { view: View }) {
       ) : (
         !fan &&
         !temp &&
-        !sensors.length &&
+        !sys.sensors?.length &&
         sys.sensorStatus !== 'starting' && (
           <p className="instrument-note">当前没有可用的温度或转速读数。</p>
         )

@@ -28,6 +28,7 @@ import { Rolling } from './Rolling'
 import { GpuArt } from './GpuArt'
 import { EngineBars } from './Hardware'
 import { engines, metrics, type Engine } from './model'
+import { boardTitle } from './sensorDisplay'
 
 function List({ items }: { items: [string, string][] }) {
   return (
@@ -59,6 +60,7 @@ function disks(s: Sys) {
 }
 export function HostInfo({ data, gpu, close }: { data: Data; gpu?: GPU; close: () => void }) {
   const s = data.live.system
+  const board = boardTitle(s.board)
   return (
     <Dialog title="设备信息" close={close}>
       {gpu && (
@@ -73,6 +75,8 @@ export function HostInfo({ data, gpu, close }: { data: Data; gpu?: GPU; close: (
           ['运行时间', duration(s.uptime)],
           ['处理器', s.cpu + ' · ' + s.threads + ' 线程'],
           ['物理内存', fmt(s.total) + ' GiB'],
+          ...(board ? [['主板', board] as [string, string]] : []),
+          ...(s.board?.bios ? [['BIOS', s.board.bios] as [string, string]] : []),
         ]}
       />
       {gpu && (

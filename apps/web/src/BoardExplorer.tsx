@@ -1,6 +1,7 @@
 import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowDown, CircuitBoard, Cpu, Fan, HardDrive, MemoryStick, Network } from 'lucide-react'
 import { fmt, percent, shortName } from './model'
+import { regularSensor, sensorCaption } from './sensorDisplay'
 import type { View } from './Trends'
 import './board-explorer.css'
 
@@ -55,10 +56,11 @@ export function BoardExplorer({ data, gpu }: View) {
     g = gpu?.values
   const [chosen, select] = useState<Part>('cpu')
   const active = chosen === 'gpu' && !gpu ? 'cpu' : chosen
-  const caseFan = sys.sensors?.find((s) => s.unit === 'RPM' && !s.id?.includes('gpu') && s.value > 0)
+  const sensors = sys.sensors?.filter(regularSensor)
+  const caseFan = sensors?.find((s) => s.unit === 'RPM' && !s.id?.includes('gpu') && s.value > 0)
   const fans =
     gpu && data.live.gpus.filter((card) => card.name === gpu.name).length === 1
-      ? sys.sensors?.filter(
+      ? sensors?.filter(
           (s) => s.id?.startsWith('/gpu-nvidia/') && s.unit === 'RPM' && s.device === gpu.name,
         )
       : undefined
@@ -82,7 +84,7 @@ export function BoardExplorer({ data, gpu }: View) {
           : '—',
   }
   const fanName = caseFan
-    ? caseFan.name.replace(/^Fan #/i, '风扇 ')
+    ? sensorCaption(caseFan, caseFan.name.replace(/^Fan #/i, '风扇 '))
     : v.cpuTemp != null
       ? 'CPU 温度'
       : g?.temp != null

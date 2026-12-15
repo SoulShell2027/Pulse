@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Pulse 4.2.2 使用说明 · Windows x64</title>
+<title>Pulse 4.2.3 使用说明 · Windows x64</title>
 <style>
 :root {
   --paper:#f2f6f5; --card:#fff; --ink:#132924; --text:#405655; --muted:#546d69;
@@ -138,7 +138,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   :root {color-scheme:light;--paper:white;--card:white;--ink:#131b1b;--text:#232929;--muted:#464e4a;
     --line:#cacfcf;--aqua:#075e52;--warm:#843d20;--tint:white;--note:white;--p:0px;font-size:10.5pt;line-height:1.54}
   main {margin:0;width:auto}
-  nav,footer,.drawing,.identity svg {display:none}
+  nav,footer,.drawing,.identity svg,.network {display:none}
   .sheet {margin:0;padding:0;box-shadow:none;border:none}
   .sheet+.sheet {break-before:page}
   h2,h3,dt {break-after:avoid}
@@ -153,7 +153,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   h3 {font-size:1.09rem;margin-top:14px}
   .pages {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 22px}
   .split {grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:18px}
-  .files,.app-card,.callout,.network {background:none;box-shadow:none;padding:10px;border:1px solid var(--line)}
+  .files,.app-card,.callout {background:none;box-shadow:none;padding:10px;border:1px solid var(--line)}
   .files p {padding:3px 0}
   .app-icon {color:var(--aqua);background:none;border:1px solid var(--line)}
   .callout,.small {margin-top:12px}
@@ -176,7 +176,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
       <circle cx="20" cy="20" r="19" fill="url(#brand)" stroke="#e2fff8" stroke-opacity=".46"/>
       <path d="M6 21h8l3-9 6 16 3-9 2 2h6" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     </svg>
-    <b>Pulse</b><span>4.2.2 · Windows 10 / 11 x64</span>
+    <b>Pulse</b><span>4.2.3 · Windows 10 / 11 x64</span>
   </div>
   <h1>使用说明</h1>
   <p>查看硬件状态，找到运行中的应用，估算任务耗电量。</p>
@@ -311,6 +311,10 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
     <li><strong>启动增强预览。</strong>双击原目录的 <code>Stop-Preview.cmd</code>，再双击 <code>Start-Enhanced.cmd</code>。核对管理员提示中的 <code>Pulse.Sensors.exe</code>。只有采集进程请求提升权限，取消后仍可普通监测。</li>
   </ol>
   <p class="callout"><strong>如何确认效果？</strong>等待几次采样，在「硬件」查看 CPU 温度和封装功耗，展开「扩展传感器」查看其他通道。可用读数取决于硬件、驱动和权限，缺失项可能显示「—」。</p>
+  <h3>主板温度突然跳高，怎样核对？</h3>
+  <p>在「硬件」的「温度与散热」查看主板和监控芯片。华硕 PRIME Z890-P WIFI（NCT6701D）和 ROG STRIX Z790-A GAMING WIFI S（NCT6798D）有专门的通道识别规则。</p>
+  <p>打开<strong>「原始传感器」</strong>核对名称、读数和判断依据。「已确认」表示来源明确，「推测」表示部件归属还需核对。「未识别」和「疑似无效」归入「待核」，只在这里显示。</p>
+  <p>辅助输入 <code>AUXTIN</code> 未接探头时可能大幅跳变。请对照 BIOS 里有名称的测点和主板接线，避免把它误认为供电模块或芯片组温度。CPU 封装和核心温度独立显示。</p>
 </section>
 <section id="phone">
   <h2><span>05</span>让手机或另一台电脑查看看板</h2>
@@ -342,7 +346,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
     <li><strong>用手机访问。</strong>在电脑上点看板左上角的主机名，查看局域网 IPv4 地址。手机连到同一可信网络，打开 <code>http://电脑的IPv4地址:9610/</code>，把中文部分换成实际地址。</li>
     <li><strong>核对范围。</strong>首次安装默认最多允许当前 /24 子网，防火墙规则限专用和域网络。自定义网段或端口见 <code>README.txt</code>，启用整机采集仍用 <code>-CpuService</code> 参数。</li>
   </ol>
-  <p class="callout warn"><strong>仅限可信内网。</strong>看板使用明文 HTTP，无登录密码。允许网段内的访问者能看到硬件、传感器、应用、监听地址、端口和进程。请勿映射到公网。Pulse 不会替其他应用开放访问权限。</p>
+  <p class="callout warn"><strong>仅限可信内网。</strong>看板使用明文 HTTP，无登录密码。允许网段内的访问者能看到硬件型号、主板厂商、BIOS 版本、监控芯片、原始传感器读数、应用、监听地址、端口和进程。请勿映射到公网。Pulse 不会替其他应用开放访问权限。</p>
 </section>
 </div>
 <div class="sheet">
@@ -363,7 +367,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
 <section id="help">
   <h2><span>07</span>升级、卸载与常见问题</h2>
   <p><strong>更新本机预览</strong>　停止预览，把新包解压到新目录再启动。沿用原账户和默认目录可保留历史。</p>
-  <p><strong>更新服务</strong>　普通包或增强包均可运行 <code>Install.cmd</code> 更新看板和已安装的独立采集服务。看板会短暂重启，沿用原监听地址、端口、网段及防火墙配置，无需重装 PawnIO。</p>
+  <p><strong>更新服务</strong>　普通包或增强包均可运行 <code>Install.cmd</code> 更新看板和已安装的独立采集服务。服务会短暂重启，默认保留历史数据、监听地址、端口、网段及防火墙配置，无需重装 PawnIO。</p>
   <p><strong>卸载服务</strong>　运行 <code>Uninstall.cmd</code> 可移除看板服务、独立采集服务、程序及配套防火墙规则。历史记录和 PawnIO 驱动会保留，其他软件也可能使用该驱动。</p>
   <dl>
     <div><dt>浏览器打不开</dt><dd>在本机打开 <code>http://127.0.0.1:9610/api/health</code>，应显示应用名和版本。若端口已占用，检查旧预览或已安装的服务。</dd></div>
@@ -374,7 +378,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   </dl>
 </section>
 </div>
-<footer><span>Pulse 4.2.2 · 离线使用说明　按 <kbd>Ctrl</kbd> + <kbd>P</kbd> 打印或另存为 PDF</span><a href="#top">回到开头 ↑</a></footer>
+<footer><span>Pulse 4.2.3 · 离线使用说明　按 <kbd>Ctrl</kbd> + <kbd>P</kbd> 打印或另存为 PDF</span><a href="#top">回到开头 ↑</a></footer>
 </main>
 </body>
 </html>

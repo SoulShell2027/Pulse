@@ -42,6 +42,7 @@ func NewWithSensors(enabled, requestAdmin bool) *Reader {
 	host, _ := os.Hostname()
 	c := &Reader{host: host}
 	c.aux.helper = newSensorWorker(enabled, requestAdmin)
+	c.aux.motherboard.info = readBoardInfo()
 	if k, err := registry.OpenKey(registry.LOCAL_MACHINE, `HARDWARE\DESCRIPTION\System\CentralProcessor\0`, registry.QUERY_VALUE); err == nil {
 		c.cpu, _, _ = k.GetStringValue("ProcessorNameString")
 		c.cpu = strings.TrimSpace(strings.NewReplacer("(R)", "", "(TM)", "").Replace(c.cpu))

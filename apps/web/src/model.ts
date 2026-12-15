@@ -306,6 +306,18 @@ export type Sensor = {
   name: string
   unit: string
   value: number
+  label?: string
+  channel?: string
+  confidence?: 'confirmed' | 'inferred' | 'unknown' | 'suspect'
+  reason?: string
+  rawOnly?: boolean
+}
+export type Board = {
+  manufacturer?: string
+  product?: string
+  bios?: string
+  chip?: string
+  profile?: string
 }
 export type Sys = {
   name: string
@@ -316,6 +328,7 @@ export type Sys = {
   cores?: { id: string; load?: number; mhz?: number }[]
   drives?: Drive[]
   adapters?: Adapter[]
+  board?: Board
   sensors?: Sensor[]
   sensorSource?: 'integrated' | 'wmi' | 'none'
   sensorWMI?: boolean

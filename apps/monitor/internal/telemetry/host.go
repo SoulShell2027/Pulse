@@ -28,4 +28,19 @@ type Sensor struct {
 	Name   string  `json:"name"`
 	Unit   string  `json:"unit"`
 	Value  float64 `json:"value"`
+	// Board annotations never replace the measurement or its original identity.
+	Label      string `json:"label,omitempty"`
+	Channel    string `json:"channel,omitempty"`
+	Confidence string `json:"confidence,omitempty"`
+	Reason     string `json:"reason,omitempty"`
+	RawOnly    bool   `json:"rawOnly,omitempty"`
+}
+
+// Only public board identification fields. Do not publish the serial or UUID.
+type BoardInfo struct {
+	Manufacturer string `json:"manufacturer,omitempty"`
+	Product      string `json:"product,omitempty"`
+	BIOS         string `json:"bios,omitempty"`
+	Chip         string `json:"chip,omitempty"`
+	Profile      string `json:"profile,omitempty"`
 }
