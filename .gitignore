@@ -1,0 +1,13 @@
+node_modules/
+.playwright-cli/
+dist/
+output/
+*.exe
+*.tmp
+*.log
+*.tsbuildinfo
+apps/monitor/ui/*
+!apps/monitor/ui/.keep
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,112 @@
+package dashboard
+
+import (
+	"fmt"
+	"io/fs"
+	"net"
+	"net/http"
+	"net/netip"
+	"os"
+	"strconv"
+	"strings"
+
+	"pulse.local/monitor/internal/history"
+)
+
+type Access struct {
+	prefix netip.Prefix
+	host   string
+}
+
+func NewAccess(cidr string) (Access, error) {
+	name, _ := os.Hostname()
+	a := Access{host: name}
+	if cidr == "" {
+		return a, nil
+	}
+	p, err := netip.ParsePrefix(cidr)
+	if err != nil || !p.Addr().Is4() || !p.Addr().IsPrivate() || p.Bits() < 16 {
+		return a, fmt.Errorf("choose a private IPv4 LAN prefix, /16 or narrower")
+	}
+	a.prefix = p.Masked()
+	return a, nil
+}
+func (a Access) allowed(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	return ip.IsLoopback() || a.prefix.Contains(ip)
+}
+func (a Access) accepts(r *http.Request) bool {
+	from, e := netip.ParseAddrPort(r.RemoteAddr)
+	if e != nil || !a.allowed(from.Addr()) {
+		return false
+	}
+	host, _, err := net.SplitHostPort(r.Host)
+	if err != nil {
+		host = strings.Trim(r.Host, "[]")
+	}
+	if strings.EqualFold(host, "localhost") || strings.EqualFold(host, a.host) {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+	return err == nil && a.allowed(ip)
+}
+func Handler(st *history.Store, assets fs.FS, access Access, version string) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if _, ok := st.JSON(300, 0); !ok {
+			http.Error(w, "starting", 503)
+			return
+		}
+		fmt.Fprintf(w, `{"app":"pulse","version":%q}`, version)
+	})
+	mux.HandleFunc("GET /api/snapshot", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		seconds := map[string]int{"": 300, "5m": 300, "1h": 3600, "6h": 21600, "24h": 86400}[q.Get("range")]
+		index, err := strconv.Atoi(q.Get("gpu"))
+		if q.Get("gpu") == "" {
+			index = 0
+			err = nil
+		}
+		if seconds == 0 || err != nil || index < 0 || index > 31 {
+			http.Error(w, "invalid query", 400)
+			return
+		}
+		b, ok := st.JSON(seconds, index)
+		if !ok {
+			http.Error(w, "starting", 503)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(b)
+	})
+	mux.HandleFunc("GET /api/", http.NotFound)
+	files := http.FileServer(http.FS(assets))
+	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" && (strings.HasSuffix(r.URL.Path, "/") || strings.HasPrefix(r.URL.Path, "/.")) {
+			http.NotFound(w, r)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/assets/") {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		}
+		files.ServeHTTP(w, r)
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+		if !access.accepts(r) || (strings.HasPrefix(r.URL.Path, "/api/") && r.Header.Get("Sec-Fetch-Site") == "cross-site") {
+			http.Error(w, "forbidden", 403)
+			return
+		}
+		if r.Method != "GET" && r.Method != "HEAD" {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, "read only", 405)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+}

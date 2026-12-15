@@ -1,0 +1,336 @@
+import { useState } from 'react'
+import { Gauge, Glyph, Dialog } from '@pulse/ui'
+import {
+  AppWindow,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronRight,
+  Cpu,
+  HardDrive,
+  MemoryStick,
+  Network,
+  Search,
+  Terminal,
+  Code2,
+  Globe,
+  Box,
+  Monitor,
+  Wifi,
+  ChevronsUpDown,
+  X,
+} from 'lucide-react'
+import { fmt, percent, memory, duration, time, type Proc, type GPU, type Sys, type Data } from './model'
+import type { View } from './Trends'
+
+function List({ items }: { items: [string, string][] }) {
+  return (
+    <dl className="facts">
+      {items.map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+function disks(s: Sys) {
+  return s.disks.map((d) => (
+    <div className="volume" key={d.letter}>
+      <div>
+        <span>{d.letter} 盘</span>
+        <span>
+          {fmt(d.used)} / {fmt(d.total)} GiB
+        </span>
+      </div>
+      <Gauge
+        value={(d.used / d.total) * 100}
+        color={d.used / d.total > 0.9 ? 'var(--orange)' : 'var(--cyan)'}
+      />
+    </div>
+  ))
+}
+export function HostInfo({ data, gpu, close }: { data: Data; gpu?: GPU; close: () => void }) {
+  const s = data.live.system
+  return (
+    <Dialog title="设备信息" close={close}>
+      <List
+        items={[
+          ['主机', s.name],
+          ['局域网地址', s.ip || '—'],
+          ['运行时间', duration(s.uptime)],
+          ['处理器', s.cpu + ' · ' + s.threads + ' 线程'],
+          ['物理内存', fmt(s.total) + ' GiB'],
+        ]}
+      />
+      {gpu && (
+        <>
+          <h3>GPU {gpu.index}</h3>
+          <List
+            items={[
+              ['型号', gpu.name],
+              ['显存', fmt(gpu.total, 2) + ' GiB'],
+              [
+                '系统预留显存',
+                gpu.values.reserved == null ? '—' : fmt(gpu.values.reserved * 1024, 0) + ' MiB',
+              ],
+              ['驱动版本', gpu.driver],
+              ['性能状态', gpu.values.pstate != null ? 'P' + gpu.values.pstate : '—'],
+              ['风扇转速', percent(gpu.values.fan, 0)],
+              ['功耗上限', gpu.limit ? fmt(gpu.limit, 0) + ' W' : '—'],
+              ['最高图形频率', gpu.maxClock ? fmt(gpu.maxClock, 0) + ' MHz' : '—'],
+            ]}
+          />
+        </>
+      )}
+      <h3>本地存储</h3>
+      {disks(s)}
+      <small className="hint">
+        采样时间 {time(data.live.time)} ·{' '}
+        {data.persistent ? '已启用 24 小时历史记录' : '存储不可写，仅保留内存中的记录'}
+      </small>
+    </Dialog>
+  )
+}
+export function Resources({ data, detail, onHost }: View & { onHost: () => void }) {
+  const s = data.live.system,
+    m = s.values,
+    d = s.disks.find((x) => x.letter === 'C:') ?? s.disks[0]
+  const useKB = (m.rx ?? 0) < 0.1 && (m.tx ?? 0) < 0.1
+  return (
+    <section className="panel resources">
+      <div className="section-title">
+        <h2>系统资源</h2>
+        <button className="link" onClick={onHost}>
+          设备信息
+          <ChevronRight size={14} />
+        </button>
+      </div>
+      <div className="resources-list">
+        <button className="resource" onClick={() => detail('cpu')}>
+          <Glyph color="var(--blue)">
+            <Cpu size={19} />
+          </Glyph>
+          <div>
+            <div className="resource-label">
+              <span>CPU</span>
+              <strong>{percent(m.cpu)}</strong>
+            </div>
+            <Gauge value={m.cpu || 0} color="var(--blue)" />
+          </div>
+        </button>
+        <button className="resource" onClick={() => detail('ram')}>
+          <Glyph color="var(--violet)">
+            <MemoryStick size={19} />
+          </Glyph>
+          <div>
+            <div className="resource-label">
+              <span>内存</span>
+              <strong>
+                {fmt(m.ram)} <em>/ {fmt(s.total)} GiB</em>
+              </strong>
+            </div>
+            <Gauge value={((m.ram || 0) / s.total) * 100} color="var(--violet)" />
+          </div>
+        </button>
+        {d && (
+          <button className="resource" onClick={onHost}>
+            <Glyph color="var(--cyan)">
+              <HardDrive size={19} />
+            </Glyph>
+            <div>
+              <div className="resource-label">
+                <span>磁盘 {d.letter}</span>
+                <strong>
+                  {fmt(d.used, 0)} <em>/ {fmt(d.total, 0)} GiB</em>
+                </strong>
+              </div>
+              <Gauge
+                value={(d.used / d.total) * 100}
+                color={d.used / d.total > 0.9 ? 'var(--orange)' : 'var(--cyan)'}
+              />
+            </div>
+          </button>
+        )}
+        <div className="resource">
+          <Glyph color="var(--green)">
+            <Wifi size={19} />
+          </Glyph>
+          <div className="resource-label network">
+            <span>网络</span>
+            <button onClick={() => detail('rx')} title="网络下行">
+              <ArrowDown color="var(--green)" size={14} />
+              {m.rx == null ? '—' : fmt(m.rx * (useKB ? 1024 : 1), useKB ? 1 : 2)}
+            </button>
+            <button onClick={() => detail('tx')} title="网络上行">
+              <ArrowUp color="var(--blue)" size={14} />
+              {m.tx == null ? '—' : fmt(m.tx * (useKB ? 1024 : 1), useKB ? 1 : 2)}{' '}
+              <em>{useKB ? 'KiB/s' : 'MiB/s'}</em>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+const iconSet = [
+  [/python|pythonw|uvicorn/i, Code2, 'var(--blue)'],
+  [/chrome|browser|firefox|edge/i, Globe, 'var(--green)'],
+  [/cmd|powershell|terminal/i, Terminal, 'var(--violet)'],
+  [/dwm|system|logonui/i, Monitor, 'var(--cyan)'],
+  [/blender|comfy/i, Box, 'var(--orange)'],
+  [/service|host/i, Network, 'var(--muted)'],
+] as const
+function AppIcon({ name }: { name: string }) {
+  const [, Icon, color] = iconSet.find(([re]) => re.test(name)) || [null, AppWindow, 'var(--muted)']
+  return (
+    <Glyph color={color}>
+      <Icon size={17} />
+    </Glyph>
+  )
+}
+type Sort = 'name' | 'pid' | 'gpu' | 'memory' | 'shared'
+const cols: { id: Sort; title: string }[] = [
+  { id: 'name', title: '进程名称' },
+  { id: 'pid', title: 'PID' },
+  { id: 'gpu', title: 'GPU' },
+  { id: 'memory', title: '专用显存' },
+  { id: 'shared', title: '共享内存' },
+]
+export function Processes({ data, more }: { data: Data; more?: () => void }) {
+  const [sort, setSort] = useState<Sort>('memory'),
+    [desc, reverse] = useState(true),
+    [query, search] = useState(''),
+    [selected, pick] = useState<Proc>()
+  const all = data.live.processes
+  const items = all
+    .filter((row) => (row.name + ' ' + row.pid).toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => {
+      const x = a[sort] ?? -1,
+        y = b[sort] ?? -1
+      return (
+        (desc ? -1 : 1) * (typeof x === 'string' ? x.localeCompare(String(y)) : Number(x) - Number(y)) ||
+        a.pid - b.pid
+      )
+    })
+  const active = selected
+    ? all.find((row) => row.pid === selected.pid && row.name === selected.name)
+    : null
+  const info = active ?? selected
+  const toggle = (key: Sort) => {
+    reverse(sort === key ? !desc : key !== 'name')
+    setSort(key)
+  }
+  const Arrow = desc ? ArrowDown : ArrowUp
+  return (
+    <section className={'panel processes ' + (more ? 'compact' : '')}>
+      <div className="section-title">
+        <h2>
+          GPU 进程<span className="count">{all.length}</span>
+        </h2>
+        {more ? (
+          <button className="link" onClick={more}>
+            查看全部
+            <ChevronRight size={14} />
+          </button>
+        ) : (
+          <label className="search">
+            <Search size={16} />
+            <input
+              aria-label="搜索进程或 PID"
+              type="search"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+              placeholder="搜索进程或 PID"
+            />
+            {query && (
+              <button onClick={() => search('')} aria-label="清除搜索">
+                <X size={15} />
+              </button>
+            )}
+          </label>
+        )}
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              {cols.slice(0, more ? 4 : 5).map(({ id, title }) => (
+                <th
+                  key={id}
+                  className={id}
+                  aria-sort={sort === id ? (desc ? 'descending' : 'ascending') : 'none'}
+                >
+                  <button onClick={() => toggle(id)}>
+                    {title}
+                    {sort === id ? (
+                      <Arrow size={13} color="var(--blue)" />
+                    ) : !more ? (
+                      <ChevronsUpDown size={13} />
+                    ) : (
+                      <ArrowUpDown size={11} />
+                    )}
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {items.slice(0, more ? 4 : undefined).map((p) => (
+              <tr key={p.pid} onClick={() => pick(p)}>
+                <td className="name">
+                  <button className="process-name" title={p.name} onClick={() => pick(p)}>
+                    <AppIcon name={p.name} />
+                    <span>{p.name}</span>
+                  </button>
+                </td>
+                <td className="pid">{p.pid}</td>
+                <td className="gpu">{percent(p.gpu)}</td>
+                <td className="memory">{memory(p.memory)}</td>
+                {!more && <td className="shared">{memory(p.shared)}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!items.length && (
+        <div className="empty">
+          {!data.live.counters
+            ? 'Windows GPU 计数器暂不可用'
+            : query
+              ? '未找到匹配的进程'
+              : '暂无使用 GPU 的进程'}
+        </div>
+      )}
+      {!more && (
+        <p className="explain">
+          列出 Windows 全部显卡上的活跃进程。GPU
+          列取进程最忙引擎的利用率。共享资源可能被多个进程计入，显存数值不宜直接相加。
+        </p>
+      )}
+      {info && (
+        <Dialog title="进程详情" close={() => pick(undefined)}>
+          <div className="process-title">
+            <AppIcon name={info.name} />
+            {info.name}
+          </div>
+          <List
+            items={[
+              ['进程 ID', String(info.pid)],
+              ['最忙 GPU 引擎', percent(info.gpu)],
+              ['专用显存', memory(info.memory)],
+              ['共享内存', memory(info.shared)],
+            ]}
+          />
+          <p className="explain">
+            {active
+              ? '数值来自 Windows 性能计数器，涵盖该进程使用的所有显卡。'
+              : '进程已退出或不再使用 GPU，显示最后一次选中的记录。'}
+          </p>
+        </Dialog>
+      )}
+    </section>
+  )
+}

@@ -1,0 +1,43 @@
+import { mkdirSync, copyFileSync, writeFileSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { root, run, goDir, pnpm, version } from './common.mjs'
+import { icon } from './icon.mjs'
+const dist = root + 'dist/'
+mkdirSync(dist, { recursive: true })
+pnpm('--filter', '@pulse/web', 'build')
+writeFileSync(goDir + '/ui/.keep', '')
+icon(dist + 'Pulse.ico')
+run('powershell.exe', ['-NoProfile', '-File', root + 'scripts/resources.ps1', '-Version', version])
+run(
+  'go',
+  [
+    'build',
+    '-trimpath',
+    '-ldflags',
+    '-s -w -H=windowsgui -X main.version=' + version,
+    '-o',
+    dist + 'Pulse.exe',
+    '.',
+  ],
+  goDir,
+)
+if (process.argv.includes('--zip')) {
+  const label = 'Pulse-' + version + '-windows-x64'
+  const dir = dist + label + '/'
+  mkdirSync(dir, { recursive: true })
+  const scripts = ['Install.cmd', 'Uninstall.cmd', 'Stop-Preview.cmd', 'Pulse-Service.ps1', 'README.txt']
+  const files = ['Pulse.exe', ...scripts]
+  copyFileSync(dist + 'Pulse.exe', dir + 'Pulse.exe')
+  for (const name of scripts) {
+    const text = readFileSync(root + 'deploy/' + name, 'utf8').replace(/\r?\n/g, '\r\n')
+    writeFileSync(dir + name, (name.endsWith('.txt') ? '\ufeff' : '') + text)
+  }
+  const sha = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
+  writeFileSync(
+    dir + 'SHA256SUMS.txt',
+    files.map((name) => sha(dir + name) + '  ' + name).join('\r\n') + '\r\n',
+  )
+  run('powershell.exe', ['-NoProfile', '-File', root + 'scripts/package.ps1', '-Label', label])
+  writeFileSync(dist + label + '.zip.sha256', sha(dist + label + '.zip') + '  ' + label + '.zip\r\n')
+  console.log('Ready: dist/' + label + '.zip')
+}

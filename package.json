@@ -1,0 +1,23 @@
+{
+  "name": "pulse-monitor",
+  "private": true,
+  "version": "1.0.1",
+  "packageManager": "pnpm@11.2.2",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "pnpm --filter @pulse/web dev",
+    "dev:go": "cd apps/monitor && go run . -no-open -listen 127.0.0.1:9611 -data ../../output/dev-history",
+    "format": "prettier --write \"apps/web/src/**/*.{ts,tsx,css}\" \"packages/ui/src/**/*.{ts,tsx,css}\" \"scripts/*.mjs\" \"apps/web/vite.config.ts\"",
+    "typecheck": "pnpm --filter @pulse/web typecheck",
+    "test": "node scripts/test.mjs",
+    "build": "node scripts/build.mjs",
+    "start": "dist\\Pulse.exe",
+    "package": "node scripts/build.mjs --zip"
+  },
+  "devDependencies": {
+    "prettier": "3.6.2"
+  }
+}

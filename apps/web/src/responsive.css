@@ -1,0 +1,474 @@
+@media (min-width: 1550px) {
+  .wrap {
+    width: min(81.5%, 1360px);
+  }
+  .primary .plot {
+    height: 210px;
+  }
+  .gpu-art {
+    max-height: 215px;
+    width: min(92%, 395px);
+  }
+  .mini-card {
+    padding: 22px 25px 18px;
+  }
+  .page-head {
+    margin: 39px 0 29px;
+  }
+  .plot.mini {
+    height: 56px;
+  }
+}
+@media (max-width: 1140px) {
+  :root {
+    --gap: 16px;
+    --radius: 20px;
+  }
+  .wrap {
+    width: 93%;
+  }
+  .primary {
+    padding: 24px;
+  }
+  .hero {
+    min-height: 294px;
+  }
+  .mini-card {
+    padding: 17px 16px 13px;
+  }
+  .resources,
+  .processes,
+  .history-card {
+    padding: 21px 19px 16px;
+  }
+  .card-value .reading {
+    font-size: 29px;
+  }
+  .resource {
+    gap: 10px;
+  }
+  .resource-label.network {
+    gap: 6px;
+  }
+  .hardware-info > span {
+    font-size: 12px;
+  }
+  .stats div {
+    padding-inline: 18px;
+  }
+  .cap {
+    font-size: 12.5px;
+  }
+  .hardware-info strong {
+    font-size: 19px;
+  }
+}
+@media (max-width: 960px) {
+  .wrap {
+    width: 94%;
+  }
+  :root {
+    --gap: 13px;
+  }
+  .bar {
+    height: 62px;
+  }
+  .page-head {
+    margin: 26px 0 22px;
+  }
+  .machine {
+    gap: 7px;
+    font-size: 12px;
+  }
+  .machine .uptime {
+    display: none;
+  }
+  .controls {
+    gap: 9px;
+  }
+  .segment button {
+    padding-inline: 11px;
+  }
+  .primary {
+    padding: 20px 20px 21px;
+  }
+  .reading {
+    font-size: 38px;
+  }
+  .stats div {
+    padding-inline: 14px;
+  }
+  .stats strong {
+    font-size: 18px;
+  }
+  .primary .plot {
+    height: 163px;
+  }
+  .hero {
+    min-height: 268px;
+  }
+  .hw-top {
+    inset: 12px 13px auto;
+  }
+  .hardware-info strong {
+    font-size: 17px;
+  }
+  .hardware-info {
+    padding: 13px 6px 6px;
+  }
+  .hardware-info > span {
+    font-size: 11.5px;
+  }
+  .card-value .reading {
+    font-size: 27px;
+  }
+  .mini-card {
+    padding: 15px 13px 11px;
+  }
+  .mini-card .reading > span {
+    font-size: 14px;
+    margin-left: 4px;
+  }
+  .card-label {
+    font-size: 14px;
+    gap: 7px;
+  }
+  .glyph {
+    height: 29px;
+    width: 29px;
+    border-radius: 9px;
+  }
+  .glyph svg {
+    width: 17px;
+  }
+  .card-value {
+    gap: 5px;
+  }
+  .cap {
+    font-size: 12px;
+  }
+  .plot.mini {
+    height: 42px;
+  }
+  .bottom-grid {
+    grid-template-columns: 1fr;
+  }
+  .resources-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 32px;
+  }
+  .history-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .history-card .plot {
+    height: 183px;
+  }
+  .logo {
+    font-size: 22px;
+    gap: 8px;
+  }
+  .logo img {
+    width: 31px;
+    height: 31px;
+  }
+}
+@media (max-width: 740px) {
+  .wrap {
+    width: calc(100% - 32px);
+  }
+  :root {
+    --radius: 19px;
+    --gap: 14px;
+  }
+  .bar {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 54px 42px;
+    height: auto;
+    padding-bottom: 7px;
+  }
+  nav {
+    grid-row: 2;
+    grid-column: 1/-1;
+    gap: 0;
+    justify-content: space-evenly;
+  }
+  nav a {
+    padding: 8px 0;
+    text-align: center;
+    flex: 1;
+  }
+  .tools {
+    grid-row: 1;
+    grid-column: 2;
+    gap: 14px;
+  }
+  .status {
+    font-size: 12px;
+  }
+  .top {
+    position: relative;
+  }
+  .logo img {
+    width: 29px;
+    height: 29px;
+  }
+  .page-head {
+    margin: 22px 0 16px;
+    flex-wrap: wrap;
+    gap: 18px;
+  }
+  .page-head:has(.segment) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .controls .segment {
+    flex: 1;
+  }
+  .segment button {
+    padding: 7px 5px;
+    font-size: 13px;
+  }
+  .controls {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .controls select {
+    flex-basis: 100%;
+  }
+  .machine {
+    font-size: 12px;
+    margin-top: 7px;
+  }
+  .machine svg:last-child {
+    display: none;
+  }
+  h1 {
+    font-size: 28px;
+  }
+  h2 {
+    font-size: 18px;
+  }
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hardware {
+    border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+  }
+  .hw-top {
+    inset: 14px 16px auto;
+  }
+  .hardware-info {
+    padding: 0 8px 15px;
+  }
+  .hardware-info strong {
+    margin-top: -5px;
+    font-size: 19px;
+  }
+  .hardware-info > span {
+    margin-top: 4px;
+    font-size: 12px;
+  }
+  .gpu-art {
+    height: 146px;
+    width: 290px;
+  }
+  .primary {
+    gap: 15px;
+    padding: 20px 19px;
+  }
+  .primary .plot,
+  .history-card .plot {
+    height: 151px;
+  }
+  .picker {
+    font-size: 14px;
+  }
+  .reading {
+    font-size: 36px;
+  }
+  .main-metric .reading > span {
+    font-size: 0.51em;
+  }
+  .stats div,
+  .history-card .stats div {
+    padding-inline: 12px;
+  }
+  .stats div:first-child {
+    padding-left: 0;
+  }
+  .stats div:last-child {
+    padding-right: 0;
+  }
+  .stats strong {
+    font-size: 16px;
+  }
+  .stats span {
+    font-size: 12px;
+  }
+  .stats small {
+    font-size: 12px;
+    margin-left: 2px;
+  }
+  .minis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mini-card {
+    padding: 15px 16px 12px;
+  }
+  .card-value .reading {
+    font-size: 27px;
+  }
+  .card-label > svg {
+    height: 14px;
+    width: 14px;
+  }
+  .resources-list {
+    display: flex;
+  }
+  .resources,
+  .processes,
+  .history-card {
+    padding: 19px 17px 15px;
+  }
+  .section-title {
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .search {
+    width: 100%;
+  }
+  .compact .pid,
+  .compact .pid + td:empty {
+    display: none;
+  }
+  .compact .name {
+    width: 47%;
+  }
+  .compact .gpu {
+    width: 20%;
+  }
+  .processes:not(.compact) table {
+    min-width: 615px;
+  }
+  .compact th,
+  .compact td {
+    padding-inline: 5px;
+    font-size: 12.5px;
+  }
+  .compact .process-name {
+    font-size: 12.5px;
+    gap: 6px;
+  }
+  .compact .process-name .glyph {
+    width: 24px;
+    height: 24px;
+  }
+  .compact .process-name svg {
+    width: 14px;
+  }
+  footer {
+    font-size: 11px;
+    padding-top: 16px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .dialog-body {
+    padding: 21px 18px 25px;
+  }
+  .history-intro {
+    font-size: 12px;
+  }
+  .history-intro button {
+    font-size: 12px;
+    padding: 9px;
+  }
+  .history-card .reading {
+    font-size: 27px;
+  }
+  .notice {
+    font-size: 12px;
+  }
+  .cap {
+    font-size: 11px;
+  }
+}
+@media (max-width: 460px) {
+  .wrap {
+    width: calc(100% - 26px);
+  }
+  :root {
+    --gap: 12px;
+  }
+  .mini-card {
+    padding-inline: 13px;
+  }
+  .card-value .reading {
+    font-size: 25px;
+  }
+  .hardware-info .gpu-art {
+    max-width: 84%;
+  }
+  .stats div,
+  .history-card .stats div {
+    padding-inline: 10px;
+  }
+  .stats div:last-child {
+    padding-right: 0;
+  }
+  .stats strong {
+    font-size: 15px;
+  }
+  .plot text {
+    font-size: 10.5px;
+  }
+  .history-card .chart-heading {
+    flex-wrap: wrap;
+  }
+  .history-card .stats div:first-child {
+    padding-left: 0;
+  }
+  .main-metric .reading {
+    font-size: 32px;
+  }
+  .primary .chart-heading {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 374px) {
+  .wrap {
+    width: calc(100% - 20px);
+  }
+  .card-label {
+    font-size: 13px;
+  }
+  .card-label > svg {
+    display: none;
+  }
+  .cap {
+    display: none;
+  }
+  .mini-card:has(.cap) .reading > span {
+    display: inline;
+  }
+  .machine {
+    font-size: 11px;
+  }
+  .main-metric .reading {
+    font-size: 27px;
+  }
+  .stats div {
+    padding-inline: 6px;
+  }
+  .stats small {
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:before,
+  *:after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

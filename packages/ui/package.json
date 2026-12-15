@@ -1,0 +1,17 @@
+{
+  "name": "@pulse/ui",
+  "private": true,
+  "version": "1.0.1",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./style.css": "./src/style.css"
+  },
+  "peerDependencies": {
+    "react": ">=19"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.14",
+    "react": "19.2.4"
+  }
+}
