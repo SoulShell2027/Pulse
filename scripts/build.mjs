@@ -53,7 +53,18 @@ if (process.argv.includes('--zip')) {
     dir + 'SHA256SUMS.txt',
     files.map((name) => sha(dir + name) + '  ' + name).join('\r\n') + '\r\n',
   )
-  run('powershell.exe', ['-NoProfile', '-File', root + 'scripts/package.ps1', '-Label', label])
-  writeFileSync(dist + label + '.zip.sha256', sha(dist + label + '.zip') + '  ' + label + '.zip\r\n')
-  console.log('Ready: dist/' + label + '.zip')
+  const enhanced = process.argv.includes('--enhanced')
+  run('powershell.exe', [
+    '-NoProfile',
+    '-File',
+    root + 'scripts/package.ps1',
+    '-Label',
+    label,
+    ...(enhanced ? ['-Enhanced'] : []),
+  ])
+  for (const suffix of enhanced ? ['', '-enhanced'] : ['']) {
+    const name = label + suffix + '.zip'
+    writeFileSync(dist + name + '.sha256', sha(dist + name) + '  ' + name + '\r\n')
+    console.log('Ready: dist/' + name)
+  }
 }

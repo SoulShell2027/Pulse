@@ -9,15 +9,43 @@ using LibreHardwareMonitor.Hardware;
 
 namespace Pulse.Sensors;
 
-// No socket, commands, hardware controls or installation steps. The parent owns
-// both ends of the lifetime: each "read" requests one sample, EOF means close.
+// The ordinary monitor child has no socket or controls. Each "read" requests
+// one sample and EOF closes the reader. The optional CPU publisher runs under SCM.
 internal static class Program
 {
-    private sealed class Frame
+    // Keep the existing wire names for the Go consumer and the CPU publisher.
+    internal sealed class Reading
     {
-        internal readonly List<object> Sensors = new();
+        public string id = "", name = "", device = "", kind = "";
+        public float value;
+    }
+
+    internal sealed class Frame
+    {
+        internal readonly List<Reading> Sensors = new();
         internal bool Denied, Partial, CpuTemperature, CpuPower;
         private readonly Dictionary<string, int> deviceIndices = new();
+
+        internal void MergeCpu(Reading[] readings)
+        {
+            if (readings.Length == 0) return;
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var s in readings)
+            {
+                ids.Add(s.id);
+                CpuTemperature |= s.kind == "Temperature";
+                CpuPower |= s.kind == "Power" && s.value > 0;
+            }
+            // Prefer the fresh CPU samples. Keep other local sensors and any
+            // local CPU channel missing from this particular service frame.
+            Sensors.RemoveAll(s => ids.Contains(s.id));
+            Sensors.InsertRange(0, readings);
+            if (Sensors.Count > 512)
+            {
+                Sensors.RemoveRange(512, Sensors.Count - 512);
+                Partial = true;
+            }
+        }
 
         // Some adapters put a full escaped Windows device instance path in
         // their id. Only publish an in-frame index for these local identifiers.
@@ -56,9 +84,9 @@ internal static class Program
                         CpuTemperature |= sensor.SensorType == SensorType.Temperature;
                         CpuPower |= sensor.SensorType == SensorType.Power;
                     }
-                    Sensors.Add(new {
+                    Sensors.Add(new Reading {
                         id = SensorID(sensor), name = sensor.Name,
-                        device = hardware.Name, kind = sensor.SensorType.ToString(), value
+                        device = hardware.Name, kind = sensor.SensorType.ToString(), value = value
                     });
                 }
             }
@@ -93,10 +121,12 @@ internal static class Program
             try { computer.IsGpuEnabled = true; } catch (Exception ex) { init.Failed(ex); }
             using var identity = WindowsIdentity.GetCurrent();
             bool elevated = new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+            bool localService = identity.User?.IsWellKnown(WellKnownSidType.LocalServiceSid) == true;
             do
             {
                 var frame = new Frame();
                 foreach (var hardware in computer.Hardware) frame.Visit(hardware);
+                if (localService) frame.MergeCpu(CpuSnapshots.Read());
                 bool partial = init.Partial || frame.Partial || !frame.CpuTemperature || !frame.CpuPower;
                 var status = frame.Sensors.Count > 0 ? (partial ? "limited" : "ok")
                     : (init.Denied || frame.Denied || !elevated) ? "limited"
@@ -112,6 +142,7 @@ internal static class Program
 
     public static int Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--cpu-service") return CpuSensorService.RunService();
         if (args.Length == 2 && args[0] == "--publish") return LocalReader.Publish(args[1]);
         if (args.Length > 1 || (args.Length == 1 && args[0] != "--request-admin")) return 2;
         if (!Console.IsInputRedirected || !Console.IsOutputRedirected) return 2;

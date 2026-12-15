@@ -15,7 +15,9 @@ https://github.com/Blacktempel/RAMSPDToolkit/tree/3b47b960e0830fef344624ad5e3896
 
 Additional components included by LibreHardwareMonitor
 https://github.com/namazso/PawnIO.Modules
-The PawnIO driver installer is separate and is not part of this package.
+The optional enhanced ZIP supplies the unmodified, official PawnIO installer
+separately under drivers/. See drivers/NOTICE.txt for details. The standard
+ZIP contains no driver installer.
 
 HidSharp 2.6.4 (Apache License 2.0)
 System.* NuGet packages from Microsoft (.NET, MIT)

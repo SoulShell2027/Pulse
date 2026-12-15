@@ -4,10 +4,12 @@ param(
     [ValidateSet('Install','Uninstall')][string]$Action='Install',
     [ValidateRange(1024,65535)][int]$Port=9610,
     [string]$LanCIDR='',
-    [switch]$NoFirewallRule
+    [switch]$NoFirewallRule,
+    [switch]$CpuService
 )
 $ErrorActionPreference='Stop'
 $service='PulseMonitor'
+$cpuName='PulseCpuSensors'
 $destination=Join-Path $env:ProgramFiles $service
 $exe=Join-Path $destination 'Pulse.exe'
 $history=Join-Path $env:ProgramData 'PulseMonitor\history'
@@ -167,23 +169,62 @@ function Wait-PulseHealthy {
     }
     throw "Pulse did not respond. See $history\last-error.log"
 }
+function Install-PulsePawnIO {
+    # Only the explicit enhanced installation can add a driver. Never update,
+    # remove or change the access policy of an existing PawnIO installation.
+    if(Get-CimInstance Win32_SystemDriver -Filter "Name='PawnIO'"){return 0}
+    $source=Join-Path $PSScriptRoot 'drivers\PawnIO_setup.exe'
+    $expected='1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032'
+    if((Get-PulseHash $source) -ne $expected){throw 'Use the verified PawnIO 2.2.0 enhanced package.'}
+    # Verify and launch the exact same copy in a fresh protected directory
+    # rather than loading the installer or its dependencies from Downloads.
+    $setup=Join-Path $transaction 'PawnIO_setup.exe'
+    Confirm-PulsePath $setup
+    [IO.File]::Copy($source,$setup,$false)
+    try {
+        if((Get-PulseHash $setup) -ne $expected){throw 'Invalid PawnIO installer checksum.'}
+        $signature=Get-AuthenticodeSignature -LiteralPath $setup
+        if($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne 'F380DCC9F706E2756A5047B832FFE719E1BC35F5'){
+            throw 'Untrusted PawnIO installer signature.'
+        }
+        $result=Start-Process -FilePath $setup -WorkingDirectory $transaction -ArgumentList '-install','-silent' -PassThru -Wait -WindowStyle Hidden
+        if($result.ExitCode -eq 3010){return 3010}
+        if($result.ExitCode -ne 0){throw "PawnIO installation failed ($($result.ExitCode))."}
+        if(!(Get-CimInstance Win32_SystemDriver -Filter "Name='PawnIO'")){throw 'PawnIO driver was not registered.'}
+        return 0
+    }finally{
+        Confirm-PulsePath $setup
+        Remove-Item -LiteralPath $setup
+    }
+}
 $sensorDir=Join-Path $destination 'sensors'
+$cpuBin='"'+(Join-Path $sensorDir 'Pulse.Sensors.exe')+'" --cpu-service'
 foreach($path in @($destination,$exe,$sensorDir,$transaction,(Join-Path $destination $receipt),$history)){Confirm-PulsePath $path}
 if(Test-Path -LiteralPath $transaction){throw "An update or rollback is pending. Inspect $transaction."}
 $old=Get-CimInstance Win32_Service -Filter "Name='$service'"
 if($old -and !$old.PathName.StartsWith(('"'+$exe+'" -service '),[StringComparison]::OrdinalIgnoreCase)){throw 'Another application owns the service name.'}
 $current=@{}
 if($old){$current=Get-PulseFiles $destination -Installed}
+$oldCpu=Get-CimInstance Win32_Service -Filter "Name='$cpuName'"
+if($oldCpu){
+    if(!$old -or $oldCpu.PathName -ne $cpuBin -or $oldCpu.StartName -ne 'LocalSystem' -or !$current.ContainsKey('sensors/Pulse.Sensors.exe')){
+        throw 'Unrecognized CPU service. Check the registered path, account and Pulse installation receipt.'
+    }
+    Confirm-PulseFiles $destination $current
+}
+$useCpu=$CpuService -or $null -ne $oldCpu
 if($Action -eq 'Uninstall'){
     if(!$old){Write-Host 'Service not installed.';return}
     foreach($name in $current.Keys){Confirm-PulsePath (Join-Path $destination $name)}
+    if($oldCpu){Stop-Service -Name $cpuName -ErrorAction Stop}
     Stop-Service -Name $service -ErrorAction Stop
+    if($oldCpu){Invoke-PulseControl delete $cpuName}
     Invoke-PulseControl delete $service
     $rule=Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue
     if($rule){Remove-NetFirewallRule -Name $ruleName}
     Remove-PulseFiles $destination $current
     Remove-PulseEmptyDirectory $destination
-    Write-Host "Removed Pulse. Existing history is preserved in $history."
+    Write-Host "Removed Pulse. Existing history is preserved in $history. PawnIO is managed separately."
     return
 }
 if(!$LanCIDR){$LanCIDR=Get-PulseNetwork}
@@ -211,6 +252,10 @@ $backup=Join-Path $transaction 'previous'
 $created=$false
 $stopped=$false
 $configured=$false
+$cpuCreated=$false
+$cpuStopped=$false
+$cpuConfigured=$false
+$cpuStarting=$false
 $resolved=$false
 $saved=@()
 $added=@()
@@ -222,6 +267,15 @@ try {
     [IO.Directory]::CreateDirectory($backup) | Out-Null
     if($current.ContainsKey($sensorList)){[IO.Directory]::CreateDirectory((Join-Path $backup 'sensors')) | Out-Null}
     Copy-PulseRelease $PSScriptRoot $stage $release
+    if($CpuService -and (Install-PulsePawnIO) -eq 3010){
+        $resolved=$true
+        Write-Warning 'PawnIO requires a restart. Please restart Windows when convenient, then run enhanced installation again.'
+        exit 3010
+    }
+    if($oldCpu){
+        Stop-Service -Name $cpuName -ErrorAction Stop
+        $cpuStopped=$true
+    }
     if($old){
         Stop-Service -Name $service
         $stopped=$true
@@ -251,8 +305,23 @@ try {
     $sid=$account.Translate([Security.Principal.SecurityIdentifier]).Value
     & "$env:SystemRoot\System32\icacls.exe" $history /grant:r ("*"+$sid+':(OI)(CI)M') | Out-Host
     if($LASTEXITCODE){throw 'Could not set the history directory ACL.'}
+    if($useCpu){
+        # The dashboard stays LocalService. Only the fixed CPU reader uses
+        # New-Service's default LocalSystem identity, without a network port.
+        if(!$oldCpu){
+            New-Service -Name $cpuName -BinaryPathName $cpuBin -DisplayName 'Pulse CPU Sensors' -Description 'Local read-only CPU temperature and power measurements for Pulse' -StartupType Automatic | Out-Null
+            $cpuCreated=$true
+            Invoke-PulseControl failure $cpuName 'reset=' 86400 'actions=' 'restart/5000/restart/15000/restart/60000'
+        }elseif($oldCpu.StartMode -ne 'Auto'){
+            Set-Service -Name $cpuName -StartupType Automatic
+            $cpuConfigured=$true
+        }
+        $cpuStarting=$true
+        Start-Service -Name $cpuName -ErrorAction Stop
+    }
     Start-Service -Name $service
     Wait-PulseHealthy
+    if($useCpu -and (Get-Service -Name $cpuName).Status -ne 'Running'){throw 'CPU service did not stay running.'}
     if(!$NoFirewallRule -and (Get-NetFirewallProfile | Where-Object Enabled -eq True)){
         if(Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue){Remove-NetFirewallRule -Name $ruleName}
         New-NetFirewallRule -Name $ruleName -DisplayName 'Pulse - LAN read-only' -Direction Inbound -Action Allow -Profile Private,Domain -Program $exe -Protocol TCP -LocalPort $Port -RemoteAddress $LanCIDR | Out-Null
@@ -261,10 +330,14 @@ try {
 }catch{
     $failure=$_
     if($created -or $configured){Stop-Service -Name $service -ErrorAction Stop}
+    if($cpuStarting){Stop-Service -Name $cpuName -ErrorAction Stop}
+    if($cpuCreated){Invoke-PulseControl delete $cpuName}
+    if($cpuConfigured){Set-Service -Name $cpuName -StartupType $oldCpu.StartMode}
     if($created){Invoke-PulseControl delete $service}
     foreach($name in $added){Move-PulseFile $destination $stage $name}
     foreach($name in $saved){Move-PulseFile $backup $destination $name}
     if(!$current.ContainsKey($sensorList)){Remove-PulseEmptyDirectory $sensorDir}
+    if($cpuStopped -and $oldCpu.State -eq 'Running'){Start-Service -Name $cpuName}
     if($stopped){
         if($configured){
             $mode=if($old.StartMode -eq 'Auto'){'Automatic'}else{$old.StartMode}

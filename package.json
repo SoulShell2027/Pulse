@@ -1,7 +1,7 @@
 {
   "name": "pulse-monitor",
   "private": true,
-  "version": "4.2.0",
+  "version": "4.2.1",
   "edition": "organic",
   "packageManager": "pnpm@11.2.2",
   "engines": {
@@ -16,7 +16,8 @@
     "test": "node scripts/test.mjs",
     "build": "node scripts/build.mjs",
     "start": "dist\\Pulse.exe",
-    "package": "node scripts/build.mjs --zip"
+    "package": "node scripts/build.mjs --zip --enhanced",
+    "package:standard": "node scripts/build.mjs --zip"
   },
   "devDependencies": {
     "prettier": "3.6.2"

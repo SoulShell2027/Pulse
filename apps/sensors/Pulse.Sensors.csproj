@@ -16,6 +16,7 @@
     <Description>Pulse local sensor reader</Description>
   </PropertyGroup>
   <ItemGroup>
+    <Reference Include="System.ServiceProcess" />
     <Reference Include="System.Web.Extensions" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="[0.9.6]" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="[1.0.3]" PrivateAssets="all" />

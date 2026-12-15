@@ -8,6 +8,13 @@ run('go', ['vet', './...'], goDir)
 run('go', ['test', '-count=1', './...'], goDir)
 const target = root + 'output/test-bundle'
 buildSensors(target)
+run('powershell.exe', [
+  '-NoProfile',
+  '-File',
+  root + 'scripts/test-cpu-snapshots.ps1',
+  '-Path',
+  target + '/sensors/Pulse.Sensors.exe',
+])
 const probe = (input) => {
   const result = spawnSync(target + '/sensors/Pulse.Sensors.exe', [], {
     input,

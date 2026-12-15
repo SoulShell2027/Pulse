@@ -1,4 +1,4 @@
-# Pulse 4.2.0 · 有机生命
+# Pulse 4.2.1 · 有机生命
 
 Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、TypeScript 和 Three.js 编译后随 EXE 一同分发，在浏览器里直接运行。
 
@@ -11,6 +11,23 @@ Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、
 在概览里拖动或使用方向键旋转，双击、按 Home 键或点复位按钮恢复视角。点击沉浸模式可放大主体，静置约三秒隐藏工具栏。移动指针、轻触或按 Tab 唤回，按 Esc 或点击退出沉浸返回。
 
 场景在浏览器中用 WebGL 2 绘制，没有三维加速时显示静态插图。打开系统的减少动态效果后可手动旋转。暂停、连接中断、页面进入后台或场景离开视口时停止自动渲染。
+
+## 4.2.1 的 CPU 增强采集
+
+| 使用场景 | 解压后运行 | 驱动和权限 |
+| --- | --- | --- |
+| 本机普通预览 | `Pulse.exe` | 无需安装服务或驱动 |
+| 本机增强预览 | `Start-Enhanced.cmd` | 先安装官方签名版 PawnIO，按系统提示授权本次采集 |
+| 局域网普通服务 | `Install.cmd` | 看板使用 LocalService，首次安装不添加 CPU 服务 |
+| 局域网增强服务 | 增强包里的 `Install-Enhanced.cmd` | 需管理员确认。添加本机 CPU 采集服务，未安装 PawnIO 时使用包内官方安装程序 |
+
+[增强版 ZIP](dist/Pulse-4.2.1-organic-windows-x64-enhanced.zip) 含 [PawnIO 2.2.0 官方安装器](https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0) 的原始签名文件，位置为 `drivers/PawnIO_setup.exe`。增强版另附 [SHA-256](dist/Pulse-4.2.1-organic-windows-x64-enhanced.zip.sha256)。普通版不含驱动。本机预览如需单独安装，请选官方签名版。安装器若要求重启，请自行安排时间重启后再运行增强安装。
+
+### 局域网服务的权限与升级
+
+- 只有 `PulseCpuSensors` 使用 LocalSystem 采集 CPU。它不监听网络，只把短期快照写入本机内存。仅允许系统账户和已注册的 `PulseMonitor` 服务读取。普通网页和看板服务没有安装驱动、控制硬件或启动高权限服务的接口。
+- 增强安装校验驱动签名与固定哈希。已安装的驱动不自动覆盖。常规启动不安装驱动。更新服务包时会保留现有的 CPU 服务。卸载会移除这两个服务并保留历史与驱动。若原来指定了网段、端口或 `-NoFirewallRule`，升级时沿用原参数，启用增强时追加 `-CpuService`。
+- 数据是否齐全取决于处理器、主板和驱动的实际支持情况。启动后等待几次采样，在硬件页核对 CPU 封装温度和功耗，历史从有效采样开始记录。完整步骤见 [离线说明](deploy/使用说明.html)。
 
 ## 4.2 的应用与服务
 
@@ -28,8 +45,8 @@ Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、
 ### 内置传感器
 
 - 解压整个包，保留与 `Pulse.exe` 同级的 `sensors` 目录。普通预览自动启动 [LibreHardwareMonitorLib 0.9.6](https://www.nuget.org/packages/LibreHardwareMonitorLib/0.9.6) 的独立采集进程，无需打开其他应用。需要 .NET Framework 4.7.2 或更高的 4.x 版本。目录清单或文件校验失败时停用内置读取，其他监测继续。使用 `-sensors=false` 可主动关闭内置模块。
-- 部分 CPU、主板及散热传感器需要 [PawnIO 官方签名驱动](https://pawnio.eu/) 和管理员权限。驱动由设备所有者单独安装及管理，Pulse 的安装和卸载脚本不改动该驱动。切换模式前先停止旧预览。需要增强读取时，双击 `Start-Enhanced.cmd` 或运行 `Pulse.exe -sensor-admin`，按 Windows 提示授权 `Pulse.Sensors.exe`。
-- 增强模式只用于交互式、仅监听 127.0.0.1 且未指定网段的预览。每次启动最多请求一次授权，采集进程通过本地管道传回读数，网页没有提权入口。拒绝授权或进程重启后采用普通权限。已有的 Libre Hardware Monitor WMI 数据可补充缺失的 CPU 读数。局域网服务仍用 LocalService 运行，部分传感器可能不可用。
+- 部分 CPU、主板及散热传感器需要 [PawnIO 官方签名驱动](https://pawnio.eu/) 和管理员权限。默认由设备所有者单独安装及管理，也可选择上述增强服务安装方式。切换模式前先停止旧预览。需要增强读取时，双击 `Start-Enhanced.cmd` 或运行 `Pulse.exe -sensor-admin`，按 Windows 提示授权 `Pulse.Sensors.exe`。
+- `-sensor-admin` 只用于交互式、仅监听 127.0.0.1 且未指定网段的预览。每次启动最多请求一次授权，采集进程通过本地管道传回读数，网页没有提权入口。拒绝授权或进程重启后采用普通权限。已有的 Libre Hardware Monitor WMI 数据可补充缺失的 CPU 读数。局域网普通服务使用 LocalService，部分传感器可能不可用。
 - 采样时会排除无效的 CPU 全零功耗、距温度上限的差值和陈旧数据。有唯一型号匹配且 NVML 未报告时，使用显卡的显存结温补充历史。只记录支持的汇总曲线，完整传感器列表不写入历史。包内 `sensors/THIRD-PARTY-NOTICES.txt` 包含依赖许可与源码地址。
 
 ## 六个页面
@@ -53,12 +70,12 @@ Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、
 
 ## 独立预览
 
-`main` 采用有机生命版，由 Pulse 3.0 融合版（`3a7c5a1`）演进而来。在本工作目录执行 `pnpm package` 会生成 [Windows x64 部署包](dist/Pulse-4.2.0-organic-windows-x64.zip) 和 [SHA-256 文件](dist/Pulse-4.2.0-organic-windows-x64.zip.sha256)。包中不含采样数据、访问凭据或项目源码。
+`main` 采用有机生命版，由 Pulse 3.0 融合版（`3a7c5a1`）演进而来。在本工作目录执行 `pnpm package` 会生成 [Windows x64 部署包](dist/Pulse-4.2.1-organic-windows-x64.zip) 和 [SHA-256 文件](dist/Pulse-4.2.1-organic-windows-x64.zip.sha256)。包中不含采样数据、访问凭据或项目源码。
 
 在解压目录双击 Pulse.exe，或在仓库根目录启动本机预览，然后打开 [本机看板](http://127.0.0.1:9610/)。
 
 ```powershell
-.\dist\Pulse-4.2.0-organic-windows-x64\Pulse.exe -no-open
+.\dist\Pulse-4.2.1-organic-windows-x64\Pulse.exe -no-open
 ```
 
 关闭浏览器后程序仍在采集。运行同目录的 Stop-Preview.cmd 可以停止它。升级预览前先停止旧版本，沿用默认目录即可继续已有历史。重打包前也需关闭正在运行的同一版本预览。
@@ -131,7 +148,7 @@ pnpm package
 
 - `pnpm dev` 启动 127.0.0.1:5173 与 127.0.0.1:9611。Web 页面热更新，Go 修改后重启开发命令。Ctrl+C 结束开发进程。
 - `pnpm test` 运行 TypeScript 检查、go vet、单元测试、采集器构建与管道测试。设置环境变量 PULSE_HARDWARE_TEST=1 可额外执行当前机真实硬件读取测试。
-- `pnpm build` 构建主程序和 sensors 子目录。 `pnpm package` 构建 EXE、可独立部署的 ZIP 及校验值。更新版本时同步调整根 package.json 和发包说明。
+- `pnpm build` 构建主程序和 sensors 子目录。 `pnpm package` 构建普通版及增强版两个 ZIP 和校验值。首次打增强包会从官方发布地址获取原始安装器，缓存在 `output/lhm/PawnIO_setup.exe`，每次打包均核对 SHA-256 和签名。`pnpm package:standard` 可只构建普通版。更新版本时同步调整根 package.json 和发包说明。
 - `GET /api/apps` 按请求读取本机 TCP 监听信息，分别返回原始绑定和本次访问可采用的地址。应用页活跃时约每 4 秒更新一次。仅从本机回环访问的用户可在界面中手动触发 `GET /api/apps/check`，通过 `X-Pulse-Binding` 和 `X-Pulse-Web` 指定现存绑定及网页协议。服务重新核对进程和绑定，只对选定的本机回环地址发送一次 HEAD 请求，不跟随跳转，不接受自定义网址。
 - `GET /api/health` 查看版本。 `GET /api/snapshot?range=5m&gpu=0` 获取实时快照和聚合历史，range 支持 5m、1h、6h、24h。2.0 新增实时显卡的 `values.free`（驱动报告的可用 GiB）以及每项历史统计的 `peakAt`（首次达到区间峰值的 Unix 毫秒时间）。历史文件格式不变，可读取 1.0.1 的记录。
 

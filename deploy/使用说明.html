@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Pulse 4.2.0 使用说明 · Windows x64</title>
+<title>Pulse 4.2.1 使用说明 · Windows x64</title>
 <style>
 :root {
   --paper:#f2f6f5; --card:#fff; --ink:#132924; --text:#405655; --muted:#546d69;
@@ -153,14 +153,15 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   h3 {font-size:1.09rem;margin-top:14px}
   .pages {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 22px}
   .split {grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:18px}
-  .files,.app-card,.callout,.network {background:none;box-shadow:none;padding:12px;border:1px solid var(--line)}
+  .files,.app-card,.callout,.network {background:none;box-shadow:none;padding:10px;border:1px solid var(--line)}
+  .files p {padding:3px 0}
   .app-icon {color:var(--aqua);background:none;border:1px solid var(--line)}
-  .callout,.small {margin-top:14px}
+  .callout,.small {margin-top:12px}
   .steps li+li {margin-top:10px}
   .steps li {padding-left:25px}
   .steps li::before {width:21px;height:21px;line-height:21px;border:1px solid var(--line)}
-  dl>div {padding:7px 0;grid-template-columns:minmax(118px,23%) minmax(0,1fr)}
-  section+section {margin-top:22px;padding-top:22px}
+  dl>div {padding:5px 0;grid-template-columns:minmax(118px,21%) minmax(0,1fr)}
+  section+section {margin-top:18px;padding-top:18px}
   a {color:inherit;text-decoration:none}
 }
 </style>
@@ -175,7 +176,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
       <circle cx="20" cy="20" r="19" fill="url(#brand)" stroke="#e2fff8" stroke-opacity=".46"/>
       <path d="M6 21h8l3-9 6 16 3-9 2 2h6" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     </svg>
-    <b>Pulse</b><span>4.2.0 · Windows 10 / 11 x64</span>
+    <b>Pulse</b><span>4.2.1 · Windows 10 / 11 x64</span>
   </div>
   <h1>使用说明</h1>
   <p>查看硬件状态，找到运行中的应用，估算任务耗电量。</p>
@@ -226,7 +227,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   <h2><span>01</span>在这台电脑上打开看板</h2>
   <div class="split">
     <ol class="steps">
-      <li><strong>完整解压 ZIP。</strong>在文件资源管理器中右键单击压缩包，选择「全部解压」。请把 <code>sensors</code> 文件夹和 <code>Pulse.exe</code> 放在同一目录。</li>
+      <li><strong>完整解压 ZIP。</strong>Pulse 程序未签名，请从可信来源获取并核对 SHA-256。右键点击压缩包，选择「全部解压」。将 <code>sensors</code> 文件夹和 <code>Pulse.exe</code> 放在同一目录。</li>
       <li><strong>双击 <code>Pulse.exe</code>。</strong>浏览器会打开看板。若没有自动打开，请在这台电脑访问 <a href="http://127.0.0.1:9610/" target="_blank" rel="noopener noreferrer">http://127.0.0.1:9610/</a>。</li>
       <li><strong>确认正在采集。</strong>右上角出现「实时更新」后，观察几秒钟，曲线会逐渐延长。首次启动只显示已经采到的数据。</li>
     </ol>
@@ -239,11 +240,13 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
       <p><code>sensors</code><span>内置传感器</span></p>
       <p><code>Stop-Preview.cmd</code><span>停止预览</span></p>
       <p><code>Start-Enhanced.cmd</code><span>本机增强</span></p>
-      <p><code>Install.cmd</code><span>安装服务</span></p>
+      <p><code>Install.cmd</code><span>普通服务</span></p>
+      <p><code>Install-Enhanced.cmd</code><span>增强包专用</span></p>
       <p><code>Uninstall.cmd</code><span>卸载服务</span></p>
     </figure>
   </div>
-  <p class="callout"><strong>怎样彻底停止？</strong>暂停只会冻结当前浏览器的显示，关闭网页后采集仍会继续。要退出本机预览，请双击启动时所在文件夹里的 <code>Stop-Preview.cmd</code>。已安装的服务请按第 05 节管理。</p>
+  <p class="callout"><strong>普通包还是增强包？</strong>两种包都能直接预览或安装普通服务。增强包还提供离线驱动和增强服务安装入口。需要更多 CPU 读数时，按第 04 节在本机预览，或按第 05 节安装开机自启的服务。</p>
+  <p class="small">暂停只冻结当前浏览器的显示，关闭网页后采集仍会继续。要退出本机预览，请双击原目录的 <code>Stop-Preview.cmd</code>。</p>
 </section>
 <section id="pages">
   <h2><span>02</span>从六个页面找到答案</h2>
@@ -300,19 +303,18 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
 </div>
 <div class="sheet">
 <section id="sensors">
-  <h2><span>04</span>在本机读取更多传感器</h2>
-  <p class="intro">普通预览会自动启动内置采集器，无需另开 Libre Hardware Monitor。先看「硬件」页的「温度与散热」。如果缺少 CPU 温度、封装功耗或主板读数，再考虑增强模式。</p>
+  <h2><span>04</span>本机预览时读取更多传感器</h2>
+  <p class="intro">先看「硬件」页。若缺少 CPU 温度、封装功耗或主板读数，可尝试增强预览。<strong>PawnIO</strong> 是 Windows 内核驱动，能让内置采集器访问部分 CPU 和主板的底层硬件。普通启动不会安装驱动。</p>
   <ol class="steps">
-    <li><strong>检查运行环境。</strong>请保留完整的 <code>sensors</code> 文件夹。内置采集器需要 .NET Framework 4.7.2 或更高的 4.x 版本。部分主板和处理器还需要安装官方签名的 PawnIO 驱动。</li>
-    <li><strong>按需准备驱动。</strong>由电脑所有者从 <a href="https://pawnio.eu/" target="_blank" rel="noopener noreferrer">PawnIO 官网（pawnio.eu）</a>单独取得并安装。Pulse 的安装和卸载程序都不会改动此驱动。单位电脑请遵循管理员的驱动安装要求。</li>
-    <li><strong>切换到增强模式。</strong>双击原预览目录的 <code>Stop-Preview.cmd</code>，再双击 <code>Start-Enhanced.cmd</code>。在 Windows 管理员提示中核对采集程序 <code>Pulse.Sensors.exe</code>。只有该采集程序请求提升权限，取消后仍可普通监测。</li>
-    <li><strong>回到硬件页。</strong>选择「核心温度」查看物理核心，点选一个核心查看可用电压。在「温度与散热」切换风扇和温度来源，展开「扩展传感器」查看更多通道。</li>
+    <li><strong>检查环境。</strong>请保留完整的 <code>sensors</code> 文件夹。需要 .NET Framework 4.7.2 或更高的 4.x 版本，无需另开 Libre Hardware Monitor。</li>
+    <li><strong>按需安装驱动。</strong>若尚未安装，可双击增强包中的 <code>drivers\PawnIO_setup.exe</code> 离线安装 2.2.0 版，或从 <a href="https://pawnio.eu/" target="_blank" rel="noopener noreferrer">PawnIO 官网（pawnio.eu）</a>下载。使用官方签名版，请勿选择 <code>Unrestricted</code> 版。</li>
+    <li><strong>启动增强预览。</strong>双击原目录的 <code>Stop-Preview.cmd</code>，再双击 <code>Start-Enhanced.cmd</code>。核对管理员提示中的 <code>Pulse.Sensors.exe</code>。只有采集进程请求提升权限，取消后仍可普通监测。</li>
   </ol>
-  <p class="callout"><strong>增强模式仅供本机预览。</strong>局域网服务使用独立的普通服务账户，可能读不到同样的传感器。主板报告的风扇编号未必对应机箱标签，转速为零时扇叶静止。</p>
+  <p class="callout"><strong>如何确认效果？</strong>等待几次采样，在「硬件」查看 CPU 温度和封装功耗，展开「扩展传感器」查看其他通道。可用读数取决于硬件、驱动和权限，缺失项可能显示「—」。</p>
 </section>
 <section id="phone">
   <h2><span>05</span>让手机或另一台电脑查看看板</h2>
-  <p>需要在其他设备查看，或让电脑开机后自动采集时，安装 Windows 服务。只想在本机查看，可以继续使用普通预览。</p>
+  <p>在被监测电脑上停止本机预览，选择一种服务安装方式并确认管理员提示。安装后看板随系统启动，无需登录。</p>
   <figure class="network">
     <div>
       <svg width="54" height="44" viewBox="0 0 54 44" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
@@ -334,11 +336,12 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
     </div>
   </figure>
   <ol class="steps">
-    <li><strong>安装。</strong>先停止旧预览，确认默认端口 <code>9610</code> 空闲。在被监测电脑双击 <code>Install.cmd</code> 并确认管理员提示。安装成功后可关闭终端，<code>PulseMonitor</code> 服务会随系统启动。</li>
-    <li><strong>找地址。</strong>在电脑上点看板左上角的主机名，查看局域网 IPv4 地址。多网卡时核对与手机同网段的地址。手机连接同一可信网络后，在浏览器输入 <code>http://电脑的IPv4地址:9610/</code>，把中文部分换成实际地址。手机上的 <code>127.0.0.1</code> 指向手机自己。</li>
-    <li><strong>核对范围。</strong>安装程序默认选取一张活动物理网卡，最多允许当前 /24 子网。启用 Windows 防火墙时，安装程序只为专用和域网络添加对应程序、端口与来源网段的入站规则。多网卡或自定义端口请让管理员参阅包内 <code>README.txt</code>。</li>
+    <li><strong>选择安装方式。</strong>普通安装双击 <code>Install.cmd</code>，不会安装驱动。要持续采集 CPU 温度和功耗，双击增强包中的 <code>Install-Enhanced.cmd</code>，按 <kbd>Y</kbd> 继续或按 <kbd>N</kbd> 取消。缺少 PawnIO 时会安装包内官方驱动。若提示需要重启（返回码 <code>3010</code>），请保存工作，手动重启电脑后再运行增强安装。</li>
+    <li><strong>确认服务。</strong>两种方式下看板 <code>PulseMonitor</code> 都使用 <code>LocalService</code> 账户。增强安装另加独立的 <code>PulseCpuSensors</code> 服务，以高权限 <code>LocalSystem</code> 账户只读采集本机 CPU 数据，不监听网络。</li>
+    <li><strong>用手机访问。</strong>在电脑上点看板左上角的主机名，查看局域网 IPv4 地址。手机连到同一可信网络，打开 <code>http://电脑的IPv4地址:9610/</code>，把中文部分换成实际地址。</li>
+    <li><strong>核对范围。</strong>默认选取一张活动物理网卡，最多允许当前 /24 子网。防火墙规则限专用和域网络。若需指定网段或端口，请参考 <code>README.txt</code>，增强安装时加 <code>-CpuService</code>。</li>
   </ol>
-  <p class="callout warn"><strong>只在可信网络使用。</strong>看板使用明文 HTTP，无登录密码。允许网段内的访问者能看到硬件信息、应用、监听地址、端口和进程。请勿映射到公网。安装 Pulse 不会替其他应用开放访问权限。</p>
+  <p class="callout warn"><strong>仅限可信内网。</strong>看板使用明文 HTTP，无登录密码。允许网段内的访问者能看到硬件、传感器、应用、监听地址、端口和进程。请勿映射到公网。Pulse 不会替其他应用开放访问权限。</p>
 </section>
 </div>
 <div class="sheet">
@@ -358,18 +361,19 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
 </section>
 <section id="help">
   <h2><span>07</span>升级、卸载与常见问题</h2>
-  <p><strong>更新本机预览</strong>　从原目录停止预览，将新 ZIP 完整解压到新目录，再按原模式启动。使用同一 Windows 账户和默认目录可继续读取预览历史。</p>
-  <p><strong>更新或卸载服务</strong>　在新解压目录运行 <code>Install.cmd</code>，服务会短暂重启。如曾指定网段或端口，请沿用原安装参数。运行 <code>Uninstall.cmd</code> 可移除服务、受管理的程序文件和配套防火墙规则，历史目录保留。</p>
+  <p><strong>更新本机预览</strong>　停止预览，把新包解压到新目录再启动。沿用原账户和默认目录可保留历史。</p>
+  <p><strong>更新服务</strong>　在新解压目录运行 <code>Install.cmd</code>，服务会短暂重启。已有的独立 CPU 采集服务会保留。如曾指定网段或端口，请沿用原安装参数。</p>
+  <p><strong>卸载服务</strong>　运行 <code>Uninstall.cmd</code> 可移除看板服务、独立 CPU 采集服务、程序及配套防火墙规则。历史记录和 PawnIO 驱动会保留，其他软件也可能使用该驱动。</p>
   <dl>
-    <div><dt>浏览器打不开</dt><dd>确认已启动程序。在本机打开 <code>http://127.0.0.1:9610/api/health</code>，正常时会显示应用名和版本。若端口已占用，先检查是否还有旧预览或已安装服务。安装包未签名，请从可信来源获取并核对 SHA-256。</dd></div>
-    <div><dt>传感器显示「—」</dt><dd>确认 <code>sensors</code> 目录与程序来自同一版本，文件齐全。重试第 04 节。读数还取决于硬件、驱动和权限。查看 NVIDIA 指标需要正常工作的显卡驱动。</dd></div>
+    <div><dt>浏览器打不开</dt><dd>在本机打开 <code>http://127.0.0.1:9610/api/health</code>，应显示应用名和版本。若端口已占用，检查旧预览或已安装的服务。</dd></div>
+    <div><dt>传感器显示「—」</dt><dd>确认 <code>sensors</code> 目录与程序来自同一版本，文件齐全。预览见第 04 节，增强服务见第 05 节。查看 NVIDIA 指标需要正常工作的显卡驱动。</dd></div>
     <div><dt>手机连不上</dt><dd>确认电脑安装了服务并保持开机。检查 IPv4 地址、端口、允许的网段和网络类型。访客 Wi-Fi 可能隔离设备。请勿为此关闭防火墙。</dd></div>
     <div><dt>应用入口消失了</dt><dd>先继续刷新，清空搜索并切回「全部」。确认目标程序仍在监听。收藏离线时请切到卡片视图。需要更多帮助时，点应用页的「访问说明」。</dd></div>
     <div><dt>采集或安装异常</dt><dd>按 <kbd>Win</kbd> + <kbd>R</kbd>，输入 <code>services.msc</code> 查看 Pulse Compute Monitor 服务。若历史目录里有 <code>last-error.log</code>，请查看最近的错误信息。</dd></div>
   </dl>
 </section>
 </div>
-<footer><span>Pulse 4.2.0 · 离线使用说明　按 <kbd>Ctrl</kbd> + <kbd>P</kbd> 打印或另存为 PDF</span><a href="#top">回到开头 ↑</a></footer>
+<footer><span>Pulse 4.2.1 · 离线使用说明　按 <kbd>Ctrl</kbd> + <kbd>P</kbd> 打印或另存为 PDF</span><a href="#top">回到开头 ↑</a></footer>
 </main>
 </body>
 </html>

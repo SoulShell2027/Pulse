@@ -1,8 +1,13 @@
-Pulse 4.2.0 有机生命 · Windows 10/11 x64 算力看板
+Pulse 4.2.1 有机生命 · Windows 10/11 x64 算力看板
 
 将整个 ZIP 解压到本地目录，双击「使用说明.html」离线查看图文指南。
 目标机不用额外安装 Go、Node.js、pnpm 或 CUDA Toolkit。
 要查看 NVIDIA 指标，目标机需有可用的 NVIDIA 显卡和驱动。进程统计依赖 Windows GPU 性能计数器。
+
+选择启动方式
+两种包都能双击 Pulse.exe 在本机预览，或双击 Install.cmd 安装普通局域网服务。这两个入口均不会安装驱动。
+增强包另含官方签名的 drivers\PawnIO_setup.exe 2.2.0 和 Install-Enhanced.cmd，适合离线安装或需要开机后持续读取 CPU 温度和功耗的主机。
+Start-Enhanced.cmd 用于本机预览，Install-Enhanced.cmd 用于安装局域网服务。请按需选用。
 
 4.2 应用与服务
 打开「应用」查看主机正在监听的 TCP 端口。卡片合并同一进程同一端口的多个绑定，列表可逐个查看。点应用名看资源占用，点编辑图标修改名称、图标或协议，点星标收藏，收藏顺序可在详情调整。偏好保存在当前浏览器。
@@ -11,8 +16,9 @@ Web 应用可以打开或复制地址。「推测」表示协议尚未确认。�
 4.1 部件可视化与内置传感器
 在硬件页点选整机图上的一个部件，点「查看详情」定位到读数。示意图用于导航，部件数量与布局以实机为准。可切换线程负载和核心温度，查看显存结温、转速、主板电压等扩展读数。
 请保留 sensors 目录。普通模式自动启动独立采集器，需要 .NET Framework 4.7.2 或更高的 4.x 版本。无需单独运行 Libre Hardware Monitor。许可与源码见 sensors/THIRD-PARTY-NOTICES.txt。
-部分主板及处理器需要单独安装官方签名的 PawnIO 驱动（https://pawnio.eu/）。Pulse 不安装或卸载该驱动。
-本机增强模式请先用 Stop-Preview.cmd 停止旧预览，再双击 Start-Enhanced.cmd，在管理员提示中核对 Pulse.Sensors.exe。此模式只提升读取传感器的进程权限。拒绝授权后仍可普通监测。局域网服务沿用普通服务账户，不会弹出授权提示。增强模式和服务模式的可用数据可能不同。
+PawnIO 是 Windows 内核驱动，供采集器访问部分 CPU 和主板的底层硬件。实际可用的温度、功耗和电压等读数取决于硬件、驱动和权限。安装前请核对软件来源，单位电脑请遵循管理员要求。
+本机增强预览如缺少驱动，可双击增强包的 drivers\PawnIO_setup.exe，或从 https://pawnio.eu/ 下载。安装时请使用官方签名版，不要选择 Unrestricted 版。
+先用 Stop-Preview.cmd 停止旧预览，再双击 Start-Enhanced.cmd，在管理员提示中核对 Pulse.Sensors.exe。只有采集进程请求提升权限。拒绝授权后仍可普通监测。
 
 硬件与洞察
 硬件页提供逻辑处理器、显卡引擎与限频、内存、磁盘、网卡和散热数据。部分读数需要硬件和驱动支持。已有 WMI 传感器可以补充缺失的 CPU 数据。进程页可筛选引擎活动和持续持有显存的低负载进程。
@@ -31,16 +37,21 @@ Web 应用可以打开或复制地址。「推测」表示协议尚未确认。�
 双击同目录 Stop-Preview.cmd 可关闭当前目录的预览程序。安装服务前请先停止预览。
 
 局域网长期使用
-双击 Install.cmd，确认 Windows 管理员提示。安装后可以关闭终端，PulseMonitor 服务随系统启动，不要求用户登录。
+先停止本机预览，再选择一种安装方式并确认 Windows 管理员提示。安装完成后可关闭终端，PulseMonitor 服务随系统启动，无需用户登录。
+普通安装请双击 Install.cmd。看板以 LocalService 账户运行，部分传感器可能无法读取。
+增强安装请双击增强包中的 Install-Enhanced.cmd，阅读提示后按 Y 继续或按 N 取消。它会安装看板，缺少 PawnIO 时安装包内官方签名驱动，并添加独立的 PulseCpuSensors 服务。该服务以高权限 LocalSystem 账户只读采集本机 CPU 数据，不监听网络。看板仍以 LocalService 账户运行。
+若提示需要重启（返回码 3010），请先保存工作，手动重启电脑后再次运行增强安装。安装后等待几次采样，在「硬件」查看 CPU 温度和封装功耗。
 使用当前电脑的局域网 IPv4 地址和端口 9610 访问。默认选择活动物理网卡的私有网段，范围最多为当前 /24 子网。
 同网段设备可以查看负载、主机信息、进程名、PID、监听地址及端口，无密码，无控制接口。使用明文 HTTP，仅适合可信内网。不要映射到公网。
 防火墙启用时，安装程序仅为专用与域网络添加针对本程序、指定端口及来源网段的入站规则，不关闭防火墙。
-若有多张网卡，可在管理员 PowerShell 中从解压目录指定网段
+若有多张网卡，请在管理员 PowerShell 中从解压目录指定网段与端口。以下为普通安装示例，地址请按实际网络填写。
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Pulse-Service.ps1 -Action Install -LanCIDR 192.168.0.0/24 -Port 9610
-仅在当前进程使用 RemoteSigned。安装包没有代码签名，请从可信来源取得并校验 SHA-256。
+使用增强包安装独立 CPU 采集服务时，在上述命令末尾加上 -CpuService。
+仅在当前进程使用 RemoteSigned。Pulse 程序未签名，请从可信来源取得安装包并校验 SHA-256。
 
 升级与移除
-重新解压新包并运行 Install.cmd 即可更新。双击 Uninstall.cmd 移除服务、程序及配套防火墙规则。历史文件保留。
+将新包完整解压到新目录，运行 Install.cmd 可更新服务，并保留已安装的独立 CPU 采集服务。若曾自定义网段或端口，请沿用原安装参数。
+双击 Uninstall.cmd 移除看板服务、独立 CPU 采集服务、程序及配套防火墙规则。历史文件和 PawnIO 驱动都会保留，其他软件也可能使用该驱动。
 程序位置为 %ProgramFiles%\PulseMonitor\Pulse.exe
 服务数据为 %ProgramData%\PulseMonitor\history
 预览数据为 %LOCALAPPDATA%\PulseMonitor\history
