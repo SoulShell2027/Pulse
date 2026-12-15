@@ -281,9 +281,11 @@ hr {
   color: var(--link);
 }
 nav.switcher {
-  --items: 5;
-  width: min(40vw, 462px);
+  width: min(44vw, 548px);
   min-height: 44px;
+}
+nav.switcher a {
+  white-space: nowrap;
 }
 nav a {
   display: flex;

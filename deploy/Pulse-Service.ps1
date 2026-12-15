@@ -47,11 +47,11 @@ function Read-PulseManifest([string]$Path,[string]$SensorHash='') {
         $allowed='^'+$leaf+'$'
         $required=@('Pulse.Sensors.exe','Pulse.Sensors.exe.config','LibreHardwareMonitorLib.dll','THIRD-PARTY-NOTICES.txt')
     }else{
-        $allowed='^(Pulse\.exe|sensors/SHA256SUMS\.txt|Install\.cmd|Uninstall\.cmd|Stop-Preview\.cmd|Start-Enhanced\.cmd|Pulse-Service\.ps1|README\.txt|sensors/'+$leaf+')$'
+        $allowed='^(Pulse\.exe|sensors/SHA256SUMS\.txt|Install\.cmd|Uninstall\.cmd|Stop-Preview\.cmd|Start-Enhanced\.cmd|Pulse-Service\.ps1|README\.txt|\u4f7f\u7528\u8bf4\u660e\.html|sensors/'+$leaf+')$'
         $required=@('Pulse.exe',$sensorList)
     }
     $entries=@{}
-    $text=[Text.Encoding]::ASCII.GetString($bytes) -replace '\r?\n\z',''
+    $text=[Text.UTF8Encoding]::new($false,$true).GetString($bytes) -replace '\r?\n\z',''
     foreach($line in ($text -split '\r?\n')){
         if($line -cnotmatch '^([a-f0-9]{64})  (.+)$'){throw "Malformed checksum in $Path"}
         $name=$Matches[2]

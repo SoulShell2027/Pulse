@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Pulse 4.2.0 使用说明 · Windows x64</title>
+<style>
+:root {
+  --paper:#f2f6f5; --card:#fff; --ink:#132924; --text:#405655; --muted:#546d69;
+  --line:#dce8e4; --aqua:#006e5d; --warm:#a5441f; --tint:#e5f6f0; --note:#fff3e8;
+  --r:26px; --p:clamp(22px,4.6vw,50px);
+  font:100%/1.78 -apple-system,BlinkMacSystemFont,"Segoe UI Variable","PingFang SC","Microsoft YaHei UI",sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+@media (prefers-color-scheme:dark) {
+  :root {--paper:#061111;--card:#102120;--ink:#f3f8f7;--text:#c0d9d5;--muted:#a0bdb8;
+    --line:#2b4340;--aqua:#62eed2;--warm:#ffb48b;--tint:#163832;--note:#382a23}
+}
+* {box-sizing:border-box}
+body {margin:0; background:var(--paper); color:var(--text); overflow-wrap:anywhere}
+main {width:min(1060px,92%);margin:clamp(14px,4vw,50px) auto}
+h1,h2,h3,p,figure,ol,dl,dd {margin:0}
+h1,h2,h3,strong,dt {color:var(--ink); font-weight:660}
+h1,h2,h3 {line-height:1.26;letter-spacing:-.03em;text-wrap:balance}
+h1 {font-size:clamp(2.45rem,5.5vw,4.2rem)}
+h2 {font-size:clamp(1.5rem,3vw,2rem);display:flex;gap:.62em;align-items:baseline;margin-bottom:20px}
+h2 span {font-size:.59em; color:var(--aqua); letter-spacing:.04em}
+h3 {font-size:1.13rem;margin:22px 0 8px}
+p+p {margin-top:9px}
+a {color:var(--aqua);text-underline-offset:.21em;text-decoration-thickness:1px}
+a:focus-visible {outline:3px solid currentColor;outline-offset:4px;border-radius:4px}
+a:hover {text-decoration-thickness:2px}
+code,kbd {font:.94em/1.6 "Cascadia Mono",Consolas,"Microsoft YaHei UI",monospace;color:var(--ink);overflow-wrap:anywhere}
+kbd {padding:2px 5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;white-space:nowrap}
+svg {display:block;max-width:100%}
+.sheet {padding:var(--p); background:var(--card);border-radius:var(--r);margin-bottom:22px;
+  box-shadow:0 0 0 1px var(--line),0 12px 45px #0c534208}
+section {scroll-margin-top:18px}
+section+section {border-top:1px solid var(--line);padding-top:34px;margin-top:34px}
+.hero {isolation:isolate;position:relative;overflow:hidden;background:radial-gradient(ellipse 50% 130% at 85% 80%,#723e3655,transparent),
+  radial-gradient(ellipse 67% 115% at 59% 5%,#17645a99,transparent),#061817;
+  border-radius:var(--r) var(--r) 0 0;margin:calc(-1 * var(--p)) calc(-1 * var(--p)) 0;
+  padding:clamp(24px,4.4vw,48px) var(--p);color:#c6ded9}
+.identity {display:flex;align-items:center;gap:11px;line-height:1.3;font-weight:550;font-size:.9rem}
+.identity b {font-size:1.4rem;color:white;letter-spacing:-.04em;white-space:nowrap}
+.identity span {border-left:1px solid #ffffff45;padding-left:12px}
+.hero h1 {margin:25px 0 14px; color:white}
+.hero p {max-width:53%;font-size:1.06rem}
+.drawing {width:49%;height:100%;position:absolute;top:0;right:0;z-index:-1}
+nav {display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding-block:16px;border-bottom:1px solid var(--line);margin-bottom:36px}
+nav a {display:grid;place-items:center;min-height:44px;text-decoration:none;border-radius:16px;color:var(--aqua);font-size:.94rem;font-weight:620}
+nav a:hover {background:var(--tint)}
+.split {display:grid;grid-template-columns:1.25fr minmax(290px,1fr);gap:clamp(20px,4vw,46px);align-items:center}
+.steps {list-style:none;padding:0;counter-reset:steps}
+.steps li {counter-increment:steps;padding-left:37px;position:relative}
+.steps li::before {content:counter(steps);position:absolute;left:0;top:1px;background:var(--tint);color:var(--aqua);
+  border-radius:50%;width:26px;height:26px;text-align:center;line-height:26px;font-size:.85rem;font-weight:650}
+.steps li+li {margin-top:14px}
+.callout {padding:15px 20px;background:var(--tint);border-radius:15px;margin-top:22px}
+.callout strong {color:var(--aqua)}
+.callout.warn {background:var(--note)}
+.warn strong {color:var(--warm)}
+.files {padding:19px 23px;border-radius:18px;background:var(--paper);border:1px solid var(--line)}
+.files figcaption {display:flex;align-items:center;gap:10px;color:var(--aqua);font-weight:650;margin-bottom:9px}
+.files p {display:flex;gap:8px;justify-content:space-between;align-items:baseline;margin:0;padding:4px 0;font-size:.91rem}
+.files p span {color:var(--muted);white-space:nowrap}
+.pages {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:23px 38px}
+.pages h3 {display:flex;gap:10px;align-items:center;margin-top:0}
+.pages svg {width:22px;height:22px;color:var(--aqua)}
+.pages p {font-size:.96rem}
+.pages article:nth-child(2n) svg {color:var(--warm)}
+.small,figcaption {font-size:.9rem;color:var(--muted)}
+.small {margin-top:18px}
+.intro {margin-bottom:20px}
+.app-card {padding:22px;background:radial-gradient(ellipse at top left,var(--tint),transparent 84%),var(--card);
+  border:1px solid var(--line);border-radius:22px;box-shadow:0 5px 15px #113a3408}
+.app-card header,.app-row,.app-end {display:flex;align-items:center;gap:12px}
+.app-card h3 {margin:0 0 3px}
+.app-card small {color:var(--muted)}
+.app-icon {border-radius:15px;background:linear-gradient(150deg,#0c957f,#065454);padding:10px;color:white}
+.star,.app-end svg {margin-left:auto;color:var(--warm)}
+.app-row {padding:15px 0;color:var(--muted);font-size:.87rem}
+.app-end {padding-top:14px;border-top:1px solid var(--line);font-size:.91rem}
+.app-end svg {color:var(--aqua)}
+.app-end b {color:var(--aqua)}
+.app-example figcaption {margin-top:9px;text-align:center}
+dl {margin-top:8px}
+dl>div {display:grid;grid-template-columns:minmax(130px,23%) minmax(0,1fr);gap:12px;padding:12px 0}
+dl>div+div {border-top:1px solid var(--line)}
+.scope dt {color:var(--aqua)}
+.network {display:grid;grid-template-columns:1fr minmax(86px,22%) 1fr;
+  background:var(--tint);border-radius:20px;padding:21px 12px;margin:20px 0;align-items:center;text-align:center}
+.network svg {margin:auto;color:var(--aqua);height:auto}
+.network strong {display:block;margin-top:5px}
+.network span {font-size:.88rem;color:var(--muted)}
+.network figcaption {color:var(--aqua);font-weight:600}
+.network figcaption svg {margin-block:6px}
+footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--muted);font-size:.86rem;gap:10px;padding:0 4px}
+@media (max-width:800px) {
+  .split {grid-template-columns:1fr}
+  nav {grid-template-columns:repeat(3,1fr);gap:4px}
+  .pages {gap:18px 24px}
+  .hero p {font-size:.96rem}
+}
+@media (max-width:600px) {
+  :root {--r:19px;--p:18px;font-size:94%}
+  main {width:calc(100% - 24px)}
+  .drawing {position:static;width:100%;height:148px;margin-top:12px}
+  .hero {padding-bottom:8px}
+  .hero h1 {margin-top:19px}
+  .hero p {max-width:none}
+  .identity span {font-size:.77rem}
+  .pages,dl>div {grid-template-columns:minmax(0,1fr)}
+  dl>div {gap:4px}
+  .files,.callout,.app-card {padding:15px}
+  .files p {font-size:.84rem}
+  .app-row,.app-end,.app-card header {gap:8px;flex-wrap:wrap}
+  .app-end,.app-row {font-size:.84rem}
+  .app-icon {width:41px;height:41px;padding:8px}
+  .app-card h3 {font-size:1rem}
+  .network {padding:16px 6px;grid-template-columns:1fr 65px 1fr;font-size:.94rem}
+  .network span,.network figcaption {font-size:.77rem}
+  nav {margin-bottom:23px;padding-block:10px}
+  nav a {font-size:.88rem}
+  section+section {margin-top:24px;padding-top:24px}
+  h2 {margin-bottom:15px}
+}
+@media (forced-colors:active) {
+  .drawing {display:none}
+  .sheet,.callout {border:1px solid CanvasText}
+  a {text-decoration:underline}
+}
+@page {size:A4;margin:14mm}
+@media print {
+  :root {color-scheme:light;--paper:white;--card:white;--ink:#131b1b;--text:#232929;--muted:#464e4a;
+    --line:#cacfcf;--aqua:#075e52;--warm:#843d20;--tint:white;--note:white;--p:0px;font-size:10.5pt;line-height:1.54}
+  main {margin:0;width:auto}
+  nav,footer,.drawing,.identity svg {display:none}
+  .sheet {margin:0;padding:0;box-shadow:none;border:none}
+  .sheet+.sheet {break-before:page}
+  h2,h3,dt {break-after:avoid}
+  figure,article,dl>div,.steps li,.callout {break-inside:avoid}
+  .hero {background:none;color:var(--text);padding:0 0 14px;margin:0 0 20px;border-bottom:1px solid var(--line);border-radius:0}
+  .hero h1,.identity b {color:var(--ink)}
+  .hero h1 {font-size:2rem;margin:10px 0 8px}
+  .hero p {max-width:none}
+  .hero p,.pages p {font-size:1rem}
+  .identity span {color:var(--text);border-color:var(--line)}
+  h2 {font-size:1.5rem;margin-bottom:12px}
+  h3 {font-size:1.09rem;margin-top:14px}
+  .pages {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 22px}
+  .split {grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:18px}
+  .files,.app-card,.callout,.network {background:none;box-shadow:none;padding:12px;border:1px solid var(--line)}
+  .app-icon {color:var(--aqua);background:none;border:1px solid var(--line)}
+  .callout,.small {margin-top:14px}
+  .steps li+li {margin-top:10px}
+  .steps li {padding-left:25px}
+  .steps li::before {width:21px;height:21px;line-height:21px;border:1px solid var(--line)}
+  dl>div {padding:7px 0;grid-template-columns:minmax(118px,23%) minmax(0,1fr)}
+  section+section {margin-top:22px;padding-top:22px}
+  a {color:inherit;text-decoration:none}
+}
+</style>
+</head>
+<body>
+<main id="top">
+<div class="sheet">
+<header class="hero">
+  <div class="identity">
+    <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
+      <defs><radialGradient id="brand" cx=".33" cy=".13" r=".94"><stop stop-color="#9af9e6"/><stop offset=".4" stop-color="#168b79"/><stop offset=".82" stop-color="#0d5956"/><stop offset="1" stop-color="#f6a875"/></radialGradient></defs>
+      <circle cx="20" cy="20" r="19" fill="url(#brand)" stroke="#e2fff8" stroke-opacity=".46"/>
+      <path d="M6 21h8l3-9 6 16 3-9 2 2h6" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </svg>
+    <b>Pulse</b><span>4.2.0 · Windows 10 / 11 x64</span>
+  </div>
+  <h1>使用说明</h1>
+  <p>查看硬件状态，找到运行中的应用，估算任务耗电量。</p>
+  <svg class="drawing" viewBox="0 0 480 284" role="img" aria-label="青绿与暖橙色光线穿过芯片和散热风扇的示意图">
+    <defs>
+      <linearGradient id="beam"><stop stop-color="#60ffe2" stop-opacity="0"/><stop offset=".34" stop-color="#55ffe5"/><stop offset=".65" stop-color="#bffadf"/><stop offset=".89" stop-color="#ffbd85"/><stop offset="1" stop-color="#ff996c" stop-opacity="0"/></linearGradient>
+      <linearGradient id="panel" x2="1" y2="1"><stop stop-color="#2b625b"/><stop offset=".43" stop-color="#123331"/><stop offset="1" stop-color="#071c1d"/></linearGradient>
+      <linearGradient id="fin" x2=".9" y2=".8"><stop stop-color="#104e48"/><stop offset=".45" stop-color="#6ee9ce"/><stop offset="1" stop-color="#24635e"/></linearGradient>
+      <radialGradient id="halo"><stop stop-color="#54efc9" stop-opacity=".24"/><stop offset="1" stop-color="#54efc9" stop-opacity="0"/></radialGradient>
+      <path id="blade" d="M-8-15 Q-31-44 -1-58 Q10-59 25-53 Q-3-44 8-17 Z" fill="url(#fin)" stroke="#94edcf" stroke-opacity=".45"/>
+      <path id="trace" d="M0 156 C98 14 171 258 270 143 S411 75 480 145" fill="none" stroke="url(#beam)"/>
+    </defs>
+    <ellipse fill="url(#halo)" cx="259" cy="142" rx="218" ry="140"/>
+    <g stroke="url(#beam)" opacity=".44">
+      <use href="#trace" y="-26"/><use href="#trace" y="-18"/><use href="#trace" y="-10"/>
+      <use href="#trace" y="10"/><use href="#trace" y="18"/><use href="#trace" y="26"/>
+    </g>
+    <g transform="translate(235 142) rotate(-10)">
+      <rect x="-144" y="-81" width="288" height="182" rx="31" fill="#062420" stroke="#6efcd1" stroke-opacity=".3"/>
+      <rect x="-144" y="-92" width="288" height="182" rx="31" fill="url(#panel)" stroke="url(#beam)" stroke-width="1.8"/>
+      <path d="M-124-64H124V66H-124Z" stroke="#5cffee" stroke-opacity=".26" stroke-dasharray="2 5" fill="none" stroke-width="5"/>
+      <path d="M-28-55v25l18 17h46M-37-59v37L-20-5H42M-27 50V25l20-17h45M-36 55V20l23-22" fill="none" stroke="#b3fce9" opacity=".42"/>
+      <rect x="-118" y="-43" width="83" height="83" fill="#11302f" stroke="#4be0bb" stroke-dasharray="2 4" stroke-width="7" rx="9"/>
+      <rect x="-111" y="-36" width="69" height="69" fill="url(#panel)" stroke="#6efde6" rx="7"/>
+      <path d="M-104 0h15l6-17 12 31 6-19 5 5h11" stroke="#75ffe2" stroke-width="3" stroke-linejoin="round" fill="none"/>
+      <g transform="translate(51 -1)">
+        <circle r="74" fill="#0a2120" stroke="#8df7e3" stroke-opacity=".7"/>
+        <circle r="68" fill="none" stroke="#fdcf99" stroke-width="3" stroke-dasharray="1 5" opacity=".77"/>
+        <use href="#blade"/><use href="#blade" transform="rotate(40)"/><use href="#blade" transform="rotate(80)"/>
+        <use href="#blade" transform="rotate(120)"/><use href="#blade" transform="rotate(160)"/><use href="#blade" transform="rotate(200)"/>
+        <use href="#blade" transform="rotate(240)"/><use href="#blade" transform="rotate(280)"/><use href="#blade" transform="rotate(320)"/>
+        <circle r="19" fill="url(#panel)" stroke="#a1e9df"/>
+        <circle r="6" fill="#60e6c5"/>
+      </g>
+    </g>
+    <g fill="none" stroke="url(#beam)">
+      <path d="M0 149C152 129 228 368 480 156" opacity=".8"/>
+      <path d="M0 154C152 144 238 354 480 160" opacity=".53"/>
+      <path d="M0 159C152 154 248 348 480 164" opacity=".35"/>
+    </g>
+  </svg>
+</header>
+<nav aria-label="使用说明目录">
+  <a href="#start">快速开始</a><a href="#pages">六页导览</a><a href="#apps">应用与服务</a>
+  <a href="#sensors">增强采集</a><a href="#phone">手机访问</a><a href="#data">数据与排障</a>
+</nav>
+<section id="start">
+  <h2><span>01</span>在这台电脑上打开看板</h2>
+  <div class="split">
+    <ol class="steps">
+      <li><strong>完整解压 ZIP。</strong>在文件资源管理器中右键单击压缩包，选择「全部解压」。请把 <code>sensors</code> 文件夹和 <code>Pulse.exe</code> 放在同一目录。</li>
+      <li><strong>双击 <code>Pulse.exe</code>。</strong>浏览器会打开看板。若没有自动打开，请在这台电脑访问 <a href="http://127.0.0.1:9610/" target="_blank" rel="noopener noreferrer">http://127.0.0.1:9610/</a>。</li>
+      <li><strong>确认正在采集。</strong>右上角出现「实时更新」后，观察几秒钟，曲线会逐渐延长。首次启动只显示已经采到的数据。</li>
+    </ol>
+    <figure class="files">
+      <figcaption>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 18V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/></svg>
+        解压后常用的文件
+      </figcaption>
+      <p><code>Pulse.exe</code><span>普通启动</span></p>
+      <p><code>sensors</code><span>内置传感器</span></p>
+      <p><code>Stop-Preview.cmd</code><span>停止预览</span></p>
+      <p><code>Start-Enhanced.cmd</code><span>本机增强</span></p>
+      <p><code>Install.cmd</code><span>安装服务</span></p>
+      <p><code>Uninstall.cmd</code><span>卸载服务</span></p>
+    </figure>
+  </div>
+  <p class="callout"><strong>怎样彻底停止？</strong>暂停只会冻结当前浏览器的显示，关闭网页后采集仍会继续。要退出本机预览，请双击启动时所在文件夹里的 <code>Stop-Preview.cmd</code>。已安装的服务请按第 05 节管理。</p>
+</section>
+<section id="pages">
+  <h2><span>02</span>从六个页面找到答案</h2>
+  <div class="pages">
+    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>概览</h3><p>拖动三维显卡旋转，双击复位。点场景旁的数字看详情，点主曲线标题切换指标。没有可用的 NVIDIA 显卡时，查看 CPU、内存和网络。</p></article>
+    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3M9 9h6v6H9z"/></svg>硬件</h3><p>点整机图上的部件，再点「查看详情」。在线程负载和物理核心温度之间切换，点选固定观察。部件图是示意，型号和数量以读数为准。</p></article>
+    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M3 9h18M7 6.5h.1M10 6.5h.1"/></svg>应用</h3><p>按名称或端口查找正在监听的服务。点应用名查看访问地址和所属进程，点星标加入常用应用。下一节介绍验证和自定义。</p></article>
+    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18M6 12h12M10 19h4"/></svg>进程</h3><p>按进程名或 PID 搜索，可按引擎筛选。点进程查看显存和活动详情。这里统计全部显卡，低负载时占用显存也可能是模型缓存。</p></article>
+    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16M6 15c4-12 6 6 12-8"/><circle cx="18" cy="6" r="2"/></svg>历史</h3><p>选择 5 分钟、1 小时、6 小时或 24 小时。悬停或拖动曲线，同步查看同一时刻的读数。点「导出 CSV」保存所选时段的曲线数据。</p></article>
+    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 12-8 4 8-14 4zM5 13l-3 2 1 2 3-1M12 15l-3 6m3-6 4 6M16 4l1-1 5 10-2-1"/></svg>洞察</h3><p>查看显卡负载分布、分时用电、限频和采样中断。填入电价后，点「开始计量」记录一段任务，完成后点「结束计量」。</p></article>
+  </div>
+  <p class="small">左上角点主机名查看设备信息。多显卡主机可在概览、硬件、历史和洞察中切换显卡。右上角「显示设置」可切换深浅外观。手机导航在屏幕底部。</p>
+</section>
+</div>
+<div class="sheet">
+<section id="apps">
+  <h2><span>03</span>应用与服务</h2>
+  <p class="intro">想重新打开某个网页程序，却忘了地址？切到「应用」，先搜索应用名、进程名或端口。Pulse 从这台电脑的 TCP 监听表查找正在等待连接的程序。没有监听 TCP 的软件、仅使用 UDP 的服务和其他电脑上的程序不会列在这里。</p>
+  <div class="split">
+    <ol class="steps">
+      <li><strong>找入口。</strong>点「Web」筛选可能提供网页的应用，或点概况中的监听范围。点排序图标，按网页优先、名称、端口、CPU 或内存排列。</li>
+      <li><strong>看详情。</strong>点应用名称，展开「监听与访问」。一张卡片合并同一进程、同一端口的多个地址。切到「列表视图」可以逐条查看目前的实际绑定。</li>
+      <li><strong>打开或复制。</strong>确认是自己信任的应用后，点「打开」在新标签页访问，或点复制图标。没有可用的访问地址时，复制的是原始绑定，未必能直接粘贴到浏览器。</li>
+    </ol>
+    <figure class="app-example">
+      <div class="app-card">
+        <header>
+          <svg class="app-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M3 9h18M7 6.5h.1M10 6.5h.1M8 14h8"/></svg>
+          <div><h3>本地工作台</h3><small>HTTP · 推测 &nbsp; / &nbsp; 8080</small></div>
+          <svg class="star" width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="currentColor" stroke-linejoin="round" aria-label="已收藏"><path d="m12 2 3 6.5 7 .8-5.1 5 1.4 7.2-6.3-3.6-6.3 3.6 1.4-7.2L2 9.3l7-.8Z"/></svg>
+        </header>
+        <div class="app-row"><span>PID 1234</span><span>CPU 2.0%</span><span>160 MiB</span></div>
+        <div class="app-end"><span>仅本机 · 未验证</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-label="复制地址"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M5 15a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2"/></svg>
+          <b>打开 ↗</b></div>
+      </div>
+      <figcaption>卡片示意 · 示例数据，仅供辨认操作位置</figcaption>
+    </figure>
+  </div>
+  <h3>手机能打开这个应用吗？</h3>
+  <dl class="scope">
+    <div><dt>仅本机</dt><dd>只接受被监测电脑自身的连接。手机上看到「仅主机可用」时，请回到这台电脑打开。</dd></div>
+    <div><dt>指定网卡</dt><dd>服务绑定了特定的网络地址。请确认当前设备能访问该地址。</dd></div>
+    <div><dt>全部网卡</dt><dd>服务在相应的 IPv4 或 IPv6 地址范围内通配监听。实际访问仍受应用设置、路由和防火墙限制。</dd></div>
+  </dl>
+  <h3>怎样确认它是不是网页？</h3>
+  <p>「推测」表示 Pulse 根据端口或进程名猜测 HTTP 或 HTTPS。「TCP · 仅查看」只显示连接信息。已知网页协议时，可在应用详情点铅笔，选择访问协议后保存。Pulse 当前连接的协议由看板决定。</p>
+  <p>在被监测电脑用 <code>127.0.0.1</code> 打开看板。对支持验证的 Web 入口，点详情里的<strong>「从主机验证」</strong>。这一步只向主机自身的回环地址发送一次 HEAD 请求，查看响应头，不读取网页正文。验证结果在当前页面保留约 <strong>1 分钟</strong>。</p>
+  <p class="callout"><strong>如何理解结果？</strong>「当前连接」表示当前浏览器正在使用此看板。「主机响应」表示主机收到了网页响应码，仍可能需要登录，手机也未必能访问。「未验证」或「主机未确认」时，先核对协议及服务状态。</p>
+  <h3>收藏、改名和查看资源</h3>
+  <p>点星标可固定到「常用应用」。有多个收藏时，在详情点上下箭头调整顺序。停止监听的收藏仍可在卡片视图中找到。点铅笔可以改显示名、换图标或恢复默认，最后点「保存」。</p>
+  <p>详情中的「关联进程」显示 PID、CPU 占用和内存工作集，匹配到显卡进程时还可查看引擎与显存。多个端口可能共用同一个进程，统计时请勿重复相加。</p>
+</section>
+</div>
+<div class="sheet">
+<section id="sensors">
+  <h2><span>04</span>在本机读取更多传感器</h2>
+  <p class="intro">普通预览会自动启动内置采集器，无需另开 Libre Hardware Monitor。先看「硬件」页的「温度与散热」。如果缺少 CPU 温度、封装功耗或主板读数，再考虑增强模式。</p>
+  <ol class="steps">
+    <li><strong>检查运行环境。</strong>请保留完整的 <code>sensors</code> 文件夹。内置采集器需要 .NET Framework 4.7.2 或更高的 4.x 版本。部分主板和处理器还需要安装官方签名的 PawnIO 驱动。</li>
+    <li><strong>按需准备驱动。</strong>由电脑所有者从 <a href="https://pawnio.eu/" target="_blank" rel="noopener noreferrer">PawnIO 官网（pawnio.eu）</a>单独取得并安装。Pulse 的安装和卸载程序都不会改动此驱动。单位电脑请遵循管理员的驱动安装要求。</li>
+    <li><strong>切换到增强模式。</strong>双击原预览目录的 <code>Stop-Preview.cmd</code>，再双击 <code>Start-Enhanced.cmd</code>。在 Windows 管理员提示中核对采集程序 <code>Pulse.Sensors.exe</code>。只有该采集程序请求提升权限，取消后仍可普通监测。</li>
+    <li><strong>回到硬件页。</strong>选择「核心温度」查看物理核心，点选一个核心查看可用电压。在「温度与散热」切换风扇和温度来源，展开「扩展传感器」查看更多通道。</li>
+  </ol>
+  <p class="callout"><strong>增强模式仅供本机预览。</strong>局域网服务使用独立的普通服务账户，可能读不到同样的传感器。主板报告的风扇编号未必对应机箱标签，转速为零时扇叶静止。</p>
+</section>
+<section id="phone">
+  <h2><span>05</span>让手机或另一台电脑查看看板</h2>
+  <p>需要在其他设备查看，或让电脑开机后自动采集时，安装 Windows 服务。只想在本机查看，可以继续使用普通预览。</p>
+  <figure class="network">
+    <div>
+      <svg width="54" height="44" viewBox="0 0 54 44" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
+        <rect x="3" y="3" width="48" height="30" rx="5"/><path d="M17 41h20M27 33v8M11 19h8l4-9 7 16 4-10 3 3h6" stroke-linejoin="round"/>
+      </svg>
+      <strong>被监测电脑</strong><span>安装服务</span>
+    </div>
+    <figcaption>
+      <svg width="130" height="28" viewBox="0 0 130 28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M3 14h124" stroke-dasharray="1 6"/><path d="M115 6l12 8-12 8"/><circle cx="3" cy="14" r="2" fill="currentColor"/>
+      </svg>
+      可信内网
+    </figcaption>
+    <div>
+      <svg width="30" height="44" viewBox="0 0 30 44" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <rect x="3" y="2" width="24" height="40" rx="5"/><path d="M13 6h4M11 37h8M8 21h3l2-5 3 9 2-4h4" stroke-linejoin="round"/>
+      </svg>
+      <strong>手机浏览器</strong><span>查看看板</span>
+    </div>
+  </figure>
+  <ol class="steps">
+    <li><strong>安装。</strong>先停止旧预览，确认默认端口 <code>9610</code> 空闲。在被监测电脑双击 <code>Install.cmd</code> 并确认管理员提示。安装成功后可关闭终端，<code>PulseMonitor</code> 服务会随系统启动。</li>
+    <li><strong>找地址。</strong>在电脑上点看板左上角的主机名，查看局域网 IPv4 地址。多网卡时核对与手机同网段的地址。手机连接同一可信网络后，在浏览器输入 <code>http://电脑的IPv4地址:9610/</code>，把中文部分换成实际地址。手机上的 <code>127.0.0.1</code> 指向手机自己。</li>
+    <li><strong>核对范围。</strong>安装程序默认选取一张活动物理网卡，最多允许当前 /24 子网。启用 Windows 防火墙时，安装程序只为专用和域网络添加对应程序、端口与来源网段的入站规则。多网卡或自定义端口请让管理员参阅包内 <code>README.txt</code>。</li>
+  </ol>
+  <p class="callout warn"><strong>只在可信网络使用。</strong>看板使用明文 HTTP，无登录密码。允许网段内的访问者能看到硬件信息、应用、监听地址、端口和进程。请勿映射到公网。安装 Pulse 不会替其他应用开放访问权限。</p>
+</section>
+</div>
+<div class="sheet">
+<section id="data">
+  <h2><span>06</span>理解历史记录和电费估算</h2>
+  <p>硬件约每 2 秒采样一次，看板可查看最近 24 小时。程序按小时保存设备指标并清理过期文件。应用清单、进程列表和每个传感器的明细不会写入这些历史文件。应用页在前台约每 4 秒刷新一次。</p>
+  <dl>
+    <div><dt>普通及增强预览</dt><dd><code>%LOCALAPPDATA%\PulseMonitor\history</code></dd></div>
+    <div><dt>局域网服务</dt><dd><code>%ProgramData%\PulseMonitor\history</code></dd></div>
+    <div><dt>浏览器偏好</dt><dd>收藏、排序、视图和自定义应用保存在当前浏览器。名称、图标和协议会匹配主机、进程名、端口及监听范围。改用其他设备或访问地址后，可能需要重新设置。</dd></div>
+  </dl>
+  <p class="small">将路径粘贴到文件资源管理器地址栏即可查看记录目录。切换预览和服务模式会使用不同目录。想保留某段曲线，请在历史页及时导出 CSV。</p>
+  <h3>一次任务用了多少电？</h3>
+  <p>在「洞察」填写每千瓦时的电价，任务前后分别点「开始计量」和「结束计量」。计量按最近的采样时间计算，最长 24 小时。只在当前浏览器保存电价和最近一次计量。未填电价时只估算电量。</p>
+  <p class="callout"><strong>例子</strong>　显卡在有效采样的 30 分钟内平均功耗为 200 W，用电约 100 Wh，即 0.1 kWh。电价为 0.60 元/千瓦时时，费用约为 0.06 元。</p>
+  <p>估算只覆盖所选整张显卡，包含同时运行的其他任务，未计 CPU、存储和电源损耗。采样间隔超过 4.6 秒或两端任一功耗缺失时跳过该段。「今日累计」从主机本地零点起算，费用按固定单价计算。</p>
+</section>
+<section id="help">
+  <h2><span>07</span>升级、卸载与常见问题</h2>
+  <p><strong>更新本机预览</strong>　从原目录停止预览，将新 ZIP 完整解压到新目录，再按原模式启动。使用同一 Windows 账户和默认目录可继续读取预览历史。</p>
+  <p><strong>更新或卸载服务</strong>　在新解压目录运行 <code>Install.cmd</code>，服务会短暂重启。如曾指定网段或端口，请沿用原安装参数。运行 <code>Uninstall.cmd</code> 可移除服务、受管理的程序文件和配套防火墙规则，历史目录保留。</p>
+  <dl>
+    <div><dt>浏览器打不开</dt><dd>确认已启动程序。在本机打开 <code>http://127.0.0.1:9610/api/health</code>，正常时会显示应用名和版本。若端口已占用，先检查是否还有旧预览或已安装服务。安装包未签名，请从可信来源获取并核对 SHA-256。</dd></div>
+    <div><dt>传感器显示「—」</dt><dd>确认 <code>sensors</code> 目录与程序来自同一版本，文件齐全。重试第 04 节。读数还取决于硬件、驱动和权限。查看 NVIDIA 指标需要正常工作的显卡驱动。</dd></div>
+    <div><dt>手机连不上</dt><dd>确认电脑安装了服务并保持开机。检查 IPv4 地址、端口、允许的网段和网络类型。访客 Wi-Fi 可能隔离设备。请勿为此关闭防火墙。</dd></div>
+    <div><dt>应用入口消失了</dt><dd>先继续刷新，清空搜索并切回「全部」。确认目标程序仍在监听。收藏离线时请切到卡片视图。需要更多帮助时，点应用页的「访问说明」。</dd></div>
+    <div><dt>采集或安装异常</dt><dd>按 <kbd>Win</kbd> + <kbd>R</kbd>，输入 <code>services.msc</code> 查看 Pulse Compute Monitor 服务。若历史目录里有 <code>last-error.log</code>，请查看最近的错误信息。</dd></div>
+  </dl>
+</section>
+</div>
+<footer><span>Pulse 4.2.0 · 离线使用说明　按 <kbd>Ctrl</kbd> + <kbd>P</kbd> 打印或另存为 PDF</span><a href="#top">回到开头 ↑</a></footer>
+</main>
+</body>
+</html>

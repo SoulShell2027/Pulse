@@ -1,0 +1,441 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpRight,
+  Check,
+  Copy,
+  PencilLine,
+  Star,
+  Radio,
+  Activity,
+  CircleHelp,
+} from 'lucide-react'
+import { Dialog } from '@pulse/ui'
+import { type Data, time, percent, memory } from './model'
+import { AppIcon, appIcons, identifyApp, type AppIconKey } from './AppIcons'
+import {
+  scopeNames,
+  socket,
+  outcome,
+  addressFor,
+  verifyKey,
+  recentCheck,
+  protocolFor,
+  type Protocol,
+  type Listener,
+  type Group,
+  type Options,
+  type Verification,
+} from './appCatalog'
+
+export type Entry = Group & {
+  name: string
+  icon: AppIconKey
+  rank: number
+  protocol: Protocol
+  hint: boolean
+  pref: Options
+}
+export type Actions = {
+  local: boolean
+  stale: boolean
+  paused: boolean
+  now: number
+  checks: Record<string, Verification>
+  toggle: (e: Entry) => void
+  inspect: (e: Entry, row?: Listener) => void
+  copy: (text: string) => Promise<boolean>
+}
+export function address(row: Listener, entry: Entry, actions: Actions) {
+  return addressFor(row, entry.protocol, actions.local)
+}
+export function webStatus(e: Entry, row: Listener, a: Actions) {
+  const url = address(row, e, a)
+  if (a.stale) return '等待刷新'
+  if (!url) return row.scope === 'loopback' ? '仅主机可用 · 未验证' : '无可用地址 · 未验证'
+  return outcome(row, e.protocol, a.checks, a.now)
+}
+export function protocolName(e: Entry, row: Listener, a: Actions) {
+  const hint = e.hint && !recentCheck(row, e.protocol, a.checks, a.now)?.code
+  return e.protocol.toUpperCase() + (hint ? ' · 推测' : '')
+}
+export function FavoriteButton({ e, a }: { e: Entry; a: Actions }) {
+  return (
+    <button
+      type="button"
+      className="app-tool app-star"
+      onClick={() => a.toggle(e)}
+      aria-label={(e.rank >= 0 ? '取消收藏 ' : '收藏 ') + e.name + ' ' + e.port}
+      title={e.rank >= 0 ? '取消收藏' : '加入常用应用'}
+      aria-pressed={e.rank >= 0}
+    >
+      <Star size={18} fill={e.rank >= 0 ? 'currentColor' : 'none'} />
+    </button>
+  )
+}
+export function Launch({
+  e,
+  row,
+  a,
+  small = false,
+  inDialog = false,
+}: {
+  e: Entry
+  row: Listener
+  a: Actions
+  small?: boolean
+  inDialog?: boolean
+}) {
+  const url = address(row, e, a)
+  const [copied, done] = useState(false)
+  const open = url && !a.stale && e.protocol !== 'tcp'
+  const label = e.name + ' ' + row.port
+  const toCopy = url ?? socket(row.address, row.port)
+  const copyTitle = url ? '复制地址' : '复制原始绑定'
+  return (
+    <div className="app-launch">
+      <button
+        className="app-tool"
+        type="button"
+        title={copied ? '已复制' : copyTitle + ' ' + toCopy}
+        aria-label={copied ? '已复制' : copyTitle + ' ' + label}
+        onClick={async () => {
+          if (await a.copy(toCopy)) {
+            done(true)
+            window.setTimeout(() => done(false), 1700)
+          }
+        }}
+      >
+        {copied ? <Check size={17} /> : <Copy size={16} />}
+      </button>
+      {open ? (
+        <a
+          className="app-open"
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={'打开 ' + label}
+          title={'打开 ' + url}
+        >
+          {!small && '打开'}
+          <ArrowUpRight size={16} />
+        </a>
+      ) : (
+        !small &&
+        !inDialog && (
+          <button className="app-more" type="button" onClick={() => a.inspect(e, row)}>
+            详情
+          </button>
+        )
+      )}
+    </div>
+  )
+}
+
+function Editor({ e, save, back }: { e: Entry; save: (pref: Options) => void; back: () => void }) {
+  const original = identifyApp(e.process, e.product)
+  const [name, setName] = useState(e.pref.name ?? '')
+  const [icon, choose] = useState(e.pref.icon)
+  const [protocol, setProtocol] = useState(e.pref.protocol)
+  return (
+    <form
+      className="app-editor"
+      onSubmit={(event) => {
+        event.preventDefault()
+        save({ name: name.trim() || undefined, icon, protocol })
+      }}
+    >
+      <div className="app-edit-head">
+        <AppIcon name={icon ?? original.icon} size={58} />
+        <label>
+          应用名称
+          <input
+            aria-label="应用名称"
+            value={name}
+            placeholder={original.name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={48}
+            autoComplete="off"
+          />
+        </label>
+      </div>
+      {!e.rows.some((r) => r.current) && (
+        <label className="app-protocol">
+          访问协议
+          <select
+            aria-label="访问协议"
+            value={protocol ?? 'auto'}
+            onChange={(event) =>
+              setProtocol(event.target.value === 'auto' ? undefined : (event.target.value as Protocol))
+            }
+          >
+            <option value="auto">自动识别 · {protocolFor(e, {}).protocol.toUpperCase()}</option>
+            <option value="http">HTTP</option>
+            <option value="https">HTTPS</option>
+            <option value="tcp">TCP · 仅查看</option>
+          </select>
+        </label>
+      )}
+      <h3>应用图标</h3>
+      <div className="app-palette" role="group" aria-label="应用图标">
+        {(Object.keys(appIcons) as AppIconKey[]).map((k) => (
+          <button
+            type="button"
+            key={k}
+            title={appIcons[k].label}
+            aria-label={appIcons[k].label + '图标'}
+            aria-pressed={(icon ?? original.icon) === k}
+            onClick={() => choose(k)}
+          >
+            <AppIcon name={k} size={34} />
+          </button>
+        ))}
+      </div>
+      <p className="app-note">只保存在当前浏览器。名称、图标和协议随主机、进程名、端口与监听范围匹配。</p>
+      <div className="app-editor-actions">
+        <button
+          className="link"
+          type="button"
+          onClick={() => {
+            setName('')
+            choose(undefined)
+            setProtocol(undefined)
+          }}
+        >
+          恢复默认
+        </button>
+        <button className="app-more" type="button" onClick={back}>
+          取消
+        </button>
+        <button className="app-open" type="submit">
+          保存
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function Pair({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt>{name}</dt>
+      <dd>{children}</dd>
+    </div>
+  )
+}
+
+export function AppInspector({
+  data,
+  e,
+  a,
+  preferred,
+  close,
+  total,
+  move,
+  save,
+  verify,
+  pending,
+}: {
+  data: Data
+  e: Entry
+  a: Actions
+  preferred?: string
+  close: () => void
+  total: number
+  move: (dir: number) => void
+  save: (options: Options) => void
+  verify: (row: Listener, scheme: Protocol) => Promise<string>
+  pending: string
+}) {
+  const [editing, edit] = useState(false)
+  const [notice, inform] = useState('')
+  useEffect(() => {
+    if (!notice) return
+    const id = window.setTimeout(() => inform(''), 6000)
+    return () => window.clearTimeout(id)
+  }, [notice])
+  const rows = [...e.rows].sort(
+    (x, y) => Number(y.address === preferred) - Number(x.address === preferred),
+  )
+  const first = rows[0]
+  const process =
+    first &&
+    data.live.processes.find(
+      (p) =>
+        p.pid === first.pid &&
+        p.name.toLowerCase().replace(/\.exe$/, '') === e.process.toLowerCase().replace(/\.exe$/, ''),
+    )
+  const owner = e.process || '未知进程'
+  return (
+    <Dialog title={editing ? '自定义应用' : '应用详情'} close={close}>
+      {editing ? (
+        <Editor
+          e={e}
+          save={(p) => {
+            save(p)
+            edit(false)
+            inform('')
+          }}
+          back={() => edit(false)}
+        />
+      ) : (
+        <div className="app-inspector">
+          <div className="app-identity">
+            <AppIcon name={e.icon} size={58} />
+            <div>
+              <h2>{e.name}</h2>
+              <p>
+                {owner} · 端口 {e.port}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="app-tool"
+              title="自定义应用"
+              aria-label="自定义应用"
+              onClick={() => edit(true)}
+            >
+              <PencilLine size={18} />
+            </button>
+            <FavoriteButton e={e} a={a} />
+          </div>
+          {e.rank >= 0 && total > 1 && (
+            <div className="app-rank">
+              <span>常用应用 · 第 {e.rank + 1} 位</span>
+              <button
+                className="app-tool"
+                aria-label="向前移动"
+                disabled={e.rank === 0}
+                onClick={() => move(-1)}
+              >
+                <ArrowUp size={17} />
+              </button>
+              <button
+                className="app-tool"
+                aria-label="向后移动"
+                disabled={e.rank === total - 1}
+                onClick={() => move(1)}
+              >
+                <ArrowDown size={17} />
+              </button>
+            </div>
+          )}
+          {!first ? (
+            <p className="app-note">
+              {a.stale ? '采集已中断，正在等待更新。' : '本次采样未发现该入口，重新监听后可再次访问。'}
+            </p>
+          ) : (
+            <>
+              <h3>
+                <Radio size={18} /> 监听与访问
+              </h3>
+              {rows.map((r) => {
+                const link = address(r, e, a)
+                const scheme = e.protocol,
+                  check = recentCheck(r, scheme, a.checks, a.now)
+                return (
+                  <div className="app-endpoint" key={r.address}>
+                    <span className="app-scope" data-scope={r.scope}>
+                      {scopeNames[r.scope]}
+                      {r.adapter ? ' · ' + r.adapter : ''}
+                    </span>
+                    <div className="app-endpoint-line">
+                      <strong>{link ?? socket(r.address, r.port)}</strong>
+                      <Launch inDialog e={e} a={a} row={r} />
+                    </div>
+                    <p>
+                      绑定 {socket(r.address, r.port)} · {protocolName(e, r, a)}
+                    </p>
+                    <div className="app-validation">
+                      <span>
+                        {webStatus(e, r, a)}
+                        {check && !a.stale ? ' · ' + time(check.time) : ''}
+                      </span>
+                      {r.check && link && scheme !== 'tcp' && a.local && (
+                        <button
+                          className="link"
+                          disabled={!!pending || a.paused || a.stale}
+                          onClick={async () => inform(await verify(r, scheme))}
+                        >
+                          {pending === verifyKey(r, scheme) ? '验证中…' : '从主机验证'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+              {notice && (
+                <p role="status" className="app-note">
+                  {notice}
+                </p>
+              )}
+              <p className="app-note">
+                {e.protocol === 'tcp'
+                  ? 'TCP 监听未确认网页协议。已知提供网页时可在「自定义应用」中选择 HTTP 或 HTTPS。'
+                  : e.rows.some((r) => r.check) && a.local
+                    ? '验证只向主机自身的回环地址发送 HEAD 请求。响应码表示收到网页服务响应，结果保留 1 分钟。'
+                    : '未验证的地址可能无法从当前设备访问。'}{' '}
+                监听全部网卡也可能受防火墙和路由限制。
+              </p>
+              <h3>
+                <Activity size={18} /> 关联进程
+              </h3>
+              <dl className="app-facts">
+                <Pair name="进程">{owner}</Pair>
+                <Pair name="PID">{first.pid || '—'}</Pair>
+                <Pair name="CPU 占用">{percent(first.cpu, 2)}</Pair>
+                <Pair name="内存工作集">{first.ram == null ? '—' : memory(first.ram)}</Pair>
+                {process && (
+                  <>
+                    <Pair name="最忙 GPU 引擎">{percent(process.gpu)}</Pair>
+                    <Pair name="专用显存">{memory(process.memory)}</Pair>
+                  </>
+                )}
+                {first.started != null && (
+                  <Pair name="启动时间">
+                    {new Date(first.started).toLocaleString('zh-CN', { hour12: false })}
+                  </Pair>
+                )}
+              </dl>
+              <p className="app-note">
+                资源读数覆盖该进程的全部工作。不同端口可能属于同一进程，缺失读数显示为「—」。
+              </p>
+            </>
+          )}
+        </div>
+      )}
+    </Dialog>
+  )
+}
+export function AppHelp({ close }: { close: () => void }) {
+  return (
+    <Dialog title="应用与访问范围" close={close}>
+      <div className="app-inspector app-help">
+        <h3>
+          <Radio size={18} /> 监听范围
+        </h3>
+        <p>
+          仅本机指被监测的电脑。指定网卡只监听相应地址。全部网卡指该地址族的通配监听，无法据此判断外网能否访问。
+        </p>
+        <h3>
+          <CircleHelp size={18} /> 如何识别
+        </h3>
+        <p>
+          读取主机上的 TCP
+          监听表和进程信息。同一进程在一个端口的多个绑定合成一张卡片，列表保留各个地址。应用名称和图标来自进程或产品名，可在详情中自定义。
+        </p>
+        <p>
+          根据端口或进程推测的网页协议带有「推测」标记。已知协议时可自行修改。列表里的地址是实际绑定，打开网页时使用可用的具体地址。
+        </p>
+        <h3>
+          <Activity size={18} /> 从哪里验证
+        </h3>
+        <p>
+          「当前连接」表示浏览器正在访问此看板。仅在本机查看时，可从详情手动验证部分本机 Web
+          入口。主机上的响应不代表其他设备也能访问。未验证的入口会明确标记。
+        </p>
+      </div>
+    </Dialog>
+  )
+}

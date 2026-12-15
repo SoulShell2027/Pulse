@@ -1,0 +1,204 @@
+import type { AppIconKey } from './AppIcons'
+
+export type Scope = 'all' | 'interface' | 'loopback'
+export type Protocol = 'http' | 'https' | 'tcp'
+export type Listener = {
+  address: string
+  port: number
+  pid: number
+  process: string
+  product?: string
+  scope: Scope
+  adapter?: string
+  cpu?: number
+  ram?: number
+  started?: number
+  target?: string
+  current?: boolean
+  check?: string
+}
+export type AppSample = { time: number; local: boolean; partial: boolean; listeners: Listener[] }
+export type Options = { name?: string; icon?: AppIconKey; protocol?: Protocol }
+export type Favorite = { key: string; process: string; product?: string; port: number }
+export type Settings = {
+  favorites: Favorite[]
+  options: Record<string, Options>
+  mode: 'cards' | 'list'
+  order: Order
+}
+export type Group = Favorite & { rows: Listener[] }
+export type Order = 'web' | 'title' | 'port' | 'cpu' | 'ram'
+export const orderNames = {
+  web: '网页优先',
+  title: '按名称',
+  port: '按端口',
+  cpu: 'CPU 从高到低',
+  ram: '内存从高到低',
+}
+export const scopeNames = { loopback: '仅本机', interface: '指定网卡', all: '全部网卡' }
+export const defaults: Settings = { favorites: [], options: {}, mode: 'cards', order: 'web' }
+
+export function readSettings(text: string | null): Settings {
+  if (!text) return defaults
+  try {
+    const s = JSON.parse(text)
+    if (!Array.isArray(s.favorites) || !s.options || typeof s.options !== 'object') return defaults
+    const seen = new Set<string>()
+    const favorites: Favorite[] = []
+    for (const f of s.favorites) {
+      if (
+        !f ||
+        typeof f.key !== 'string' ||
+        typeof f.process !== 'string' ||
+        !Number.isInteger(f.port) ||
+        f.port < 1 ||
+        f.port > 65535 ||
+        seen.has(f.key)
+      )
+        continue
+      seen.add(f.key)
+      favorites.push({
+        key: f.key,
+        process: f.process,
+        port: f.port,
+        product: typeof f.product === 'string' ? f.product : undefined,
+      })
+    }
+    const options = Object.create(null)
+    for (const [k, v] of Object.entries(s.options) as [string, Options][]) {
+      if (!v || typeof v !== 'object') continue
+      options[k] = {
+        name: typeof v.name === 'string' ? v.name.slice(0, 48) : undefined,
+        icon: typeof v.icon === 'string' ? v.icon : undefined,
+        protocol: ['http', 'https', 'tcp'].includes(v.protocol ?? '') ? v.protocol : undefined,
+      }
+    }
+    return {
+      favorites,
+      options,
+      mode: s.mode === 'list' ? 'list' : 'cards',
+      order: Object.hasOwn(orderNames, s.order) ? s.order : 'web',
+    }
+  } catch {
+    return defaults
+  }
+}
+
+// A card represents one process and service port. IPv4 + IPv6 share a card,
+// but the list and connection checks retain the complete binding identity.
+export function groupListeners(listeners: Listener[]): Group[] {
+  const grouped = new Map<string, Listener[]>()
+  for (const r of listeners) {
+    const id = JSON.stringify([r.pid, r.started, r.process, r.port])
+    const rows = grouped.get(id) ?? []
+    rows.push(r)
+    grouped.set(id, rows)
+  }
+  const groups: Group[] = []
+  for (const rows of grouped.values()) {
+    const priority = (r: Listener) =>
+      r.current ? 0 : !r.target ? 4 : r.target.includes(':') ? 3 : r.scope === 'interface' ? 2 : 1
+    rows.sort((a, b) => priority(a) - priority(b) || a.address.localeCompare(b.address))
+    const { process, product, port } = rows[0]
+    // Keep dual-stack favorites stable across restarts without letting two
+    // owners on different loopback addresses share customizations.
+    const bindings = [...new Set(rows.map((r) => r.scope + '@' + r.address))].sort()
+    const identity = process.toLowerCase() || ['unknown', rows[0].pid, rows[0].started]
+    const key = JSON.stringify([identity, port, bindings])
+    groups.push({ key, process, product, port, rows })
+  }
+  const seen = new Map<string, number>()
+  for (const g of groups) seen.set(g.key, (seen.get(g.key) ?? 0) + 1)
+  for (const g of groups)
+    if (seen.get(g.key)! > 1) g.key = JSON.stringify([g.key, g.rows[0].pid, g.rows[0].started])
+  return groups
+}
+
+export function toggleFavorite(settings: Settings, g: Favorite): Settings {
+  const { key, process, product, port } = g
+  const next = settings.favorites.some((f) => f.key === key)
+    ? settings.favorites.filter((f) => f.key !== key)
+    : [...settings.favorites, { key, process, product, port }]
+  return { ...settings, favorites: next }
+}
+
+export function moveFavorite(settings: Settings, key: string, direction: number): Settings {
+  const list = [...settings.favorites],
+    i = list.findIndex((f) => f.key === key)
+  if (i < 0 || !list[i + direction]) return settings
+  list.splice(i + direction, 0, ...list.splice(i, 1))
+  return { ...settings, favorites: list }
+}
+
+const webPorts = new Set([
+  80, 3000, 3001, 4173, 4200, 5000, 5001, 5173, 5174, 7860, 8000, 8001, 8080, 8081, 8188, 8888, 9000,
+  9090, 11434,
+])
+const tlsPorts = new Set([443, 8443, 9443])
+export function protocolFor(group: Group, pref: Options): { protocol: Protocol; hint: boolean } {
+  if (group.rows.some((r) => r.current)) return { protocol: 'http', hint: false }
+  if (pref.protocol) return { protocol: pref.protocol, hint: false }
+  if (tlsPorts.has(group.port)) return { protocol: 'https', hint: true }
+  if (webPorts.has(group.port) || /^pulse(\.exe)?$/i.test(group.process))
+    return { protocol: 'http', hint: true }
+  return { protocol: 'tcp', hint: false }
+}
+
+export function socket(host: string, port: number) {
+  return (host.includes(':') ? '[' + host + ']' : host) + ':' + port
+}
+
+// Targets come only from the server's socket context. No hostname, protocol,
+// URL, or command from a saved preference is interpolated into the hostname.
+export function addressFor(row: Listener, protocol: Protocol, local: boolean) {
+  const host = row.target
+  if (
+    !host ||
+    !Number.isInteger(row.port) ||
+    row.port < 1 ||
+    row.port > 65535 ||
+    !/^[\da-f.:]+$/i.test(host)
+  )
+    return
+  if (!['tcp', 'http', 'https'].includes(protocol)) return
+  if (!host.includes(':') && !/^\d+\.\d+\.\d+\.\d+$/.test(host)) return
+  try {
+    const u = new URL('http://' + socket(host, row.port))
+    if (
+      u.hostname !== (host.includes(':') ? '[' + host + ']' : host) ||
+      host === '0.0.0.0' ||
+      host === '::' ||
+      host.startsWith('::ffff:')
+    )
+      return
+    if (!local && (row.scope === 'loopback' || host === '::1' || host.startsWith('127.'))) return
+    return (protocol === 'tcp' ? '' : protocol + '://') + socket(host, row.port)
+  } catch {
+    return
+  }
+}
+
+export type Verification = { time: number; code?: number }
+export function verifyKey(row: Listener, scheme: Protocol) {
+  return row.check + '-' + scheme
+}
+export function recentCheck(
+  row: Listener,
+  protocol: Protocol,
+  checks: Record<string, Verification>,
+  now: number,
+) {
+  if (!row.check) return
+  const v = checks[verifyKey(row, protocol)]
+  if (v && Math.abs(now - v.time) < 60000) return v
+}
+export function outcome(
+  row: Listener,
+  protocol: Protocol,
+  checks: Record<string, Verification>,
+  now: number,
+) {
+  if (row.current) return '当前连接 · 本浏览器'
+  const v = recentCheck(row, protocol, checks, now)
+  return v ? (v.code ? '主机响应 · ' + v.code : '主机未确认') : '未验证'
+}

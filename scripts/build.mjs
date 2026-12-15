@@ -34,6 +34,7 @@ if (process.argv.includes('--zip')) {
     'Start-Enhanced.cmd',
     'Pulse-Service.ps1',
     'README.txt',
+    '使用说明.html',
   ]
   const files = ['Pulse.exe', ...scripts]
   copyFileSync(dist + 'Pulse.exe', dir + 'Pulse.exe')

@@ -665,7 +665,7 @@
 .history-card .chart-heading {
   flex-wrap: wrap;
 }
-:root:is([data-page='hardware'], [data-page='insights']) .content {
+:root:is([data-page='hardware'], [data-page='apps'], [data-page='insights']) .content {
   animation: open-page 0.46s var(--ease);
 }
 @media (hover: hover) {
@@ -681,7 +681,7 @@
 }
 @media (min-width: 741px) and (max-width: 940px) {
   .bar {
-    grid-template-columns: minmax(0, 1fr) minmax(310px, 43%) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 49% minmax(0, 1fr);
   }
   .bar nav.switcher {
     width: 100%;

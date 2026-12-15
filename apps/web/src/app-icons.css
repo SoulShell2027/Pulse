@@ -1,0 +1,49 @@
+/* A shaded enamel face, inset edge and low ambient shadow, sized to the icon. */
+.pulse-app-icon {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1em;
+  height: 1em;
+  border-radius: 24%;
+  vertical-align: middle;
+  isolation: isolate;
+  color: #fff;
+  background:
+    radial-gradient(ellipse 85% 50% at 49% 119%, #ffffff26, transparent),
+    radial-gradient(ellipse 100% 75% at 4% -9%, #ffffff2e, transparent),
+    linear-gradient(157deg, var(--app-top) 2%, var(--app-base) 93%);
+  box-shadow:
+    0 0.07em 0.16em -0.05em #0b2a3d35,
+    0 0.16em 0.27em -0.11em color-mix(in srgb, var(--app-base) 38%, transparent),
+    inset 0 1px 1px #ffffff83,
+    inset 0 -0.048em 0.065em #080e2630;
+}
+:root[data-theme='dark'] .pulse-app-icon {
+  box-shadow:
+    0 0.065em 0.16em -0.065em #02070898,
+    0 0.18em 0.36em -0.14em color-mix(in srgb, var(--app-base) 32%, transparent),
+    inset 0 0.023em 1px #ffffff6b,
+    inset 0 -0.04em 0.08em #020e222c;
+}
+.pulse-app-icon::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(154deg, #fff1, transparent 54%);
+  box-shadow: inset 0 0 0 max(0.012em, 0.5px) #ffffff40;
+}
+.pulse-app-icon > svg {
+  position: relative;
+  display: block;
+  width: 91%;
+  height: 91%;
+  filter: drop-shadow(0 0.018em 0.018em #06112533);
+}
+@media (forced-colors: active) {
+  .pulse-app-icon {
+    forced-color-adjust: none;
+  }
+}

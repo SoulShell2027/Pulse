@@ -79,9 +79,6 @@
   .page-head {
     margin: 24px 0 19px;
   }
-  nav.switcher {
-    width: max(340px, 40vw);
-  }
   nav a {
     font-size: 0.875rem;
     gap: 5px;
@@ -155,8 +152,25 @@
     font-size: 1.25rem;
   }
 }
+/* On smaller laptops, let the hostname and GPU selection share their width. */
+@media (min-width: 881px) and (max-width: 1300px) {
+  .device-picker:has(small) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 5px;
+    padding-inline: 6px;
+    border-radius: 12px;
+    text-align: left;
+  }
+  .device-picker:has(small) > svg:first-child {
+    display: none;
+  }
+  .device-picker:has(small) > svg:last-child {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+}
 @media (min-width: 741px) and (max-width: 880px) {
-  .logo span,
+  .logo span:not(.pulse-mark),
   .device-picker small {
     display: none;
   }
@@ -312,7 +326,7 @@
     bottom: calc(12px + env(safe-area-inset-bottom));
     left: 50%;
     transform: translateX(-50%);
-    width: min(430px, calc(100% - 24px));
+    width: min(512px, calc(100% - 24px));
     background: var(--glass);
     backdrop-filter: blur(28px) saturate(190%);
     -webkit-backdrop-filter: blur(28px) saturate(190%);
@@ -681,7 +695,7 @@
   .wrap {
     width: calc(100% - 28px);
   }
-  .logo span {
+  .logo span:not(.pulse-mark) {
     display: none;
   }
   .logo {

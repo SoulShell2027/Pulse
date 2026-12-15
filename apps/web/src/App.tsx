@@ -16,6 +16,7 @@ import {
   Server,
   ChartSpline,
   LayoutGrid,
+  AppWindow,
   ListFilter,
   Cpu,
   Info,
@@ -44,11 +45,13 @@ import { sceneName } from './scene/edition'
 import { Stage } from './scene/Stage'
 import { HostInfo, Processes, Resources } from './Resources'
 import { Hardware } from './Hardware'
+import { Applications } from './Applications'
 import { Insights } from './Insights'
 
 const nav = [
   ['overview', '概览', LayoutGrid],
   ['hardware', '硬件', CircuitBoard],
+  ['apps', '应用', AppWindow],
   ['processes', '进程', ListFilter],
   ['history', '历史', ChartSpline],
   ['insights', '洞察', Telescope],
@@ -56,6 +59,7 @@ const nav = [
 const titles = {
   overview: '算力概览',
   hardware: '硬件监测',
+  apps: '应用与服务',
   processes: '进程监控',
   history: '历史趋势',
   insights: '运行洞察',
@@ -145,25 +149,27 @@ function DevicePicker({
   gpu,
   onPick,
   onHost,
-  all,
+  page,
 }: {
   data: Data
   gpu?: GPU
   onPick: (id: number) => void
   onHost: () => void
-  all: boolean
+  page: Page
 }) {
   const { system: s, gpus } = data.live
+  const all = page === 'processes'
+  const hostOnly = page === 'apps'
   return (
     <Popover
       align="left"
-      label={'设备与显卡 · ' + s.name}
+      label={(hostOnly ? '设备 · ' : '设备与显卡 · ') + s.name}
       className="device-picker"
       trigger={
         <>
           <Monitor size={17} />
           <span>{s.name}</span>
-          {gpus.length > 1 && <small>{all ? '全部 GPU' : 'GPU ' + gpu?.index}</small>}
+          {!hostOnly && gpus.length > 1 && <small>{all ? '全部 GPU' : 'GPU ' + gpu?.index}</small>}
           <ChevronDown size={14} />
         </>
       }
@@ -177,7 +183,7 @@ function DevicePicker({
         <Info size={17} />
         设备信息
       </button>
-      {!!gpus.length && (
+      {!hostOnly && !!gpus.length && (
         <>
           <hr />
           <div className="menu-label">{all ? '进程涵盖所有显卡' : '当前显卡'}</div>
@@ -270,14 +276,32 @@ export function App() {
                   setID(n)
                 }}
                 onHost={host}
-                all={page === 'processes'}
+                page={page}
               />
             )}
           </div>
           <nav
             className="switcher"
             aria-label="主导航"
-            style={{ '--position': nav.findIndex(([p]) => p === page) } as CSSProperties}
+            style={
+              { '--items': nav.length, '--position': nav.findIndex(([p]) => p === page) } as CSSProperties
+            }
+            onKeyDown={(e) => {
+              if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+              const links = Array.from(e.currentTarget.querySelectorAll('a'))
+              const i = links.indexOf(e.target as HTMLAnchorElement)
+              if (i < 0) return
+              const targets: Record<string, number> = {
+                ArrowRight: (i + 1) % links.length,
+                ArrowLeft: (i + links.length - 1) % links.length,
+                Home: 0,
+                End: links.length - 1,
+              }
+              const next = links[targets[e.key]]
+              if (!next) return
+              e.preventDefault()
+              next.focus({ preventScroll: true })
+            }}
           >
             {nav.map(([key, title, Icon]) => (
               <a key={key} href={'#' + key} aria-current={key === page ? 'page' : undefined}>
@@ -316,7 +340,7 @@ export function App() {
           {page === 'processes' && data && (
             <span className="last-sync">更新于 {time(data.live.time)}</span>
           )}
-          {page !== 'processes' && (
+          {page !== 'processes' && page !== 'apps' && (
             <div className="controls">
               <Segment
                 label="查看时间范围"
@@ -382,6 +406,8 @@ export function App() {
                 </>
               ) : page === 'hardware' ? (
                 <Hardware {...view} />
+              ) : page === 'apps' ? (
+                <Applications data={data} paused={paused} offline={error} />
               ) : page === 'insights' ? (
                 <Insights
                   {...view}

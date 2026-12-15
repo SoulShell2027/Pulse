@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"pulse.local/monitor/internal/applications"
 	"pulse.local/monitor/internal/history"
 )
 
@@ -53,6 +54,7 @@ func (a Access) accepts(r *http.Request) bool {
 }
 func Handler(st *history.Store, assets fs.FS, access Access, version string) http.Handler {
 	mux := http.NewServeMux()
+	appRoutes(mux, access, applications.New())
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if _, ok := st.JSON(300, 0); !ok {

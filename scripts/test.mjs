@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { run, goDir, root, pnpm } from './common.mjs'
 import { buildSensors } from './sensors.mjs'
 pnpm('typecheck')
+run(process.execPath, ['--experimental-strip-types', '--test', 'scripts/app-catalog.test.mjs'])
 run('go', ['vet', './...'], goDir)
 run('go', ['test', '-count=1', './...'], goDir)
 const target = root + 'output/test-bundle'

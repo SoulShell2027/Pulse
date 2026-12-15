@@ -1,0 +1,264 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  addressFor,
+  defaults,
+  groupListeners,
+  moveFavorite,
+  outcome,
+  protocolFor,
+  readSettings,
+  socket,
+  toggleFavorite,
+  verifyKey,
+} from '../apps/web/src/appCatalog.ts'
+
+// Synthetic bindings only. These tests never open a connection.
+function row(overrides = {}) {
+  return {
+    pid: 201,
+    started: 12000,
+    process: 'demo.exe',
+    product: 'Demo',
+    port: 8080,
+    scope: 'all',
+    address: '0.0.0.0',
+    target: '192.0.2.10',
+    ...overrides,
+  }
+}
+const card = (overrides) => groupListeners([row(overrides)])[0]
+
+test('cards group by process instance and port while retaining every binding', () => {
+  const v4 = row()
+  const v6 = row({ address: '::', target: '2001:db8::10' })
+  const other = [
+    row({ pid: 305 }),
+    row({ started: 18000 }),
+    row({ process: 'other.exe' }),
+    row({ port: 9090 }),
+  ]
+  const rows = [v6, ...other, v4]
+  const cards = groupListeners(rows)
+  assert.equal(cards.length, 5)
+  assert.deepEqual(cards[0].rows, [v4, v6])
+  assert.deepEqual(
+    cards.slice(1).map((c) => c.rows),
+    other.map((r) => [r]),
+  )
+  assert.equal(rows[0], v6)
+  assert.deepEqual(groupListeners([]), [])
+})
+
+test('the active browser binding comes first, unavailable targets come last', () => {
+  const current = row({ address: '::1', scope: 'loopback', target: '::1', current: true })
+  const all = row()
+  const nic = row({ address: '192.0.2.12', target: '192.0.2.12', scope: 'interface' })
+  const v6 = row({ address: '::', target: '2001:db8::12' })
+  const missing = row({ address: '127.0.0.1', scope: 'loopback', target: undefined })
+  const rows = [missing, v6, nic, current, all]
+  const [group] = groupListeners(rows)
+  assert.deepEqual(group.rows, [current, all, nic, v6, missing])
+  assert.equal(group.key, groupListeners(rows.toReversed())[0].key)
+  assert.equal(group.key, groupListeners([...rows, { ...nic }])[0].key)
+})
+
+test('a favorite survives a restart and target changes without retaining a live launch address', () => {
+  const original = card({ check: 'one-time', ram: 128, cpu: 0 })
+  const settings = toggleFavorite(defaults, original)
+  assert.equal(defaults.favorites.length, 0)
+  assert.deepEqual(settings.favorites, [
+    { key: original.key, process: 'demo.exe', product: 'Demo', port: 8080 },
+  ])
+  const restored = readSettings(JSON.stringify(settings))
+  const restart = card({
+    process: 'DEMO.EXE',
+    pid: 303,
+    started: 30000,
+    target: '192.0.2.12',
+    product: 'Demo 2',
+  })
+  assert.equal(restored.favorites[0].key, restart.key)
+  assert.equal(JSON.stringify(restored).includes(original.rows[0].target), false)
+  assert.deepEqual(toggleFavorite(restored, restart).favorites, [])
+})
+
+test('reusing a port or binding a different interface does not claim a saved shortcut', () => {
+  const pinned = card()
+  const nic = card({ scope: 'interface', address: '192.0.2.10' })
+  const otherNic = card({ scope: 'interface', address: '192.0.2.11', target: '192.0.2.11' })
+  const changed = [card({ process: 'different.exe' }), card({ port: 8081 }), nic, otherNic]
+  assert.equal(new Set([pinned, ...changed].map((g) => g.key)).size, 5)
+  assert.notEqual(card({ process: '', pid: 401 }).key, card({ process: '', pid: 402 }).key)
+})
+
+test('different bindings of the same executable and port never share a favorite', () => {
+  const addresses = ['127.0.0.1', '127.0.0.2', '::1', '0.0.0.0', '::']
+  const bindings = addresses.map((address, i) =>
+    row({ address, scope: i < 3 ? 'loopback' : 'all', target: undefined, pid: i + 201 }),
+  )
+  const groups = groupListeners(bindings)
+  assert.equal(groups.length, addresses.length)
+  assert.equal(new Set(groups.map((g) => g.key)).size, addresses.length)
+  const dualStack = groupListeners([bindings[0], { ...bindings[2], pid: bindings[0].pid }])
+  assert.equal(dualStack.length, 1)
+  assert.notEqual(dualStack[0].key, groups[0].key)
+  assert.notEqual(dualStack[0].key, groups[2].key)
+})
+
+test('a favorite for an unnamed process stays offline after PID reuse', () => {
+  const original = card({ process: '', started: 8000 })
+  const saved = toggleFavorite(defaults, original)
+  const [replacement] = groupListeners([row({ process: '', started: 9000 })])
+  assert.notEqual(saved.favorites[0].key, replacement.key)
+  assert.equal(groupListeners([]).length, 0)
+  const [returned] = groupListeners([row({ process: '', started: 8000 })])
+  assert.equal(saved.favorites[0].key, returned.key)
+})
+
+test('two owners of the exact same binding cannot inherit a previously unambiguous shortcut', () => {
+  const rows = [row(), row({ pid: 303, started: 13000 })]
+  const keys = groupListeners(rows).map((g) => g.key)
+  assert.equal(new Set(keys).size, 2)
+  assert.ok(!keys.includes(card().key))
+  assert.deepEqual(
+    groupListeners(rows.toReversed()).map((g) => g.key),
+    keys.toReversed(),
+  )
+})
+
+test('favorites can move in both directions without mutating the saved order', () => {
+  const [first, offline, last] = [8010, 8011, 8012].map((port) => card({ port }))
+  const saved = [first, offline, last].reduce(toggleFavorite, defaults)
+  const ports = (s) => s.favorites.map((f) => f.port)
+  const moved = moveFavorite(saved, last.key, -1)
+  assert.deepEqual(ports(saved), [8010, 8011, 8012])
+  assert.deepEqual(ports(moved), [8010, 8012, 8011])
+  assert.deepEqual(ports(moveFavorite(moved, last.key, 1)), ports(saved))
+  assert.deepEqual(moveFavorite(saved, first.key, -1), saved)
+  assert.deepEqual(moveFavorite(saved, last.key, 1), saved)
+  assert.deepEqual(moveFavorite(saved, 'missing', 1), saved)
+  assert.deepEqual(ports(toggleFavorite(saved, offline)), [8010, 8012])
+})
+
+test('saved preferences discard unsafe protocols, duplicate favorites and transient values', () => {
+  for (const text of [null, '', '{', 'null', '{}', '[]']) assert.deepEqual(readSettings(text), defaults)
+  const [favorite] = toggleFavorite(defaults, card()).favorites
+  const saved = readSettings(
+    JSON.stringify({
+      favorites: [
+        { ...favorite, target: '192.0.2.66', cpu: 99 },
+        favorite,
+        null,
+        { ...favorite, key: 'bad', port: '80' },
+        { ...favorite, key: 'zero', port: 0 },
+        { ...favorite, key: 'overflow', port: 65536 },
+      ],
+      options: {
+        [favorite.key]: {
+          name: 'a'.repeat(100),
+          icon: 'monitor',
+          protocol: 'file',
+          target: '192.0.2.66',
+        },
+        other: { protocol: 'https' },
+      },
+      mode: 'grid',
+      order: 'constructor',
+    }),
+  )
+  assert.deepEqual(saved.favorites, [favorite])
+  assert.equal(saved.options[favorite.key].name.length, 48)
+  assert.equal(saved.options[favorite.key].icon, 'monitor')
+  assert.equal(saved.options[favorite.key].protocol, undefined)
+  assert.equal(saved.options[favorite.key].target, undefined)
+  assert.equal(saved.options.other.protocol, 'https')
+  assert.equal(saved.mode, 'cards')
+  assert.equal(saved.order, 'web')
+})
+
+test('valid sorting preferences and offline favorites survive a browser reload', () => {
+  for (const order of ['web', 'title', 'port', 'cpu', 'ram']) {
+    const saved = toggleFavorite({ ...defaults, mode: 'list', order }, card({ port: 65535 }))
+    const loaded = readSettings(JSON.stringify(saved))
+    assert.equal(loaded.mode, 'list')
+    assert.equal(loaded.order, order)
+    assert.deepEqual(loaded.favorites, saved.favorites)
+  }
+})
+
+test('web and TLS port hints yield to an explicit scheme, except for the active dashboard', () => {
+  const choose = (fields, protocol) => protocolFor(card(fields), { protocol })
+  assert.deepEqual(choose({ port: 8080 }), { protocol: 'http', hint: true })
+  assert.deepEqual(choose({ port: 8443 }), { protocol: 'https', hint: true })
+  assert.deepEqual(choose({ port: 43123 }), { protocol: 'tcp', hint: false })
+  assert.deepEqual(choose({ process: 'Pulse.exe', port: 9610 }), { protocol: 'http', hint: true })
+  assert.deepEqual(choose({ port: 8080 }, 'tcp'), { protocol: 'tcp', hint: false })
+  assert.deepEqual(choose({ port: 443 }, 'http'), { protocol: 'http', hint: false })
+  assert.deepEqual(choose({ port: 43123 }, 'https'), { protocol: 'https', hint: false })
+  assert.deepEqual(choose({ current: true }, 'https'), { protocol: 'http', hint: false })
+})
+
+test('verification belongs to one binding and scheme and expires at one minute', () => {
+  const now = 100000
+  const r = row({ check: 'first' })
+  const checks = {
+    [verifyKey(r, 'http')]: { time: now, code: 404 },
+    [verifyKey(r, 'https')]: { time: now },
+  }
+  assert.equal(outcome(r, 'http', checks, now + 59999), '主机响应 · 404')
+  assert.equal(outcome(r, 'http', checks, now + 60000), '未验证')
+  assert.equal(outcome(r, 'https', checks, now), '主机未确认')
+  assert.equal(outcome(row({ check: 'second' }), 'http', checks, now), '未验证')
+  assert.equal(outcome(row(), 'http', checks, now), '未验证')
+  assert.equal(outcome(row({ current: true }), 'http', {}, now), '当前连接 · 本浏览器')
+})
+
+test('format numeric launch targets including IPv6 and preserve raw TCP socket syntax', () => {
+  const ipv6 = row({ target: '2001:db8::a', port: 443 })
+  assert.equal(socket('::1', 80), '[::1]:80')
+  assert.equal(addressFor(ipv6, 'https', false), 'https://[2001:db8::a]:443')
+  assert.equal(addressFor(ipv6, 'tcp', true), '[2001:db8::a]:443')
+  assert.equal(addressFor(row({ port: 80 }), 'http', false), 'http://192.0.2.10:80')
+  assert.equal(addressFor(row({ target: undefined }), 'http', true), undefined)
+})
+
+test('remote viewers get no loopback launch target even when scope is inconsistent', () => {
+  for (const target of ['127.0.0.1', '127.22.33.44', '::1']) {
+    for (const scheme of ['http', 'https', 'tcp']) {
+      assert.equal(addressFor(row({ target }), scheme, false), undefined)
+    }
+  }
+  assert.equal(addressFor(row({ scope: 'loopback' }), 'http', false), undefined)
+  assert.equal(addressFor(row({ scope: 'loopback', target: '::1' }), 'http', true), 'http://[::1]:8080')
+  assert.equal(addressFor(row({ target: '127.0.0.1' }), 'http', true), 'http://127.0.0.1:8080')
+})
+
+test('invalid hosts, URL components, schemes and ports cannot produce addresses', () => {
+  for (const target of [
+    '',
+    'localhost',
+    'example.test',
+    '192.0.2.10:80',
+    'http://192.0.2.10',
+    '192.0.2.10/path',
+    '192.0.2.10?x',
+    '192.0.2.10#x',
+    'user@192.0.2.10',
+    ' 192.0.2.10',
+    '0.0.0.0',
+    '::',
+    '1.2.3',
+    '256.0.0.1',
+    '1234',
+    '127.0.0.01',
+    '[::1]',
+    '::ffff:7f00:1',
+    'fe80::1%2',
+  ])
+    assert.equal(addressFor(row({ target }), 'http', true), undefined, target)
+  for (const port of [0, -1, 65536, 1.5, NaN, '8080'])
+    assert.equal(addressFor(row({ port }), 'http', true), undefined)
+  for (const scheme of ['', 'file', 'javascript', 'ftp'])
+    assert.equal(addressFor(row(), scheme, true), undefined)
+})

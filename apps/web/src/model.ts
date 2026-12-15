@@ -18,7 +18,7 @@ export const ranges = [
   ['24h', '24 小时'],
 ] as const
 export type Span = (typeof ranges)[number][0]
-export type Page = 'overview' | 'hardware' | 'processes' | 'history' | 'insights'
+export type Page = 'overview' | 'hardware' | 'apps' | 'processes' | 'history' | 'insights'
 export type Metric = keyof typeof metrics
 function extra(
   title: string,
