@@ -126,8 +126,15 @@ function Move-PulseFile([string]$Root,[string]$Target,[string]$Name) {
     $to=Join-Path $Target $Name
     Confirm-PulsePath $from
     Confirm-PulsePath $to
-    # Atomic, same volume and never overwrite an existing file.
-    [IO.File]::Move($from,$to)
+    # A stopped CLR service can hold its image for a little longer. Retry
+    # transient sharing violations only. A destination is never overwritten.
+    for($attempt=0;;$attempt++){
+        try {[IO.File]::Move($from,$to);return}
+        catch [IO.IOException] {
+            if($attempt -ge 30 -or ($_.Exception.HResult -band 65535) -notin 32,33){throw}
+            Start-Sleep -Milliseconds 100
+        }
+    }
 }
 function Copy-PulseRelease([string]$Root,[string]$Stage,[hashtable]$Files) {
     foreach($name in $Files.Keys){
@@ -208,7 +215,7 @@ if($old){$current=Get-PulseFiles $destination -Installed}
 $oldCpu=Get-CimInstance Win32_Service -Filter "Name='$cpuName'"
 if($oldCpu){
     if(!$old -or $oldCpu.PathName -ne $cpuBin -or $oldCpu.StartName -ne 'LocalSystem' -or !$current.ContainsKey('sensors/Pulse.Sensors.exe')){
-        throw 'Unrecognized CPU service. Check the registered path, account and Pulse installation receipt.'
+        throw 'Unrecognized hardware sensor service. Check the registered path, account and Pulse installation receipt.'
     }
     Confirm-PulseFiles $destination $current
 }
@@ -227,7 +234,29 @@ if($Action -eq 'Uninstall'){
     Write-Host "Removed Pulse. Existing history is preserved in $history. PawnIO is managed separately."
     return
 }
-if(!$LanCIDR){$LanCIDR=Get-PulseNetwork}
+# Defaults and automatic adapter selection apply only to first installation.
+# An update with no networking options must also preserve the absence of a
+# firewall rule (for example after an earlier -NoFirewallRule installation).
+$setPort=$PSBoundParameters.ContainsKey('Port')
+$setRange=$PSBoundParameters.ContainsKey('LanCIDR')
+if($old){
+    $bin=$old.PathName
+    $listenPattern='(?<!\S)(-listen\s+(?:0\.0\.0\.0|127\.0\.0\.1):)([0-9]{1,5})(?=\s|$)'
+    $allowPattern='(?<!\S)(-allow\s+)([0-9.]+/[0-9]{1,2})(?=\s|$)'
+    $listener=[regex]::Matches($bin,$listenPattern)
+    $allowed=[regex]::Matches($bin,$allowPattern)
+    if($listener.Count -ne 1 -or $allowed.Count -ne 1){
+        throw 'Cannot safely determine the installed Pulse port and subnet. Check the service command line.'
+    }
+    if($setPort){$bin=$bin -replace $listenPattern,('${1}'+$Port)}
+    else{$Port=[int]$listener[0].Groups[2].Value}
+    if($setRange){$bin=$bin -replace $allowPattern,('${1}'+$LanCIDR)}
+    else{$LanCIDR=$allowed[0].Groups[2].Value}
+}else{
+    if(!$LanCIDR){$LanCIDR=Get-PulseNetwork}
+    $bin='"'+$exe+'" -service -listen 0.0.0.0:'+$Port+' -allow '+$LanCIDR
+}
+$changeNetwork=$old -and $bin -cne $old.PathName
 if($LanCIDR -notmatch '^(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})/(1[6-9]|2\d|3[0-2])$'){throw 'Use a private IPv4 CIDR from /16 to /32.'}
 $null=[ipaddress]($LanCIDR.Split('/')[0])
 $release=Get-PulseFiles $PSScriptRoot
@@ -245,7 +274,6 @@ if(Test-Path -LiteralPath $sensorDir){
 }
 $busy=Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Where-Object {!$old -or $_.OwningProcess -ne $old.ProcessId}
 if($busy){throw "Port $Port already in use. Stop the portable preview or select another port."}
-$bin='"'+$exe+'" -service -listen 0.0.0.0:'+$Port+' -allow '+$LanCIDR
 if(Test-Path -LiteralPath (Join-Path $destination 'Pulse.previous.exe')){throw "An earlier rollback copy exists in $destination."}
 $stage=Join-Path $transaction 'new'
 $backup=Join-Path $transaction 'previous'
@@ -254,7 +282,7 @@ $stopped=$false
 $configured=$false
 $cpuCreated=$false
 $cpuStopped=$false
-$cpuConfigured=$false
+$webStarting=$false
 $cpuStarting=$false
 $resolved=$false
 $saved=@()
@@ -293,46 +321,49 @@ try {
     if(!$old){
         New-Service -Name $service -BinaryPathName $bin -DisplayName 'Pulse Compute Monitor' -Description 'Local GPU and system metrics, read-only LAN dashboard' -StartupType Automatic | Out-Null
         $created=$true
-    }else{
-        $change=Invoke-CimMethod -InputObject $old -MethodName Change -Arguments @{PathName=$bin;StartMode='Automatic'}
+        # Only newly created dashboards need an account, service SID,
+        # recovery policy and history directory access grant.
+        Invoke-PulseControl config $service 'obj=' 'NT AUTHORITY\LocalService'
+        Invoke-PulseControl sidtype $service unrestricted
+        Invoke-PulseControl failure $service 'reset=' 86400 'actions=' 'restart/5000/restart/15000/restart/60000'
+        $account=New-Object Security.Principal.NTAccount("NT SERVICE\$service")
+        $sid=$account.Translate([Security.Principal.SecurityIdentifier]).Value
+        & "$env:SystemRoot\System32\icacls.exe" $history /grant:r ("*"+$sid+':(OI)(CI)M') | Out-Host
+        if($LASTEXITCODE){throw 'Could not set the history directory ACL.'}
+    }elseif($changeNetwork){
+        $change=Invoke-CimMethod -InputObject $old -MethodName Change -Arguments @{PathName=$bin}
         if($change.ReturnValue -ne 0){throw 'Service update failed.'}
         $configured=$true
     }
-    Invoke-PulseControl config $service 'obj=' 'NT AUTHORITY\LocalService'
-    Invoke-PulseControl sidtype $service unrestricted
-    Invoke-PulseControl failure $service 'reset=' 86400 'actions=' 'restart/5000/restart/15000/restart/60000'
-    $account=New-Object Security.Principal.NTAccount("NT SERVICE\$service")
-    $sid=$account.Translate([Security.Principal.SecurityIdentifier]).Value
-    & "$env:SystemRoot\System32\icacls.exe" $history /grant:r ("*"+$sid+':(OI)(CI)M') | Out-Host
-    if($LASTEXITCODE){throw 'Could not set the history directory ACL.'}
     if($useCpu){
-        # The dashboard stays LocalService. Only the fixed CPU reader uses
-        # New-Service's default LocalSystem identity, without a network port.
+        # Keep the original 4.2.1 service name and command line. Only this
+        # local hardware reader uses LocalSystem, without a network port.
         if(!$oldCpu){
-            New-Service -Name $cpuName -BinaryPathName $cpuBin -DisplayName 'Pulse CPU Sensors' -Description 'Local read-only CPU temperature and power measurements for Pulse' -StartupType Automatic | Out-Null
+            New-Service -Name $cpuName -BinaryPathName $cpuBin -DisplayName 'Pulse Hardware Sensors' -Description 'Read-only local hardware sensors for Pulse, including CPU, motherboard, fans, GPU, memory and storage' -StartupType Automatic | Out-Null
             $cpuCreated=$true
             Invoke-PulseControl failure $cpuName 'reset=' 86400 'actions=' 'restart/5000/restart/15000/restart/60000'
-        }elseif($oldCpu.StartMode -ne 'Auto'){
-            Set-Service -Name $cpuName -StartupType Automatic
-            $cpuConfigured=$true
         }
         $cpuStarting=$true
         Start-Service -Name $cpuName -ErrorAction Stop
     }
-    Start-Service -Name $service
+    $webStarting=$true
+    Start-Service -Name $service -ErrorAction Stop
     Wait-PulseHealthy
-    if($useCpu -and (Get-Service -Name $cpuName).Status -ne 'Running'){throw 'CPU service did not stay running.'}
-    if(!$NoFirewallRule -and (Get-NetFirewallProfile | Where-Object Enabled -eq True)){
-        if(Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue){Remove-NetFirewallRule -Name $ruleName}
-        New-NetFirewallRule -Name $ruleName -DisplayName 'Pulse - LAN read-only' -Direction Inbound -Action Allow -Profile Private,Domain -Program $exe -Protocol TCP -LocalPort $Port -RemoteAddress $LanCIDR | Out-Null
+    if($useCpu -and (Get-Service -Name $cpuName).Status -ne 'Running'){throw 'Hardware sensor service did not stay running.'}
+    if(!$NoFirewallRule -and ($created -or $changeNetwork) -and (Get-NetFirewallProfile | Where-Object Enabled -eq True)){
+        if(Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue){
+            Set-NetFirewallRule -Name $ruleName -Program $exe -Protocol TCP -LocalPort $Port -RemoteAddress $LanCIDR
+        }else{
+            New-NetFirewallRule -Name $ruleName -DisplayName 'Pulse - LAN read-only' -Direction Inbound -Action Allow -Profile Private,Domain -Program $exe -Protocol TCP -LocalPort $Port -RemoteAddress $LanCIDR | Out-Null
+        }
     }
     $resolved=$true
 }catch{
     $failure=$_
-    if($created -or $configured){Stop-Service -Name $service -ErrorAction Stop}
+    # Even a file-only update may already have started both new binaries.
+    if($webStarting){Stop-Service -Name $service -ErrorAction Stop}
     if($cpuStarting){Stop-Service -Name $cpuName -ErrorAction Stop}
     if($cpuCreated){Invoke-PulseControl delete $cpuName}
-    if($cpuConfigured){Set-Service -Name $cpuName -StartupType $oldCpu.StartMode}
     if($created){Invoke-PulseControl delete $service}
     foreach($name in $added){Move-PulseFile $destination $stage $name}
     foreach($name in $saved){Move-PulseFile $backup $destination $name}
@@ -340,8 +371,7 @@ try {
     if($cpuStopped -and $oldCpu.State -eq 'Running'){Start-Service -Name $cpuName}
     if($stopped){
         if($configured){
-            $mode=if($old.StartMode -eq 'Auto'){'Automatic'}else{$old.StartMode}
-            $restore=Invoke-CimMethod -InputObject $old -MethodName Change -Arguments @{PathName=$old.PathName;StartMode=$mode}
+            $restore=Invoke-CimMethod -InputObject $old -MethodName Change -Arguments @{PathName=$old.PathName}
             if($restore.ReturnValue -ne 0){throw 'Could not restore service configuration.'}
         }
         if($old.State -eq 'Running'){Start-Service -Name $service}

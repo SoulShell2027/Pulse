@@ -1,4 +1,4 @@
-# Pulse 4.2.1 · 有机生命
+# Pulse 4.2.2 · 有机生命
 
 Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、TypeScript 和 Three.js 编译后随 EXE 一同分发，在浏览器里直接运行。
 
@@ -12,22 +12,23 @@ Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、
 
 场景在浏览器中用 WebGL 2 绘制，没有三维加速时显示静态插图。打开系统的减少动态效果后可手动旋转。暂停、连接中断、页面进入后台或场景离开视口时停止自动渲染。
 
-## 4.2.1 的 CPU 增强采集
+## 4.2.2 的整机增强采集
 
 | 使用场景 | 解压后运行 | 驱动和权限 |
 | --- | --- | --- |
 | 本机普通预览 | `Pulse.exe` | 无需安装服务或驱动 |
 | 本机增强预览 | `Start-Enhanced.cmd` | 先安装官方签名版 PawnIO，按系统提示授权本次采集 |
-| 局域网普通服务 | `Install.cmd` | 看板使用 LocalService，首次安装不添加 CPU 服务 |
-| 局域网增强服务 | 增强包里的 `Install-Enhanced.cmd` | 需管理员确认。添加本机 CPU 采集服务，未安装 PawnIO 时使用包内官方安装程序 |
+| 局域网普通服务 | `Install.cmd` | 看板使用 LocalService，首次安装不添加高权限采集服务 |
+| 局域网增强服务 | 增强包里的 `Install-Enhanced.cmd` | 需管理员确认。添加独立的整机采集服务，仅在缺少 PawnIO 时安装包内驱动 |
 
-[增强版 ZIP](dist/Pulse-4.2.1-organic-windows-x64-enhanced.zip) 含 [PawnIO 2.2.0 官方安装器](https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0) 的原始签名文件，位置为 `drivers/PawnIO_setup.exe`。增强版另附 [SHA-256](dist/Pulse-4.2.1-organic-windows-x64-enhanced.zip.sha256)。普通版不含驱动。本机预览如需单独安装，请选官方签名版。安装器若要求重启，请自行安排时间重启后再运行增强安装。
+[增强版 ZIP](dist/Pulse-4.2.2-organic-windows-x64-enhanced.zip) 含 [PawnIO 2.2.0 官方安装器](https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0) 的原始签名文件，位置为 `drivers/PawnIO_setup.exe`。增强版另附 [SHA-256](dist/Pulse-4.2.2-organic-windows-x64-enhanced.zip.sha256)。普通版不含驱动。本机预览如需单独安装，请选官方签名版。安装器若要求重启，请自行安排时间重启后再运行增强安装。
 
 ### 局域网服务的权限与升级
 
-- 只有 `PulseCpuSensors` 使用 LocalSystem 采集 CPU。它不监听网络，只把短期快照写入本机内存。仅允许系统账户和已注册的 `PulseMonitor` 服务读取。普通网页和看板服务没有安装驱动、控制硬件或启动高权限服务的接口。
-- 增强安装校验驱动签名与固定哈希。已安装的驱动不自动覆盖。常规启动不安装驱动。更新服务包时会保留现有的 CPU 服务。卸载会移除这两个服务并保留历史与驱动。若原来指定了网段、端口或 `-NoFirewallRule`，升级时沿用原参数，启用增强时追加 `-CpuService`。
-- 数据是否齐全取决于处理器、主板和驱动的实际支持情况。启动后等待几次采样，在硬件页核对 CPU 封装温度和功耗，历史从有效采样开始记录。完整步骤见 [离线说明](deploy/使用说明.html)。
+- 独立采集服务沿用 `PulseCpuSensors` 服务名和 `-CpuService` 安装参数，已有脚本可继续使用。采集范围从 CPU 扩展到主板、控制器和显卡，包括设备能报告的风扇转速、水泵转速、冷却液流量，以及支持的内存和存储设备温度。
+- 看板 `PulseMonitor` 继续以 LocalService 运行。仅独立采集服务使用 LocalSystem，只读访问本机传感器，不监听网络。它将短期快照写入本机内存，限系统账户和已注册的看板服务读取。网页没有安装驱动、启动高权限服务或控制风扇、水泵的接口。
+- 从 4.2.1 的增强服务升级时，普通包和增强包均可使用 `Install.cmd` 原地更新。已安装的独立采集服务会一同升级。看板继续使用原有的监听地址、端口、允许网段和防火墙配置。无需重新安装 PawnIO。首次启用增强服务时可用 `Install-Enhanced.cmd`，安装缺失驱动前会校验签名和 SHA-256。
+- 等待几次采样后，在「硬件」页的「温度与散热」切换温度和转速来源，展开「扩展传感器」按设备查看。硬件、接线、控制器与驱动决定可用通道。历史仅记录支持的汇总指标，从首次有效采样开始。完整步骤见 [离线说明](deploy/使用说明.html)。
 
 ## 4.2 的应用与服务
 
@@ -70,12 +71,12 @@ Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、
 
 ## 独立预览
 
-`main` 采用有机生命版，由 Pulse 3.0 融合版（`3a7c5a1`）演进而来。在本工作目录执行 `pnpm package` 会生成 [Windows x64 部署包](dist/Pulse-4.2.1-organic-windows-x64.zip) 和 [SHA-256 文件](dist/Pulse-4.2.1-organic-windows-x64.zip.sha256)。包中不含采样数据、访问凭据或项目源码。
+`main` 采用有机生命版，由 Pulse 3.0 融合版（`3a7c5a1`）演进而来。在本工作目录执行 `pnpm package` 会生成 [Windows x64 部署包](dist/Pulse-4.2.2-organic-windows-x64.zip) 和 [SHA-256 文件](dist/Pulse-4.2.2-organic-windows-x64.zip.sha256)。包中不含采样数据、访问凭据或项目源码。
 
 在解压目录双击 Pulse.exe，或在仓库根目录启动本机预览，然后打开 [本机看板](http://127.0.0.1:9610/)。
 
 ```powershell
-.\dist\Pulse-4.2.1-organic-windows-x64\Pulse.exe -no-open
+.\dist\Pulse-4.2.2-organic-windows-x64\Pulse.exe -no-open
 ```
 
 关闭浏览器后程序仍在采集。运行同目录的 Stop-Preview.cmd 可以停止它。升级预览前先停止旧版本，沿用默认目录即可继续已有历史。重打包前也需关闭正在运行的同一版本预览。
@@ -94,8 +95,8 @@ Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、
 ## 安装其他机器
 
 1. 目标机使用 Windows 10/11 x64。需查看 NVIDIA 指标时应有正常工作的 NVIDIA 驱动。无需 CUDA Toolkit、Go、Node 或 pnpm。
-2. 校验 ZIP 后完整解压。双击 Pulse.exe 可预览，默认只监听本机。需要正式安装时先停止同端口预览，再双击 Install.cmd 并确认管理员提示。安装、升级及卸载共用 Pulse-Service.ps1。
-3. 在同一可信局域网用浏览器打开目标机的 IPv4 地址及端口 9610。配置保存在服务启动参数里。默认自动检测一张活动物理网卡，允许的最大范围为该网卡的 /24 网段。多网卡、定制端口及网段可以从管理员 PowerShell 在解压目录运行以下命令。网段按实际环境修改。
+2. 校验 ZIP 后完整解压。双击 Pulse.exe 可预览，默认只监听本机。需要正式安装时先停止同端口预览，再双击 `Install.cmd` 安装普通服务，或双击增强包中的 `Install-Enhanced.cmd` 安装整机增强服务，并确认管理员提示。安装、升级及卸载共用 `Pulse-Service.ps1`。
+3. 在同一可信局域网用浏览器打开目标机的 IPv4 地址及端口 9610。配置保存在服务启动参数里。首次安装默认检测一张活动物理网卡，允许的最大范围为该网卡的 /24 网段。多网卡、定制端口及网段可以从管理员 PowerShell 在解压目录运行以下命令。网段按实际环境修改。使用增强包首次启用独立采集时，在第一行命令末尾加上 `-CpuService`。
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Pulse-Service.ps1 -Action Install -Port 9610 -LanCIDR 192.168.0.0/24
@@ -103,7 +104,7 @@ Get-Service -Name PulseMonitor
 Invoke-RestMethod -Uri http://127.0.0.1:9610/api/health
 ```
 
-4. 更新时从新包执行同样的安装过程，服务将短暂重启并复用历史数据。卸载用 Uninstall.cmd，历史目录保留。脚本只在当前子进程使用 RemoteSigned。包未签名，使用前请核验来源。若浏览器下载的包被 Windows 标记为外部文件，请按组织的脚本执行策略处理。
+4. 更新时从新包运行 `Install.cmd`，服务会短暂重启，默认保留原有服务配置和历史数据。`Uninstall.cmd` 会移除看板及已安装的独立采集服务，保留历史目录和 PawnIO。脚本只在当前子进程使用 RemoteSigned。Pulse 程序未签名，使用前请核验来源。若浏览器下载的包被 Windows 标记为外部文件，请按组织的脚本执行策略处理。
 5. 当 Windows 防火墙启用时，默认仅为专用和域网络添加指定程序、端口及来源网段的规则。已经管理防火墙的场景可加 `-NoFirewallRule`。应用独立校验 TCP 连接来源，允许本机及指定私网，忽略转发头。未配置登录、TLS 或公网访问。主机名、硬件信息、传感器读数、磁盘型号、网卡名、进程名、PID、监听地址及端口对允许网段内的访问者可见，请勿把端口映射到公网。
 
 ### 数据及指标
@@ -123,7 +124,7 @@ Invoke-RestMethod -Uri http://127.0.0.1:9610/api/health
 
 | 目录 | 职责 |
 | --- | --- |
-| apps/sensors | C# 传感器读取、可选本机增强模式与依赖锁定 |
+| apps/sensors | C# 传感器读取、本机增强预览、独立整机采集服务与依赖锁定 |
 | apps/monitor | Go 服务入口、Windows 服务生命周期、内嵌静态资源 |
 | apps/monitor/internal/applications | Windows TCP 监听表、绑定范围、进程产品信息和资源读数 |
 | apps/monitor/internal/telemetry | NVML、PDH、系统指标适配 |

@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Pulse 4.2.1 使用说明 · Windows x64</title>
+<title>Pulse 4.2.2 使用说明 · Windows x64</title>
 <style>
 :root {
   --paper:#f2f6f5; --card:#fff; --ink:#132924; --text:#405655; --muted:#546d69;
@@ -176,7 +176,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
       <circle cx="20" cy="20" r="19" fill="url(#brand)" stroke="#e2fff8" stroke-opacity=".46"/>
       <path d="M6 21h8l3-9 6 16 3-9 2 2h6" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     </svg>
-    <b>Pulse</b><span>4.2.1 · Windows 10 / 11 x64</span>
+    <b>Pulse</b><span>4.2.2 · Windows 10 / 11 x64</span>
   </div>
   <h1>使用说明</h1>
   <p>查看硬件状态，找到运行中的应用，估算任务耗电量。</p>
@@ -245,7 +245,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
       <p><code>Uninstall.cmd</code><span>卸载服务</span></p>
     </figure>
   </div>
-  <p class="callout"><strong>普通包还是增强包？</strong>两种包都能直接预览或安装普通服务。增强包还提供离线驱动和增强服务安装入口。需要更多 CPU 读数时，按第 04 节在本机预览，或按第 05 节安装开机自启的服务。</p>
+  <p class="callout"><strong>普通包还是增强包？</strong>两种包都能直接预览或安装普通服务。增强包还提供离线驱动和增强服务安装入口。需要更多传感器读数时，按第 04 节在本机预览，或按第 05 节安装开机自启的服务。</p>
   <p class="small">暂停只冻结当前浏览器的显示，关闭网页后采集仍会继续。要退出本机预览，请双击原目录的 <code>Stop-Preview.cmd</code>。</p>
 </section>
 <section id="pages">
@@ -336,10 +336,11 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
     </div>
   </figure>
   <ol class="steps">
-    <li><strong>选择安装方式。</strong>普通安装双击 <code>Install.cmd</code>，不会安装驱动。要持续采集 CPU 温度和功耗，双击增强包中的 <code>Install-Enhanced.cmd</code>，按 <kbd>Y</kbd> 继续或按 <kbd>N</kbd> 取消。缺少 PawnIO 时会安装包内官方驱动。若提示需要重启（返回码 <code>3010</code>），请保存工作，手动重启电脑后再运行增强安装。</li>
-    <li><strong>确认服务。</strong>两种方式下看板 <code>PulseMonitor</code> 都使用 <code>LocalService</code> 账户。增强安装另加独立的 <code>PulseCpuSensors</code> 服务，以高权限 <code>LocalSystem</code> 账户只读采集本机 CPU 数据，不监听网络。</li>
+    <li><strong>选择安装方式。</strong>普通安装双击 <code>Install.cmd</code>，不会安装驱动。要持续采集整机传感器数据，双击增强包中的 <code>Install-Enhanced.cmd</code>，按 <kbd>Y</kbd> 继续或按 <kbd>N</kbd> 取消。仅在缺少 PawnIO 时安装包内官方驱动。若提示需要重启（返回码 <code>3010</code>），请保存工作，手动重启电脑后再运行增强安装。</li>
+    <li><strong>确认服务。</strong>看板 <code>PulseMonitor</code> 仍使用 <code>LocalService</code> 账户。独立采集服务沿用 <code>PulseCpuSensors</code> 名称，以高权限 <code>LocalSystem</code> 账户只读访问本机传感器，不监听网络。</li>
+    <li><strong>检查整机读数。</strong>在「硬件」展开「扩展传感器」，查看 CPU、主板、控制器和显卡的读数。硬件支持时，还能查看风扇和水泵转速、冷却液流量、内存与存储设备温度。</li>
     <li><strong>用手机访问。</strong>在电脑上点看板左上角的主机名，查看局域网 IPv4 地址。手机连到同一可信网络，打开 <code>http://电脑的IPv4地址:9610/</code>，把中文部分换成实际地址。</li>
-    <li><strong>核对范围。</strong>默认选取一张活动物理网卡，最多允许当前 /24 子网。防火墙规则限专用和域网络。若需指定网段或端口，请参考 <code>README.txt</code>，增强安装时加 <code>-CpuService</code>。</li>
+    <li><strong>核对范围。</strong>首次安装默认最多允许当前 /24 子网，防火墙规则限专用和域网络。自定义网段或端口见 <code>README.txt</code>，启用整机采集仍用 <code>-CpuService</code> 参数。</li>
   </ol>
   <p class="callout warn"><strong>仅限可信内网。</strong>看板使用明文 HTTP，无登录密码。允许网段内的访问者能看到硬件、传感器、应用、监听地址、端口和进程。请勿映射到公网。Pulse 不会替其他应用开放访问权限。</p>
 </section>
@@ -362,8 +363,8 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
 <section id="help">
   <h2><span>07</span>升级、卸载与常见问题</h2>
   <p><strong>更新本机预览</strong>　停止预览，把新包解压到新目录再启动。沿用原账户和默认目录可保留历史。</p>
-  <p><strong>更新服务</strong>　在新解压目录运行 <code>Install.cmd</code>，服务会短暂重启。已有的独立 CPU 采集服务会保留。如曾指定网段或端口，请沿用原安装参数。</p>
-  <p><strong>卸载服务</strong>　运行 <code>Uninstall.cmd</code> 可移除看板服务、独立 CPU 采集服务、程序及配套防火墙规则。历史记录和 PawnIO 驱动会保留，其他软件也可能使用该驱动。</p>
+  <p><strong>更新服务</strong>　普通包或增强包均可运行 <code>Install.cmd</code> 更新看板和已安装的独立采集服务。看板会短暂重启，沿用原监听地址、端口、网段及防火墙配置，无需重装 PawnIO。</p>
+  <p><strong>卸载服务</strong>　运行 <code>Uninstall.cmd</code> 可移除看板服务、独立采集服务、程序及配套防火墙规则。历史记录和 PawnIO 驱动会保留，其他软件也可能使用该驱动。</p>
   <dl>
     <div><dt>浏览器打不开</dt><dd>在本机打开 <code>http://127.0.0.1:9610/api/health</code>，应显示应用名和版本。若端口已占用，检查旧预览或已安装的服务。</dd></div>
     <div><dt>传感器显示「—」</dt><dd>确认 <code>sensors</code> 目录与程序来自同一版本，文件齐全。预览见第 04 节，增强服务见第 05 节。查看 NVIDIA 指标需要正常工作的显卡驱动。</dd></div>
@@ -373,7 +374,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   </dl>
 </section>
 </div>
-<footer><span>Pulse 4.2.1 · 离线使用说明　按 <kbd>Ctrl</kbd> + <kbd>P</kbd> 打印或另存为 PDF</span><a href="#top">回到开头 ↑</a></footer>
+<footer><span>Pulse 4.2.2 · 离线使用说明　按 <kbd>Ctrl</kbd> + <kbd>P</kbd> 打印或另存为 PDF</span><a href="#top">回到开头 ↑</a></footer>
 </main>
 </body>
 </html>

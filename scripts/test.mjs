@@ -11,7 +11,7 @@ buildSensors(target)
 run('powershell.exe', [
   '-NoProfile',
   '-File',
-  root + 'scripts/test-cpu-snapshots.ps1',
+  root + 'scripts/test-hardware-snapshots.ps1',
   '-Path',
   target + '/sensors/Pulse.Sensors.exe',
 ])
@@ -37,7 +37,9 @@ if (process.env.PULSE_HARDWARE_TEST === '1') {
     for (const { id, name, value, kind } of frame.sensors) {
       assert.ok(id && name && Number.isFinite(value))
       assert.ok(['Temperature', 'Power', 'Voltage', 'Fan', 'Flow'].includes(kind))
-      if (kind === 'Power' && name.startsWith('CPU Package')) assert.ok(value > 0)
+      if (kind === 'Fan' || kind === 'Flow') assert.ok(value >= 0)
+      if (kind === 'Power' && /^\/(intelcpu|amdcpu|cpu)\//.test(id) && name.startsWith('CPU Package'))
+        assert.ok(value > 0)
     }
   }
   console.log('Pulse.Sensors hardware and pipe protocol passed')

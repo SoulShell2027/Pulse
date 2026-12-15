@@ -10,10 +10,10 @@ using LibreHardwareMonitor.Hardware;
 namespace Pulse.Sensors;
 
 // The ordinary monitor child has no socket or controls. Each "read" requests
-// one sample and EOF closes the reader. The optional CPU publisher runs under SCM.
+// one sample and EOF closes the reader. The optional hardware publisher runs under SCM.
 internal static class Program
 {
-    // Keep the existing wire names for the Go consumer and the CPU publisher.
+    // Keep the existing wire names for the Go consumer and the hardware publisher.
     internal sealed class Reading
     {
         public string id = "", name = "", device = "", kind = "";
@@ -26,25 +26,19 @@ internal static class Program
         internal bool Denied, Partial, CpuTemperature, CpuPower;
         private readonly Dictionary<string, int> deviceIndices = new();
 
-        internal void MergeCpu(Reading[] readings)
+        internal static bool IsCpu(string id) =>
+            id.StartsWith("/intelcpu/", StringComparison.OrdinalIgnoreCase) ||
+            id.StartsWith("/amdcpu/", StringComparison.OrdinalIgnoreCase) ||
+            id.StartsWith("/cpu/", StringComparison.OrdinalIgnoreCase);
+
+        internal void Add(Reading reading)
         {
-            if (readings.Length == 0) return;
-            var ids = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var s in readings)
+            if (IsCpu(reading.id))
             {
-                ids.Add(s.id);
-                CpuTemperature |= s.kind == "Temperature";
-                CpuPower |= s.kind == "Power" && s.value > 0;
+                CpuTemperature |= reading.kind == "Temperature";
+                CpuPower |= reading.kind == "Power" && reading.value > 0;
             }
-            // Prefer the fresh CPU samples. Keep other local sensors and any
-            // local CPU channel missing from this particular service frame.
-            Sensors.RemoveAll(s => ids.Contains(s.id));
-            Sensors.InsertRange(0, readings);
-            if (Sensors.Count > 512)
-            {
-                Sensors.RemoveRange(512, Sensors.Count - 512);
-                Partial = true;
-            }
+            Sensors.Add(reading);
         }
 
         // Some adapters put a full escaped Windows device instance path in
@@ -52,7 +46,7 @@ internal static class Program
         private string SensorID(ISensor sensor)
         {
             string id = sensor.Identifier.ToString();
-            if (id.Length <= 96 && id.IndexOfAny(new[] { '%', '\\', '#' }) < 0) return id;
+            if (id.Length <= 96 && id.IndexOfAny(new[] { '%', '\\', '#', ':' }) < 0) return id;
             string key = sensor.Hardware.Identifier.ToString();
             if (!deviceIndices.TryGetValue(key, out int index)) deviceIndices[key] = index = deviceIndices.Count;
             return $"/device/{index}/{sensor.SensorType}/{sensor.Index}";
@@ -79,19 +73,15 @@ internal static class Program
                     if (Sensors.Count == 512) { Partial = true; break; }
                     if (cpu && sensor.SensorType == SensorType.Power &&
                         (!hasPower || (value <= 0 && sensor.Name.StartsWith("CPU Package", StringComparison.Ordinal)))) continue;
-                    if (cpu)
-                    {
-                        CpuTemperature |= sensor.SensorType == SensorType.Temperature;
-                        CpuPower |= sensor.SensorType == SensorType.Power;
-                    }
-                    Sensors.Add(new Reading {
+                    Add(new Reading {
                         id = SensorID(sensor), name = sensor.Name,
                         device = hardware.Name, kind = sensor.SensorType.ToString(), value = value
                     });
                 }
             }
             catch (Exception ex) { Failed(ex); }
-            foreach (var child in hardware.SubHardware) Visit(child);
+            try { foreach (var child in hardware.SubHardware) Visit(child); }
+            catch (Exception ex) { Failed(ex); }
         }
 
         internal void Failed(Exception ex)
@@ -103,46 +93,76 @@ internal static class Program
 
     private static readonly JavaScriptSerializer Json = new();
 
+    // Enable groups independently: an unsupported controller must not hide CPU
+    // readings. Leave network counters, utilization and disk I/O to the host.
+    internal static Frame OpenDevices(Computer computer, bool extended)
+    {
+        var init = new Frame();
+        computer.Open();
+        try { computer.IsCpuEnabled = true; } catch (Exception ex) { init.Failed(ex); }
+        try { computer.IsMotherboardEnabled = true; } catch (Exception ex) { init.Failed(ex); }
+        try { computer.IsControllerEnabled = true; } catch (Exception ex) { init.Failed(ex); }
+        try { computer.IsGpuEnabled = true; } catch (Exception ex) { init.Failed(ex); }
+        if (extended)
+        {
+            try { computer.IsMemoryEnabled = true; } catch (Exception ex) { init.Failed(ex); }
+            try { computer.IsStorageEnabled = true; } catch (Exception ex) { init.Failed(ex); }
+            try { computer.IsPsuEnabled = true; } catch (Exception ex) { init.Failed(ex); }
+            try { computer.IsPowerMonitorEnabled = true; } catch (Exception ex) { init.Failed(ex); }
+            try { computer.IsBatteryEnabled = true; } catch (Exception ex) { init.Failed(ex); }
+        }
+        return init;
+    }
+
+    internal static Frame Capture(Computer computer, Frame init)
+    {
+        var frame = new Frame { Partial = init.Partial, Denied = init.Denied };
+        foreach (var hardware in computer.Hardware) frame.Visit(hardware);
+        return frame;
+    }
+
     internal static void Serve(StreamWriter output, Func<bool> next)
     {
-        var computer = new Computer();
-        var init = new Frame();
-        bool opened = false;
+        using var identity = WindowsIdentity.GetCurrent();
+        bool elevated = new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+        bool localService = identity.User?.IsWellKnown(WellKnownSidType.LocalServiceSid) == true;
+        Computer? computer = null;
+        Frame? init = null;
         try
         {
-            // Enable each family separately. A failing controller must not
-            // suppress CPU readings. GPU probes can add memory/junction and
-            // individual fan sensors. NVML remains the main GPU data source.
-            computer.Open();
-            opened = true;
-            try { computer.IsCpuEnabled = true; } catch (Exception ex) { init.Failed(ex); }
-            try { computer.IsMotherboardEnabled = true; } catch (Exception ex) { init.Failed(ex); }
-            try { computer.IsControllerEnabled = true; } catch (Exception ex) { init.Failed(ex); }
-            try { computer.IsGpuEnabled = true; } catch (Exception ex) { init.Failed(ex); }
-            using var identity = WindowsIdentity.GetCurrent();
-            bool elevated = new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
-            bool localService = identity.User?.IsWellKnown(WellKnownSidType.LocalServiceSid) == true;
             do
             {
-                var frame = new Frame();
-                foreach (var hardware in computer.Hardware) frame.Visit(hardware);
-                if (localService) frame.MergeCpu(CpuSnapshots.Read());
-                bool partial = init.Partial || frame.Partial || !frame.CpuTemperature || !frame.CpuPower;
+                // One hardware reader at a time. Fall back to ordinary monitoring
+                // if the optional service is absent, stale or restarting.
+                var frame = localService ? HardwareSnapshots.Read() : null;
+                if (frame == null)
+                {
+                    computer ??= new Computer();
+                    init ??= OpenDevices(computer, extended: elevated);
+                    frame = Capture(computer, init);
+                }
+                else if (computer != null)
+                {
+                    computer.Close();
+                    computer = null;
+                    init = null;
+                }
+                bool partial = frame.Partial || !frame.CpuTemperature || !frame.CpuPower;
                 var status = frame.Sensors.Count > 0 ? (partial ? "limited" : "ok")
-                    : (init.Denied || frame.Denied || !elevated) ? "limited"
-                    : (init.Partial || frame.Partial) ? "error" : "unavailable";
+                    : (frame.Denied || !elevated) ? "limited"
+                    : frame.Partial ? "error" : "unavailable";
                 output.WriteLine(Json.Serialize(new { status, sensors = frame.Sensors }));
             } while (next());
         }
         finally
         {
-            if (opened) computer.Close();
+            computer?.Close();
         }
     }
 
     public static int Main(string[] args)
     {
-        if (args.Length == 1 && args[0] == "--cpu-service") return CpuSensorService.RunService();
+        if (args.Length == 1 && args[0] == "--cpu-service") return HardwareSensorService.RunService();
         if (args.Length == 2 && args[0] == "--publish") return LocalReader.Publish(args[1]);
         if (args.Length > 1 || (args.Length == 1 && args[0] != "--request-admin")) return 2;
         if (!Console.IsInputRedirected || !Console.IsOutputRedirected) return 2;
