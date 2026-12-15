@@ -1,9 +1,11 @@
 import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { goDir, root, run } from './common.mjs'
+import { buildSensors } from './sensors.mjs'
 mkdirSync(root + 'output', { recursive: true })
 const exe = root + 'output/pulse-dev.exe'
-run('go', ['build', '-o', exe, '.'], goDir)
+const sensors = buildSensors(root + 'output')
+run('go', ['build', '-ldflags', sensors.flags, '-o', exe, '.'], goDir)
 const api = spawn(exe, ['-listen', '127.0.0.1:9611', '-no-open', '-data', root + 'output/dev-history'], {
   stdio: 'inherit',
 })

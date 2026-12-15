@@ -20,18 +20,21 @@ type Disk struct {
 	Used   float64 `json:"used"`
 }
 type System struct {
-	Name     string    `json:"name"`
-	IP       string    `json:"ip"`
-	Uptime   int64     `json:"uptime"`
-	CPU      string    `json:"cpu"`
-	Threads  int       `json:"threads"`
-	Total    float64   `json:"total"`
-	Disks    []Disk    `json:"disks"`
-	Values   Metrics   `json:"values"`
-	Cores    []Core    `json:"cores,omitempty"`
-	Drives   []Drive   `json:"drives,omitempty"`
-	Adapters []Adapter `json:"adapters,omitempty"`
-	Sensors  []Sensor  `json:"sensors,omitempty"`
+	Name         string    `json:"name"`
+	IP           string    `json:"ip"`
+	Uptime       int64     `json:"uptime"`
+	CPU          string    `json:"cpu"`
+	Threads      int       `json:"threads"`
+	Total        float64   `json:"total"`
+	Disks        []Disk    `json:"disks"`
+	Values       Metrics   `json:"values"`
+	Cores        []Core    `json:"cores,omitempty"`
+	Drives       []Drive   `json:"drives,omitempty"`
+	Adapters     []Adapter `json:"adapters,omitempty"`
+	Sensors      []Sensor  `json:"sensors,omitempty"`
+	SensorSource string    `json:"sensorSource"`
+	SensorStatus string    `json:"sensorStatus"`
+	SensorWMI    bool      `json:"sensorWMI,omitempty"`
 }
 type Process struct {
 	Engines     Metrics  `json:"engines,omitempty"`

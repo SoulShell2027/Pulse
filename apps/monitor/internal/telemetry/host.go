@@ -17,12 +17,15 @@ type Drive struct {
 }
 
 type Adapter struct {
-	Name   string  `json:"name"`
-	Values Metrics `json:"values"`
+	Name     string  `json:"name"`
+	Wireless bool    `json:"wireless"`
+	Values   Metrics `json:"values"`
 }
 
 type Sensor struct {
-	Name  string  `json:"name"`
-	Unit  string  `json:"unit"`
-	Value float64 `json:"value"`
+	ID     string  `json:"id,omitempty"`
+	Device string  `json:"device,omitempty"`
+	Name   string  `json:"name"`
+	Unit   string  `json:"unit"`
+	Value  float64 `json:"value"`
 }

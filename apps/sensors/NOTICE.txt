@@ -1,0 +1,22 @@
+Pulse.Sensors uses the following unmodified libraries. The corresponding
+source is available from the linked repositories at the revisions below.
+All binaries remain subject to their original licenses. You may replace
+or rebuild the libraries using the source and the Pulse build scripts.
+
+Mozilla Public License 2.0
+LibreHardwareMonitorLib 0.9.6
+https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/tree/3d331e3370efb858411f19511373eff65a218701
+BlackSharp.Core 1.0.7
+https://github.com/Blacktempel/BlackSharp/tree/c70b735c6cec123ee8a046ac4a0bc6c606f52cf0
+DiskInfoToolkit 1.1.2
+https://github.com/Blacktempel/DiskInfoToolkit/tree/25319eae5781e75bcf141e844ceab2afe94d40ea
+RAMSPDToolkit-NDD 1.4.2
+https://github.com/Blacktempel/RAMSPDToolkit/tree/3b47b960e0830fef344624ad5e389675d5f0a1ce
+
+Additional components included by LibreHardwareMonitor
+https://github.com/namazso/PawnIO.Modules
+The PawnIO driver installer is separate and is not part of this package.
+
+HidSharp 2.6.4 (Apache License 2.0)
+System.* NuGet packages from Microsoft (.NET, MIT)
+Package versions and notices follow.

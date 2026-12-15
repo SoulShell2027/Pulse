@@ -278,6 +278,7 @@ export type Drive = {
 }
 export type Adapter = {
   name: string
+  wireless?: boolean
   values: Partial<Record<'rx' | 'tx' | 'rxTotal' | 'txTotal' | 'rxLink' | 'txLink', number>>
 }
 export type GPU = {
@@ -299,6 +300,13 @@ export type Proc = {
   engines?: EngineValues
   idleSeconds?: number
 }
+export type Sensor = {
+  id?: string
+  device?: string
+  name: string
+  unit: string
+  value: number
+}
 export type Sys = {
   name: string
   ip: string
@@ -308,7 +316,10 @@ export type Sys = {
   cores?: { id: string; load?: number; mhz?: number }[]
   drives?: Drive[]
   adapters?: Adapter[]
-  sensors?: { name: string; unit: string; value: number }[]
+  sensors?: Sensor[]
+  sensorSource?: 'integrated' | 'wmi' | 'none'
+  sensorWMI?: boolean
+  sensorStatus?: 'starting' | 'ok' | 'limited' | 'unavailable' | 'error' | 'disabled'
   total: number
   disks: { letter: string; used: number; total: number }[]
   values: Values

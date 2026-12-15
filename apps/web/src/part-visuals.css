@@ -1,0 +1,194 @@
+/* Exposed circuitry stays dark in both themes, like the 3D device on the overview. */
+.part-gpu {
+  position: relative;
+  width: min(100%, 480px);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 30% 36% 34%;
+  isolation: isolate;
+  background: radial-gradient(
+    ellipse 54% 55%,
+    color-mix(in srgb, var(--aqua) 16%, transparent),
+    transparent
+  );
+}
+.part-gpu svg {
+  width: 100%;
+  display: block;
+  grid-area: 1/1/2/4;
+  z-index: -1;
+  filter: drop-shadow(0 4px 4px #020f1026);
+}
+.part-gpu button {
+  grid-row: 1;
+  border-radius: 14px;
+}
+.part-gpu button:first-of-type {
+  grid-column: 1;
+}
+.part-gpu button:nth-of-type(2) {
+  grid-column: 2;
+}
+.part-gpu button:last-of-type {
+  grid-column: 3;
+}
+.part-gpu > svg {
+  color: color-mix(in srgb, #ffad83 calc(var(--thermal, 0) * 100%), #62eed2);
+}
+.part-aura {
+  animation: flow-part-aura 5.6s ease-in-out infinite;
+  opacity: var(--peak);
+}
+@keyframes flow-part-aura {
+  50% {
+    opacity: 0.02;
+  }
+}
+.part-blades {
+  transform-origin: 0 0;
+  animation: part-spin 8s linear infinite;
+}
+@keyframes part-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.part-gpu,
+.part-dimm {
+  --part-memory: #c4a0ff;
+}
+[data-theme='dark'] :is(.part-dimm, .part-gpu) {
+  --part-memory: var(--violet);
+}
+.part-dimm {
+  display: block;
+  position: relative;
+  width: 100%;
+  padding: 5px 1.7% 12px;
+  border-radius: 10px;
+  margin-block: -4px -3px;
+}
+.part-bank {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: clamp(2px, 0.55vw, 8px);
+  padding: 8px 2% 9px;
+  border-radius: 8px;
+  background: linear-gradient(158deg, #344c50, #0c2025 35%, #23343b 60%, #14282c);
+  box-shadow:
+    inset 0 0 0 1px #c2e8d84a,
+    inset 0 2px 0 #fffffe32,
+    0 3px #061721,
+    0 9px 14px -5px #04131b63;
+  transition: filter 0.24s var(--ease);
+}
+.part-bank::before {
+  content: '';
+  position: absolute;
+  inset: 100% 2% auto;
+  height: 7px;
+  background: repeating-linear-gradient(90deg, #d6b47c 0 3px, #313332 3px 5px);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 46% 100%, 46% 0, 45% 0, 45% 100%, 0 100%);
+}
+.part-bank > span {
+  position: relative;
+  display: block;
+  height: clamp(24px, 2.8vw, 42px);
+  overflow: hidden;
+  border-radius: clamp(2px, 0.36vw, 5px);
+  background: linear-gradient(140deg, #355057, #192b30 55%, #1f333e);
+  box-shadow:
+    0 0 0 1px #0d1c25,
+    0 2px 2px #0008,
+    0 -1px #badce598;
+}
+.part-bank > span::before,
+.part-bank > span::after {
+  position: absolute;
+  content: '';
+  inset: 0;
+}
+.part-bank > span::before {
+  background: linear-gradient(135deg, #fff2, #fff0 70%, #160e2896), var(--part-memory);
+  width: var(--filled);
+}
+.part-bank > span::after {
+  background: linear-gradient(170deg, #ffffff18 5%, #fff0 43%, #03223126 44%, #091a2350 85%, #0000 88%);
+  border: 1px solid #dde6ed20;
+  border-radius: inherit;
+}
+.part-bus {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr min(28%, 96px) 1fr;
+  align-items: center;
+  margin: -6px 0 2px;
+}
+.part-bus svg {
+  width: 100%;
+  min-width: 0;
+}
+.part-bus svg:first-child,
+.part-bus svg:last-child {
+  height: 48px;
+  color: var(--blue);
+}
+.part-bus svg:last-child {
+  color: var(--orange);
+  transform: scaleX(-1);
+}
+.part-network svg:first-child {
+  color: var(--green);
+}
+.part-bus + .transfer i {
+  display: none;
+}
+.part-bus + .transfer > div:first-child svg {
+  color: var(--blue);
+}
+.part-network + .transfer > div:first-child svg {
+  color: var(--green);
+}
+.part-bus + .transfer > div:last-child svg {
+  color: var(--orange);
+}
+.part-current {
+  animation: part-travel 3s linear infinite;
+}
+@keyframes part-travel {
+  to {
+    stroke-dashoffset: -175;
+  }
+}
+@media (hover: hover) {
+  .part-gpu button:not(:disabled):hover {
+    background: #cbfcff0e;
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  .part-dimm:not(:disabled):hover .part-bank {
+    filter: brightness(1.13);
+  }
+}
+:is([data-offscreen], [data-asleep], [data-rest='true'], body:has(dialog[open]))
+  :is(.part-blades, .part-current, .part-aura) {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .part-blades,
+  .part-current,
+  .part-aura {
+    animation: none !important;
+  }
+}
+@media (forced-colors: active) {
+  .part-dimm,
+  .part-gpu:not(:focus-within),
+  .part-bus {
+    forced-color-adjust: none;
+  }
+  .part-gpu button:focus-visible,
+  .part-dimm:focus-visible {
+    outline-color: Highlight;
+  }
+}

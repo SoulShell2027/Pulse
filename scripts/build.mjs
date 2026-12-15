@@ -1,9 +1,11 @@
 import { mkdirSync, copyFileSync, writeFileSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { root, run, goDir, pnpm, version, edition } from './common.mjs'
+import { buildSensors } from './sensors.mjs'
 import { icon } from './icon.mjs'
 const dist = root + 'dist/'
 mkdirSync(dist, { recursive: true })
+const sensors = buildSensors(dist)
 pnpm('--filter', '@pulse/web', 'build')
 writeFileSync(goDir + '/ui/.keep', '')
 icon(dist + 'Pulse.ico')
@@ -14,7 +16,7 @@ run(
     'build',
     '-trimpath',
     '-ldflags',
-    '-s -w -H=windowsgui -X main.version=' + version + '-' + edition,
+    '-s -w -H=windowsgui -X main.version=' + version + '-' + edition + ' ' + sensors.flags,
     '-o',
     dist + 'Pulse.exe',
     '.',
@@ -25,12 +27,25 @@ if (process.argv.includes('--zip')) {
   const label = 'Pulse-' + version + '-' + edition + '-windows-x64'
   const dir = dist + label + '/'
   mkdirSync(dir, { recursive: true })
-  const scripts = ['Install.cmd', 'Uninstall.cmd', 'Stop-Preview.cmd', 'Pulse-Service.ps1', 'README.txt']
+  const scripts = [
+    'Install.cmd',
+    'Uninstall.cmd',
+    'Stop-Preview.cmd',
+    'Start-Enhanced.cmd',
+    'Pulse-Service.ps1',
+    'README.txt',
+  ]
   const files = ['Pulse.exe', ...scripts]
   copyFileSync(dist + 'Pulse.exe', dir + 'Pulse.exe')
   for (const name of scripts) {
     const text = readFileSync(root + 'deploy/' + name, 'utf8').replace(/\r?\n/g, '\r\n')
     writeFileSync(dir + name, (name.endsWith('.txt') ? '\ufeff' : '') + text)
+  }
+  mkdirSync(dir + 'sensors', { recursive: true })
+  for (const name of sensors.files) {
+    const relative = 'sensors/' + name
+    copyFileSync(dist + relative, dir + relative)
+    files.push(relative)
   }
   const sha = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
   writeFileSync(

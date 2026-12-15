@@ -1,7 +1,10 @@
 package telemetry
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -15,6 +18,7 @@ type hostSensors struct {
 	last, updated time.Time
 	hardware      chan boardSample
 	nextProbe     time.Time
+	helper        *sensorWorker
 }
 
 func (h *hostSensors) update(sys *System, now time.Time) {
@@ -63,13 +67,41 @@ func (h *hostSensors) update(sys *System, now time.Time) {
 }
 
 type boardSample struct {
-	sensors   []Sensor
-	processor Metrics
-	at        time.Time
+	sensors []Sensor
+	at      time.Time
+	status  string
 }
 
 func (b *boardSample) add(id, name, kind string, v float64) {
-	if id == "" || name == "" || len(name) > 128 || math.IsNaN(v) || math.IsInf(v, 0) {
+	b.addDevice(id, "", name, kind, v)
+}
+
+func cpuSource(id string) string {
+	family, rest, _ := strings.Cut(strings.TrimPrefix(strings.ToLower(id), "/"), "/")
+	if family != "intelcpu" && family != "amdcpu" && family != "cpu" {
+		return ""
+	}
+	index, _, _ := strings.Cut(rest, "/")
+	return family + "/" + index
+}
+
+// Some integrated GPUs expose an escaped Windows device-instance path as
+// their LHM index. Preserve a stable per-device key without publishing it.
+func sensorID(id string) string {
+	family, rest, ok := strings.Cut(strings.TrimPrefix(id, "/"), "/")
+	if !ok {
+		return id
+	}
+	index, tail, ok := strings.Cut(rest, "/")
+	if !ok || (len(index) <= 32 && !strings.ContainsAny(index, "%\\:")) {
+		return id
+	}
+	sum := sha256.Sum256([]byte(index))
+	return "/" + family + "/" + hex.EncodeToString(sum[:8]) + "/" + tail
+}
+
+func (b *boardSample) addDevice(id, device, name, kind string, v float64) {
+	if id == "" || len(id) > 512 || name == "" || len(name) > 256 || len(device) > 256 || math.IsNaN(v) || math.IsInf(v, 0) {
 		return
 	}
 	var unit string
@@ -90,24 +122,34 @@ func (b *boardSample) add(id, name, kind string, v float64) {
 	if (v < 0 && kind != "Temperature" && kind != "Voltage") || (kind == "Temperature" && (v < -100 || v > 200)) {
 		return
 	}
-	b.sensors = append(b.sensors, Sensor{Name: name, Unit: unit, Value: v})
-	// Keep motherboard sockets and individual cores separate from the CPU package.
-	if !strings.Contains(strings.ToLower(id), "cpu/") {
+	cpu := cpuSource(id) != ""
+	if strings.Contains(strings.ToLower(name), "tjmax") ||
+		(cpu && kind == "Power" && v == 0 && strings.HasPrefix(name, "CPU Package")) {
 		return
 	}
-	switch name {
-	case "CPU Package", "CPU Package Power", "CPU Package (SMU)", "Core (Tctl/Tdie)":
-		if kind == "Temperature" && v >= 0 {
-			b.processor["cpuTemp"] = v
-		}
-		if kind == "Power" {
-			b.processor["cpuPower"] = v
+	b.sensors = append(b.sensors, Sensor{ID: sensorID(id), Device: device, Name: name, Unit: unit, Value: v})
+}
+
+// Without access to CPU counters, some WMI providers report a whole bank
+// of zeroes. Preserve an idle domain only if the same CPU has a live one.
+func (b *boardSample) filterPower() {
+	active := map[string]bool{}
+	for _, s := range b.sensors {
+		if s.Unit == "W" && s.Value > 0 {
+			active[cpuSource(s.ID)] = true
 		}
 	}
+	b.sensors = slices.DeleteFunc(b.sensors, func(s Sensor) bool {
+		if s.Unit != "W" || s.Value != 0 {
+			return false
+		}
+		cpu := cpuSource(s.ID)
+		return cpu != "" && !active[cpu]
+	})
 }
 
 func readBoard() boardSample {
-	b := boardSample{processor: Metrics{}, at: time.Now()}
+	b := boardSample{at: time.Now()}
 	localWMI(`ROOT\LibreHardwareMonitor`, "SELECT Identifier, Name, SensorType, Value FROM Sensor", func(row *wbem) {
 		v, ok := row.property("Value").(float64)
 		if !ok {
@@ -118,29 +160,118 @@ func readBoard() boardSample {
 		kind, _ := row.property("SensorType").(string)
 		b.add(id, name, kind, v)
 	})
-	sort.SliceStable(b.sensors, func(i, j int) bool { return b.sensors[i].Name < b.sensors[j].Name })
+	b.filterPower()
 	return b
+}
+
+// The bundled reader publishes first. Only WMI sensors missing from its
+// sample may supplement the frame, never overwrite a current measurement.
+func (b boardSample) publish(sys *System) bool {
+	start := len(sys.Sensors)
+	known := make(map[string]bool, start+len(b.sensors))
+	for _, s := range sys.Sensors {
+		known[s.ID] = true
+	}
+	for _, s := range b.sensors {
+		if known[s.ID] {
+			continue
+		}
+		known[s.ID] = true
+		sys.Sensors = append(sys.Sensors, s)
+		// Keep motherboard sockets and individual cores separate from the CPU package.
+		if cpuSource(s.ID) == "" {
+			continue
+		}
+		switch s.Name {
+		case "CPU Package", "CPU Package Power", "CPU Package (SMU)", "Core (Tctl/Tdie)":
+			if _, ok := sys.Values["cpuTemp"]; !ok && s.Unit == "°C" && s.Value >= 0 {
+				sys.Values["cpuTemp"] = s.Value
+			}
+			if _, ok := sys.Values["cpuPower"]; !ok && s.Unit == "W" && s.Value > 0 {
+				sys.Values["cpuPower"] = s.Value
+			}
+		}
+	}
+	if start == len(sys.Sensors) {
+		return false
+	}
+	sort.SliceStable(sys.Sensors, func(i, j int) bool {
+		if sys.Sensors[i].Device != sys.Sensors[j].Device {
+			return sys.Sensors[i].Device < sys.Sensors[j].Device
+		}
+		return sys.Sensors[i].Name < sys.Sensors[j].Name
+	})
+	return true
 }
 
 // The board readings are polled out of band for use on the next tick. Never
 // repeat a stale reading into history; back off when no provider is present.
 func (h *hostSensors) board(sys *System, now time.Time) {
+	h.helper.sample(sys, now)
+	// A slow or absent WMI provider must not block the bundled helper.
+	_, temp := sys.Values["cpuTemp"]
+	_, power := sys.Values["cpuPower"]
+	fallback := (len(sys.Sensors) == 0 && sys.SensorStatus != "starting") ||
+		(sys.SensorStatus == "limited" && (!temp || !power))
 	select {
 	case b := <-h.hardware:
 		h.hardware = nil
 		if len(b.sensors) == 0 {
 			h.nextProbe = now.Add(time.Minute)
-		} else if now.Sub(b.at) <= 5*time.Second {
-			sys.Sensors = b.sensors
-			for k, v := range b.processor {
-				sys.Values[k] = v
+		} else if fallback && now.Sub(b.at) <= 5*time.Second {
+			supplement := len(sys.Sensors) > 0
+			if !b.publish(sys) {
+				h.nextProbe = now.Add(time.Minute)
+			} else if supplement {
+				sys.SensorWMI = true
+			} else {
+				sys.SensorSource, sys.SensorStatus = "wmi", "ok"
 			}
 		}
 	default:
 	}
-	if h.hardware == nil && !now.Before(h.nextProbe) {
+	if fallback && h.hardware == nil && !now.Before(h.nextProbe) {
 		results := make(chan boardSample, 1)
 		h.hardware = results
 		go func() { results <- readBoard() }()
+	}
+}
+
+// LHM and NVML do not necessarily enumerate adapters in the same order.
+// Require a unique model and sensor on both sides before filling an NVML gap.
+func fillMemoryTemperature(gpus []GPU, sensors []Sensor) {
+card:
+	for i, g := range gpus {
+		if _, ok := g.Values["memTemp"]; ok || g.Values == nil || !strings.HasPrefix(g.Name, "NVIDIA ") || g.Name == "NVIDIA GPU" {
+			continue
+		}
+		for j, other := range gpus {
+			if i != j && strings.EqualFold(g.Name, other.Name) {
+				continue card
+			}
+		}
+		var reading *Sensor
+		var source string
+		for _, s := range sensors {
+			suffix, nvidia := strings.CutPrefix(s.ID, "/gpu-nvidia/")
+			if !nvidia || !strings.EqualFold(g.Name, s.Device) {
+				continue
+			}
+			index, kind, _ := strings.Cut(suffix, "/")
+			if index == "" || (source != "" && source != index) {
+				continue card
+			}
+			source = index
+			if !strings.HasPrefix(kind, "temperature/") || s.Name != "GPU Memory Junction" || s.Unit != "°C" || s.Value <= 0 {
+				continue
+			}
+			if reading != nil {
+				continue card
+			}
+			reading = &s
+		}
+		if reading != nil {
+			g.Values["memTemp"] = reading.Value
+		}
 	}
 }

@@ -31,11 +31,13 @@ var version = "dev"
 const serviceName = "PulseMonitor"
 
 var (
-	service = flag.Bool("service", false, "Run as Windows service")
-	noOpen  = flag.Bool("no-open", false, "Do not open a browser")
-	listen  = flag.String("listen", "127.0.0.1:9610", "HTTP bind address")
-	allow   = flag.String("allow", "", "Private IPv4 subnet allowed in addition to localhost")
-	data    = flag.String("data", "", "History directory")
+	service     = flag.Bool("service", false, "Run as Windows service")
+	sensors     = flag.Bool("sensors", true, "Start the bundled hardware sensor reader")
+	sensorAdmin = flag.Bool("sensor-admin", false, "Request elevation once for the read-only sensor reader on a 127.0.0.1 preview")
+	noOpen      = flag.Bool("no-open", false, "Do not open a browser")
+	listen      = flag.String("listen", "127.0.0.1:9610", "HTTP bind address")
+	allow       = flag.String("allow", "", "Private IPv4 subnet allowed in addition to localhost")
+	data        = flag.String("data", "", "History directory")
 )
 
 func openBrowser(url string) {
@@ -43,6 +45,14 @@ func openBrowser(url string) {
 	to, _ := windows.UTF16PtrFromString(url)
 	_ = windows.ShellExecute(0, verb, to, nil, nil, windows.SW_SHOWNORMAL)
 }
+
+// Only a local launch flag can opt in. Neither a web request, a LAN bind,
+// a service start nor a restart of the helper can display a UAC prompt.
+func allowSensorPrompt(requested, enabled, asService bool, bind, subnet string) bool {
+	host, _, err := net.SplitHostPort(bind)
+	return requested && enabled && !asService && subnet == "" && err == nil && host == "127.0.0.1"
+}
+
 func run(ctx context.Context, ready func()) error {
 	acl, err := dashboard.NewAccess(*allow)
 	if err != nil {
@@ -59,7 +69,13 @@ func run(ctx context.Context, ready func()) error {
 	failures := make(chan error, 1)
 	go func() { failures <- app.Serve(ln) }()
 	ready()
-	collector := telemetry.New()
+	prompt := allowSensorPrompt(*sensorAdmin, *sensors, *service, *listen, *allow)
+	if prompt {
+		// A service wrapper may omit -service. Never ask from Session 0.
+		var session uint32
+		prompt = windows.ProcessIdToSessionId(uint32(os.Getpid()), &session) == nil && session != 0
+	}
+	collector := telemetry.NewWithSensors(*sensors, prompt)
 	defer collector.Close()
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()

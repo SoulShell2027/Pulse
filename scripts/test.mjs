@@ -1,4 +1,36 @@
-import { run, goDir, pnpm } from './common.mjs'
+import { strict as assert } from 'node:assert'
+import { spawnSync } from 'node:child_process'
+import { run, goDir, root, pnpm } from './common.mjs'
+import { buildSensors } from './sensors.mjs'
 pnpm('typecheck')
 run('go', ['vet', './...'], goDir)
 run('go', ['test', '-count=1', './...'], goDir)
+const target = root + 'output/test-bundle'
+buildSensors(target)
+const probe = (input) => {
+  const result = spawnSync(target + '/sensors/Pulse.Sensors.exe', [], {
+    input,
+    encoding: 'utf8',
+    timeout: 25000,
+    windowsHide: true,
+  })
+  if (result.error) throw result.error
+  assert.equal(result.status, 0, result.stderr)
+  return result.stdout.trim()
+}
+assert.equal(probe('invalid\n'), '')
+if (process.env.PULSE_HARDWARE_TEST === '1') {
+  const lines = probe('read\nread\n').split(/\r?\n/)
+  assert.equal(lines.length, 2)
+  for (const line of lines) {
+    const frame = JSON.parse(line)
+    assert.ok(['ok', 'limited', 'unavailable'].includes(frame.status))
+    assert.ok(Array.isArray(frame.sensors))
+    for (const { id, name, value, kind } of frame.sensors) {
+      assert.ok(id && name && Number.isFinite(value))
+      assert.ok(['Temperature', 'Power', 'Voltage', 'Fan', 'Flow'].includes(kind))
+      if (kind === 'Power' && name.startsWith('CPU Package')) assert.ok(value > 0)
+    }
+  }
+  console.log('Pulse.Sensors hardware and pipe protocol passed')
+}

@@ -1,4 +1,4 @@
-# Pulse 4.0.0 · 有机生命
+# Pulse 4.1.0 · 有机生命
 
 Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、TypeScript 和 Three.js 编译后随 EXE 一同分发，在浏览器里直接运行。
 
@@ -12,7 +12,18 @@ Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、
 
 场景在浏览器中用 WebGL 2 绘制，没有三维加速时显示静态插图。打开系统的减少动态效果后可手动旋转。暂停、连接中断、页面进入后台或场景离开视口时停止自动渲染。
 
-## 4.0 的五个页面
+## 4.1 的硬件视图
+
+[硬件页](http://127.0.0.1:9610/#hardware) 的整机示意图可以点选处理器、显卡、内存、存储、网络和散热。也可以用键盘选择图旁的读数，再点「查看详情」定位到对应部件。布局和槽位数量为示意，具体型号、通道和数值以采集结果为准。处理器的线程负载与物理核心温度分开展示，选择一个核心可查看对应电压。散热区可切换转速、温度来源，扩展读数按设备和类型分组。CPU 封装和所选显卡功耗合计仅覆盖这两个部件。
+
+### 内置传感器
+
+- 解压整个包，保留与 `Pulse.exe` 同级的 `sensors` 目录。普通预览自动启动 [LibreHardwareMonitorLib 0.9.6](https://www.nuget.org/packages/LibreHardwareMonitorLib/0.9.6) 的独立采集进程，无需打开其他应用。需要 .NET Framework 4.7.2 或更高的 4.x 版本。目录清单或文件校验失败时停用内置读取，其他监测继续。使用 `-sensors=false` 可主动关闭内置模块。
+- 部分 CPU、主板及散热传感器需要 [PawnIO 官方签名驱动](https://pawnio.eu/) 和管理员权限。驱动由设备所有者单独安装及管理，Pulse 的安装和卸载脚本不改动该驱动。切换模式前先停止旧预览。需要增强读取时，双击 `Start-Enhanced.cmd` 或运行 `Pulse.exe -sensor-admin`，按 Windows 提示授权 `Pulse.Sensors.exe`。
+- 增强模式只用于交互式、仅监听 127.0.0.1 且未指定网段的预览。每次启动最多请求一次授权，采集进程通过本地管道传回读数，网页没有提权入口。拒绝授权或进程重启后采用普通权限。已有的 Libre Hardware Monitor WMI 数据可补充缺失的 CPU 读数。局域网服务仍用 LocalService 运行，部分传感器可能不可用。
+- 采样时会排除无效的 CPU 全零功耗、距温度上限的差值和陈旧数据。有唯一型号匹配且 NVML 未报告时，使用显卡的显存结温补充历史。只记录支持的汇总曲线，完整传感器列表不写入历史。包内 `sensors/THIRD-PARTY-NOTICES.txt` 包含依赖许可与源码地址。
+
+## 五个页面
 
 | 页面 | 从这里开始 |
 | --- | --- |
@@ -27,17 +38,17 @@ Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、
 - 电量按显卡功耗采样积分估算，包含同卡上并行运行的任务。电费按固定单价计算，不能代表整机电表或分时电价账单。采样间隔超过 4.6 秒或任一端缺少功耗时，该段不计电量。轻载占比只比较功耗和负载均有效的时段。电价和最近一次任务的计量信息只存于当前浏览器。按最近采样时间计量，最长 24 小时。
 - 主机零点和小时边界按被监测设备本地时间划分。GPU 利用率低于 10% 归入轻载，达到 90% 归入高载。温度达到 85 °C 持续 30 秒、可用显存不高于 5% 持续 10 秒会记录为事件。限频以驱动报告为准。任务特征由引擎活动推断，3D 引擎也可能承载通用计算。
 - Windows 逻辑处理器频率在部分设备上只反映标称频率。CPU 性能利用率可超过 100%。磁盘、网卡的实时明细与主机合计分开展示，磁盘无读写时可能没有响应时间。链路占用按当前协商速度估算。NVMe 健康信息约每 30 秒读取一次。
-- 可选读取本机已有的 Libre Hardware Monitor WMI 传感器，覆盖 CPU 温度和封装功耗、主板、机箱风扇、水泵等。Pulse 不安装硬件驱动，不启动外部监控软件。硬件、驱动或当前服务账户未提供的读数显示为「—」或隐藏。显存温度、ECC 和独立计算引擎利用率也取决于设备能力。
+- 主板通道保留设备报告的名称。未识别用途的风扇接口按编号显示。没有有效读数时显示「—」或隐藏该项，转速为零时风扇静止。
 - 4.0 在原有历史行中追加可选指标。旧记录仍能读取，新指标从首次有效采样开始显示。进程、网卡名称、磁盘型号和各线程读数不写入历史。
 
 ## 独立预览
 
-`main` 采用有机生命版，由 Pulse 3.0 融合版（`3a7c5a1`）演进而来。在本工作目录执行 `pnpm package` 会生成 [Windows x64 部署包](dist/Pulse-4.0.0-organic-windows-x64.zip) 和 [SHA-256 文件](dist/Pulse-4.0.0-organic-windows-x64.zip.sha256)。包中不含采样数据、访问凭据或项目源码。
+`main` 采用有机生命版，由 Pulse 3.0 融合版（`3a7c5a1`）演进而来。在本工作目录执行 `pnpm package` 会生成 [Windows x64 部署包](dist/Pulse-4.1.0-organic-windows-x64.zip) 和 [SHA-256 文件](dist/Pulse-4.1.0-organic-windows-x64.zip.sha256)。包中不含采样数据、访问凭据或项目源码。
 
 在解压目录双击 Pulse.exe，或在仓库根目录启动本机预览，然后打开 [本机看板](http://127.0.0.1:9610/)。
 
 ```powershell
-.\dist\Pulse-4.0.0-organic-windows-x64\Pulse.exe -no-open
+.\dist\Pulse-4.1.0-organic-windows-x64\Pulse.exe -no-open
 ```
 
 关闭浏览器后程序仍在采集。运行同目录的 Stop-Preview.cmd 可以停止它。升级预览前先停止旧版本，沿用默认目录即可继续已有历史。重打包前也需关闭正在运行的同一版本预览。
@@ -85,6 +96,7 @@ Invoke-RestMethod -Uri http://127.0.0.1:9610/api/health
 
 | 目录 | 职责 |
 | --- | --- |
+| apps/sensors | C# 传感器读取、可选本机增强模式与依赖锁定 |
 | apps/monitor | Go 服务入口、Windows 服务生命周期、内嵌静态资源 |
 | apps/monitor/internal/telemetry | NVML、PDH、系统指标适配 |
 | apps/monitor/internal/history | 采样落盘、恢复、区间统计 |
@@ -96,7 +108,7 @@ Invoke-RestMethod -Uri http://127.0.0.1:9610/api/health
 
 ### 开发与构建
 
-在 Windows x64 下用 Node.js 24、pnpm 11.2.2 和 Go 1.26.3 验证。Git 仓库中保留了 Windows 图标资源对象。重建资源对象需要 Windows SDK 与 Visual C++ 工具，缺少时可复用该对象。
+在 Windows x64 下用 Node.js 24、pnpm 11.2.2、Go 1.26.3 和 .NET SDK 8.0.428 验证。构建时用 NuGet 锁文件还原依赖。默认使用 PATH 中的 dotnet 或本地 output/dotnet/dotnet.exe，也可设置 PULSE_DOTNET 指定 SDK 程序。Git 仓库中保留了 Windows 图标资源对象。重建资源对象需要 Windows SDK 与 Visual C++ 工具，缺少时可复用该对象。
 
 ```powershell
 pnpm install --frozen-lockfile
@@ -107,11 +119,15 @@ pnpm package
 ```
 
 - `pnpm dev` 启动 127.0.0.1:5173 与 127.0.0.1:9611。Web 页面热更新，Go 修改后重启开发命令。Ctrl+C 结束开发进程。
-- `pnpm test` 运行 TypeScript 检查、go vet 与单元测试。设置环境变量 PULSE_HARDWARE_TEST=1 可额外执行当前机真实硬件读取测试。
-- `pnpm build` 构建单个 Windows EXE。 `pnpm package` 构建 EXE、可独立部署的 ZIP 及校验值。更新版本时同步调整根 package.json 和发包说明。
+- `pnpm test` 运行 TypeScript 检查、go vet、单元测试、采集器构建与管道测试。设置环境变量 PULSE_HARDWARE_TEST=1 可额外执行当前机真实硬件读取测试。
+- `pnpm build` 构建主程序和 sensors 子目录。 `pnpm package` 构建 EXE、可独立部署的 ZIP 及校验值。更新版本时同步调整根 package.json 和发包说明。
 - `GET /api/health` 查看版本。 `GET /api/snapshot?range=5m&gpu=0` 获取实时快照和聚合历史，range 支持 5m、1h、6h、24h。2.0 新增实时显卡的 `values.free`（驱动报告的可用 GiB）以及每项历史统计的 `peakAt`（首次达到区间峰值的 Unix 毫秒时间）。历史文件格式不变，可读取 1.0.1 的记录。
 
 - `GET /api/energy?gpu=0&from=起始毫秒&to=结束毫秒` 使用 Unix 毫秒，区间必须为正且最多 24 小时。与快照内的 `history.insights` 共用计算方法。仅对可用历史积分，返回 `energySec` 作为有效时长，无有效区间时省略 `energyWh`。快照原始限频标记为 0 或 1，前端曲线和 CSV 将其转为百分比。
+
+### 4.1 验证
+
+在 Windows x64 机器上用本机增强模式读取了 Intel Core Ultra 9 285K 的 24 个核心温度和电压、CPU 封装功耗、主板传感器、两路显卡转速以及显存结温。对照检查普通权限下的缺测状态、进程回收、清单变更、超时恢复、同型号多卡的保守匹配，以及窄屏与减少动态效果。服务安装器使用临时目录检查文件校验与回滚逻辑，未在另一台机器上升级服务。
 
 ### 3.1 有机生命验证
 

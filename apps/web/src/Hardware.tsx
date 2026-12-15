@@ -1,4 +1,4 @@
-import { useState, useId, type CSSProperties, type ReactNode } from 'react'
+import { useId, type CSSProperties, type ReactNode } from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -11,7 +11,8 @@ import {
   Thermometer,
   type LucideIcon,
 } from 'lucide-react'
-import { Gauge } from '@pulse/ui'
+import { BoardExplorer } from './BoardExplorer'
+import { GraphicsBoard, MemoryModule, DriveModule, NetworkModule } from './PartVisuals'
 import {
   engines,
   fmt,
@@ -24,8 +25,8 @@ import {
   type EngineValues,
   type GPU,
   type Metric,
-  type Sys,
 } from './model'
+import { Cooling, ProcessorMap, sensorState } from './Cooling'
 import { Rolling } from './Rolling'
 import type { View } from './Trends'
 
@@ -217,57 +218,22 @@ function Interconnect({ view, gpu }: { view: View; gpu: GPU }) {
     </section>
   )
 }
-function Cores({ sys }: { sys: Sys }) {
-  const [chosen, choose] = useState<string>()
-  const cores = sys.cores ?? []
-  const hottest = cores.filter((c) => c.load != null).sort((a, b) => b.load! - a.load!)[0]
-  const picked = cores.find((c) => c.id === chosen)
-  const selected = picked ?? hottest
-  if (!cores.length) return <p className="instrument-note">正在等待分线程性能计数器</p>
-  return (
-    <>
-      <div className="core-matrix" role="group" aria-label="各逻辑处理器负载">
-        {cores.map((core, i) => {
-          const label = '线程 ' + core.id + ' · ' + percent(core.load) + ' · ' + quantity(core.mhz, 'MHz')
-          return (
-            <button
-              aria-pressed={picked === core}
-              key={core.id}
-              aria-label={label}
-              title={label}
-              onClick={() => choose(picked === core ? undefined : core.id)}
-              style={style({ '--util': bounded((core.load ?? 0) / 100), '--phase': -i * 1.11 + 's' })}
-            >
-              <span>{core.id}</span>
-              <strong>{percent(core.load, 0)}</strong>
-            </button>
-          )
-        })}
-      </div>
-      {selected && (
-        <p className="instrument-note">
-          {picked ? '已选' : '最忙'}线程 {selected.id} · {percent(selected.load)} ·{' '}
-          {quantity(selected.mhz, 'MHz')}
-          {picked && (
-            <button className="link" onClick={() => choose(undefined)}>
-              恢复跟随
-            </button>
-          )}
-        </p>
-      )}
-    </>
-  )
-}
 
 function Graphics({ gpu, view }: { gpu: GPU; view: View }) {
   const v = gpu.values
   const flag = (n?: number) => (n == null ? '—' : n ? '已触发' : '未触发')
   const limited = v.powerCap || v.thermal || v.powerBrake
   return (
-    <section className="panel instrument" style={style({ '--accent': 'var(--iris)' })}>
+    <section
+      id="part-gpu"
+      tabIndex={-1}
+      className="panel instrument"
+      style={style({ '--accent': 'var(--iris)' })}
+    >
       <SectionTitle icon={CircuitBoard} aside={<span>GPU {gpu.index}</span>}>
         {shortName(gpu.name)}
       </SectionTitle>
+      <GraphicsBoard key={gpu.index} gpu={gpu} view={view} />
       <MetricStrip
         view={view}
         ids={['gpu', 'vram', 'temp']}
@@ -283,7 +249,7 @@ function Graphics({ gpu, view }: { gpu: GPU; view: View }) {
             ['功耗上限', quantity(gpu.limit || undefined, 'W')],
             ['平均功耗 · 1 秒', quantity(v.average, 'W', 1)],
             ['性能状态', v.pstate != null ? 'P' + v.pstate : '—'],
-            ['风扇 0', quantity(v.fanRPM, 'RPM')],
+            ['风扇 · NVML', quantity(v.fanRPM, 'RPM')],
             ['功耗限频', flag(v.powerCap)],
             ['温度限频', flag(v.thermal)],
             ['外部供电限制', flag(v.powerBrake)],
@@ -343,6 +309,7 @@ function Storage({ drive }: { drive: Drive }) {
       <h3>
         磁盘 {drive.name} <small>{drive.model}</small>
       </h3>
+      <DriveModule drive={drive} />
       <Transfers left={v.read} right={v.write} names={['读取', '写入']} />
       <Facts
         rows={[
@@ -365,6 +332,7 @@ function Interface({ adapter }: { adapter: Adapter }) {
   return (
     <div className="device-unit">
       <h3>{adapter.name}</h3>
+      <NetworkModule adapter={adapter} />
       <Transfers left={v.rx} right={v.tx} names={['下行', '上行']} />
       <Facts
         rows={[
@@ -386,9 +354,9 @@ export function Hardware(view: View) {
   const used = sys.total > 0 && sys.values.ram != null ? sys.values.ram / sys.total : undefined
   return (
     <>
-      {gpu && <Interconnect view={view} gpu={gpu} />}
+      <BoardExplorer {...view} />
       <div className={'instruments' + (!gpu ? ' single' : '')}>
-        <section className="panel instrument">
+        <section id="part-cpu" tabIndex={-1} className="panel instrument">
           <SectionTitle icon={Cpu} aside={<span>{sys.threads} 线程</span>}>
             {sys.cpu || '处理器'}
           </SectionTitle>
@@ -397,11 +365,17 @@ export function Hardware(view: View) {
             ids={['cpu', 'cpuMHz', 'cpuUtility']}
             labels={{ cpu: 'CPU 负载', cpuMHz: '频率', cpuUtility: '性能利用率' }}
           />
-          <Cores sys={sys} />
+          <ProcessorMap sys={sys} />
         </section>
         {gpu && <Graphics gpu={gpu} view={view} />}
       </div>
-      <section className="panel instrument ram-map" style={style({ '--accent': 'var(--violet)' })}>
+      {gpu && <Interconnect view={view} gpu={gpu} />}
+      <section
+        id="part-ram"
+        tabIndex={-1}
+        className="panel instrument ram-map"
+        style={style({ '--accent': 'var(--violet)' })}
+      >
         <SectionTitle
           icon={MemoryStick}
           aside={
@@ -412,14 +386,19 @@ export function Hardware(view: View) {
         >
           物理内存
         </SectionTitle>
-        {used != null && <Gauge value={used * 100} color="var(--violet)" />}
+        <MemoryModule used={used} view={view} />
         <MetricStrip
           view={view}
           ids={['ram', 'available', 'cache', 'commit', 'commitLimit', 'pagesIn']}
           labels={{ ram: '已使用', available: '可用', cache: '缓存', commit: '已提交' }}
         />
       </section>
-      <section className="panel instrument" style={style({ '--accent': 'var(--cyan)' })}>
+      <section
+        id="part-disk"
+        tabIndex={-1}
+        className="panel instrument"
+        style={style({ '--accent': 'var(--cyan)' })}
+      >
         <SectionTitle icon={HardDrive} aside={<span>物理磁盘合计</span>}>
           存储
         </SectionTitle>
@@ -440,7 +419,7 @@ export function Hardware(view: View) {
         </p>
       </section>
       <div className="instruments">
-        <section className="panel instrument">
+        <section id="part-net" tabIndex={-1} className="panel instrument">
           <SectionTitle icon={Network}>网络接口</SectionTitle>
           <MetricStrip view={view} ids={['rx', 'tx']} />
           {sys.adapters?.map((a) => (
@@ -452,24 +431,20 @@ export function Hardware(view: View) {
               : '暂无活动物理网卡读数'}
           </p>
         </section>
-        <section className="panel instrument" style={style({ '--accent': 'var(--orange)' })}>
-          <SectionTitle icon={Thermometer}>温度与散热</SectionTitle>
-          <MetricStrip view={view} ids={['cpuTemp', 'cpuPower']} />
-          {sys.sensors?.length ? (
-            <dl className="hardware-facts">
-              {sys.sensors.map((s, i) => (
-                <div key={s.name + i}>
-                  <dt>{s.name}</dt>
-                  <dd>{quantity(s.value, s.unit, s.unit === 'RPM' ? 0 : 1)}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : (
-            <p className="explain">
-              未读取到扩展传感器。主机上运行的 Libre Hardware Monitor 可通过 WMI 提供 CPU
-              核心、主板、风扇或水泵读数，具体取决于硬件支持和读取权限。
-            </p>
-          )}
+        <section
+          id="part-cool"
+          tabIndex={-1}
+          className="panel instrument"
+          style={style({ '--accent': 'var(--orange)' })}
+        >
+          <SectionTitle icon={Thermometer} aside={<span>{sensorState(sys)}</span>}>
+            温度与散热
+          </SectionTitle>
+          {(sys.values.cpuTemp != null ||
+            sys.values.cpuPower != null ||
+            data.history.stats.cpuTemp ||
+            data.history.stats.cpuPower) && <MetricStrip view={view} ids={['cpuTemp', 'cpuPower']} />}
+          <Cooling view={view} />
         </section>
       </div>
     </>

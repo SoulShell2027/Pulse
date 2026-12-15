@@ -79,7 +79,7 @@ func TestNVMeHealth(t *testing.T) {
 
 func TestBoardOptionalSensors(t *testing.T) {
 	now := time.Now()
-	b := boardSample{processor: Metrics{}, at: now}
+	b := boardSample{at: now}
 	b.add("/intelcpu/0/temperature/0", "CPU Package", "Temperature", 47)
 	b.add("/intelcpu/0/temperature/1", "CPU Core #1", "Temperature", 56)
 	b.add("/intelcpu/0/power/0", "CPU Package", "Power", 112)

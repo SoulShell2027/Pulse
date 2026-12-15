@@ -34,8 +34,14 @@ type Reader struct {
 }
 
 func New() *Reader {
+	return NewWithSensors(true, false)
+}
+
+// NewWithSensors can disable the bundled reader without disabling local WMI.
+func NewWithSensors(enabled, requestAdmin bool) *Reader {
 	host, _ := os.Hostname()
 	c := &Reader{host: host}
+	c.aux.helper = newSensorWorker(enabled, requestAdmin)
 	if k, err := registry.OpenKey(registry.LOCAL_MACHINE, `HARDWARE\DESCRIPTION\System\CentralProcessor\0`, registry.QUERY_VALUE); err == nil {
 		c.cpu, _, _ = k.GetStringValue("ProcessorNameString")
 		c.cpu = strings.TrimSpace(strings.NewReplacer("(R)", "", "(TM)", "").Replace(c.cpu))
@@ -44,6 +50,7 @@ func New() *Reader {
 	return c
 }
 func (r *Reader) Close() {
+	r.aux.helper.close()
 	r.nv.close()
 	r.pdh.close()
 	r.perf.close()
@@ -155,7 +162,7 @@ func (r *Reader) readNetwork(now time.Time, m Metrics) []Adapter {
 		if row.TransmitLinkSpeed > 0 && row.TransmitLinkSpeed != ^uint64(0) {
 			stats["txLink"] = float64(row.TransmitLinkSpeed) / 1e6
 		}
-		adapters = append(adapters, Adapter{Name: iface.Name, Values: stats})
+		adapters = append(adapters, Adapter{Name: iface.Name, Wireless: row.Type == windows.IF_TYPE_IEEE80211, Values: stats})
 		old, ok := r.io[iface.Index]
 		if !ok || elapsed <= 0 || row.InOctets < old.rx || row.OutOctets < old.tx {
 			continue
@@ -178,5 +185,7 @@ func (r *Reader) Read() Snapshot {
 	now := time.Now()
 	gpus := r.nv.read()
 	processes, ok := r.pdh.read(gpus)
-	return Snapshot{Time: now.UnixMilli(), System: r.system(now), GPUs: gpus, Processes: processes, Counters: ok}
+	sys := r.system(now)
+	fillMemoryTemperature(gpus, sys.Sensors)
+	return Snapshot{Time: now.UnixMilli(), System: sys, GPUs: gpus, Processes: processes, Counters: ok}
 }

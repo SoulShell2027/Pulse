@@ -6,6 +6,8 @@ output/
 *.tmp
 *.log
 *.tsbuildinfo
+apps/sensors/bin/
+apps/sensors/obj/
 apps/monitor/ui/*
 !apps/monitor/ui/.keep
 .DS_Store

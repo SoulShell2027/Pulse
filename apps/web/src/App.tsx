@@ -23,6 +23,7 @@ import {
   CircuitBoard,
   Telescope,
 } from 'lucide-react'
+import { version } from '../package.json'
 import { Popover, Segment } from '@pulse/ui'
 import {
   duration,
@@ -422,7 +423,7 @@ export function App() {
             )}
             <footer>
               <span>
-                Pulse 4.0 · {sceneName} <i /> 每 2 秒采样 <i /> 保留 24 小时
+                Pulse {version} · {sceneName} <i /> 每 2 秒采样 <i /> 保留 24 小时
               </span>
               <span>上次更新 {time(data.live.time)}</span>
             </footer>
