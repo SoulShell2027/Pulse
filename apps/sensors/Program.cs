@@ -68,15 +68,16 @@ internal static class Program
                     if (sensor.SensorType is not (SensorType.Temperature or SensorType.Fan or
                         SensorType.Flow or SensorType.Power or SensorType.Voltage)) continue;
                     if (sensor.Value is not float value || float.IsNaN(value) || float.IsInfinity(value)) continue;
-                    // A margin to the thermal limit is not a temperature reading.
-                    if (sensor.Name.IndexOf("TjMax", StringComparison.OrdinalIgnoreCase) >= 0) continue;
-                    if (Sensors.Count == 512) { Partial = true; break; }
                     if (cpu && sensor.SensorType == SensorType.Power &&
                         (!hasPower || (value <= 0 && sensor.Name.StartsWith("CPU Package", StringComparison.Ordinal)))) continue;
-                    Add(new Reading {
+                    var reading = new Reading {
                         id = SensorID(sensor), name = sensor.Name,
-                        device = hardware.Name, kind = sensor.SensorType.ToString(), value = value
-                    });
+                        device = hardware.Name.TrimEnd('\0', ' '),
+                        kind = sensor.SensorType.ToString(), value = value
+                    };
+                    if (!HardwareSnapshots.Valid(reading)) continue;
+                    if (Sensors.Count == 512) { Partial = true; break; }
+                    Add(reading);
                 }
             }
             catch (Exception ex) { Failed(ex); }

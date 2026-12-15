@@ -65,6 +65,11 @@ try {
     $items.Add((New-PulseReading '/intelcpu/0/temperature/1' 'Core TjMax' 'Temperature' 64))
     $items.Add((New-PulseReading '/intelcpu/0/voltage/1' 'CPU' 'Voltage' ([float]::NaN)))
     $items.Add((New-PulseReading '/nvme/0/load/0' 'Load' 'Load' 55 'SSD'))
+    $items.Add((New-PulseReading '/nvme/1/temperature/0' 'Composite Temperature' 'Temperature' 0 ([string][char]0)))
+    $items.Add((New-PulseReading '/nvme/0/temperature/10' 'Warning Temperature' 'Temperature' 69 'SSD'))
+    $items.Add((New-PulseReading '/nvme/0/temperature/11' 'Critical Temperature' 'Temperature' 74 'SSD'))
+    $items.Add((New-PulseReading '/memory/dimm/0/temperature/1' 'Temperature Sensor Resolution' 'Temperature' 0.25 'DDR5'))
+    $items.Add((New-PulseReading '/memory/dimm/0/temperature/5' 'Thermal Sensor Critical High Limit' 'Temperature' 85 'DDR5'))
     $now = [Diagnostics.Stopwatch]::GetTimestamp()
     $delta = [long]6 * [Diagnostics.Stopwatch]::Frequency
     if (!$write.Invoke($null, @($view, $sample, $now))) { throw 'Publish failed' }

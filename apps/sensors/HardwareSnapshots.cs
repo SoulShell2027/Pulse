@@ -38,18 +38,27 @@ internal static class HardwareSnapshots
             MemoryMappedFileOptions.None, acl, HandleInheritability.None);
     }
 
-    private static bool Valid(Program.Reading r)
+    // LibreHardwareMonitor exposes DIMM and NVMe alarm limits and sensor
+    // resolution as temperatures alongside the actual live measurements.
+    private static bool TemperatureMetadata(string name) =>
+        name.IndexOf("TjMax", StringComparison.OrdinalIgnoreCase) >= 0 ||
+        name.EndsWith(" Limit", StringComparison.OrdinalIgnoreCase) ||
+        name.EndsWith(" Resolution", StringComparison.OrdinalIgnoreCase) ||
+        name.IndexOf("Threshold", StringComparison.OrdinalIgnoreCase) >= 0 ||
+        name.Equals("Warning Temperature", StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("Critical Temperature", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool Valid(Program.Reading r)
     {
         if (r == null || string.IsNullOrEmpty(r.id) || r.id.Length > 96 ||
-            string.IsNullOrEmpty(r.name) || r.name.Length > 256 ||
-            string.IsNullOrEmpty(r.device) || r.device.Length > 256 ||
-            float.IsNaN(r.value) || float.IsInfinity(r.value) ||
-            r.name.IndexOf("TjMax", StringComparison.OrdinalIgnoreCase) >= 0) return false;
+            string.IsNullOrWhiteSpace(r.name) || r.name.Length > 256 || r.name.IndexOf('\0') >= 0 ||
+            string.IsNullOrWhiteSpace(r.device) || r.device.Length > 256 || r.device.IndexOf('\0') >= 0 ||
+            float.IsNaN(r.value) || float.IsInfinity(r.value)) return false;
         if (r.id[0] != '/' || r.id.IndexOfAny(new[] { '%', '\\', '#', ':', '\n', '\r', '\0' }) >= 0)
             return false;
         return r.kind switch
         {
-            "Temperature" => r.value >= -100 && r.value <= 200,
+            "Temperature" => r.value >= -100 && r.value <= 200 && !TemperatureMetadata(r.name),
             "Power" => r.value >= 0 && (r.value > 0 || !Program.Frame.IsCpu(r.id) ||
                 !r.name.StartsWith("CPU Package", StringComparison.Ordinal)),
             "Fan" or "Flow" => r.value >= 0,
