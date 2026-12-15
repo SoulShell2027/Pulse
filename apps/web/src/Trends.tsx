@@ -1,31 +1,43 @@
-import { useMemo } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import { Chart, Dialog, Glyph, Popover } from '@pulse/ui'
-import { Check, ChevronDown, ChevronRight, Download, ArrowUpRight, Server } from 'lucide-react'
-import {
-  metrics,
-  keys,
-  value,
-  shortName,
-  fmt,
-  exportCSV,
-  type Data,
-  type Metric,
-  type GPU,
-} from './model'
+import { Check, ChevronDown, ChevronRight, Server, Maximize2, Minimize2, Info } from 'lucide-react'
+import { metrics, keys, value, shortName, fmt, time, type Data, type Metric, type GPU } from './model'
 import { GpuArt } from './GpuArt'
 
 export type View = { data: Data; gpu?: GPU; detail: (k: Metric) => void }
-const featured: Metric[] = ['vram', 'temp', 'power', 'clock']
-export function current(d: Data, g: GPU | undefined, k: Metric) {
+type ReadProps = { k: Metric; data: Data; gpu?: GPU }
+
+function current(d: Data, g: GPU | undefined, k: Metric) {
   return g?.values[k] ?? d.live.system.values[k]
 }
-export function Trend({ k, data, mini = false }: { k: Metric; data: Data; mini?: boolean }) {
+
+function Trend({
+  k,
+  data,
+  mini = false,
+  zoom = false,
+  annotate = false,
+}: {
+  k: Metric
+  data: Data
+  mini?: boolean
+  zoom?: boolean
+  annotate?: boolean
+}) {
   const m = metrics[k],
-    h = data.history
+    h = data.history,
+    stat = h.stats[k]
   const samples = useMemo(() => h.points.map((p) => ({ t: p.t, y: p.v[k] })), [h, k])
-  const start = Math.max(h.start, Math.min(samples[0]?.t ?? h.start, data.live.time - 30000))
+  // An averaged bucket is timestamped with its last reading. Its first raw peak can be earlier.
+  const start = Math.max(
+    h.start,
+    Math.min(samples[0]?.t ?? h.start, stat?.peakAt ?? data.live.time, data.live.time - 30000),
+  )
+  const peak =
+    annotate && stat?.peakAt && stat.max > stat.min ? { t: stat.peakAt, y: stat.max } : undefined
   return (
     <Chart
+      key={k + '-' + (data.live.time - h.start) + '-' + Number(zoom)}
       title={m.title}
       start={start}
       end={data.live.time}
@@ -36,11 +48,15 @@ export function Trend({ k, data, mini = false }: { k: Metric; data: Data; mini?:
       mini={mini}
       minScale={m.scale}
       cap={m.unit === '%' && k !== 'fan' ? 100 : undefined}
+      fixed={k === 'gpu' && !zoom}
+      peak={peak}
+      annotate={annotate}
       format={(x) => value(k, x, h.step > 2000)}
     />
   )
 }
-function Reading({ k, data, gpu }: { k: Metric; data: Data; gpu?: GPU }) {
+
+function Reading({ k, data, gpu }: ReadProps) {
   const n = current(data, gpu, k)
   return (
     <div className="reading">
@@ -49,7 +65,8 @@ function Reading({ k, data, gpu }: { k: Metric; data: Data; gpu?: GPU }) {
     </div>
   )
 }
-function Stats({ k, data, full = false }: { k: Metric; data: Data; full?: boolean }) {
+
+function Stats({ k, data, full = false }: ReadProps & { full?: boolean }) {
   const s = data.history.stats[k],
     u = metrics[k].unit
   return (
@@ -63,7 +80,7 @@ function Stats({ k, data, full = false }: { k: Metric; data: Data; full?: boolea
       ).map(
         ([key, label]) =>
           (full || key !== 'min') && (
-            <div key={key}>
+            <div key={key} title={key === 'max' && s?.peakAt ? '峰值时间 ' + time(s.peakAt) : undefined}>
               <span>{label}</span>
               <strong>
                 {value(k, s?.[key], key === 'avg')}
@@ -75,7 +92,8 @@ function Stats({ k, data, full = false }: { k: Metric; data: Data; full?: boolea
     </div>
   )
 }
-function Limit({ k, gpu, data }: { k: Metric; gpu?: GPU; data: Data }) {
+
+function Limit({ k, gpu, data }: ReadProps) {
   const cap =
     k === 'vram'
       ? gpu?.total
@@ -86,138 +104,159 @@ function Limit({ k, gpu, data }: { k: Metric; gpu?: GPU; data: Data }) {
           : k === 'ram'
             ? data.live.system.total
             : undefined
-  if (!cap) return null
-  return (
+  return cap ? (
     <span className="cap">
       / {fmt(cap, k === 'vram' || k === 'ram' ? 1 : 0)} {metrics[k].unit}
     </span>
+  ) : null
+}
+
+function Zoom({ zoom, toggle }: { zoom: boolean; toggle: () => void }) {
+  const label = zoom ? '还原至 0–100%' : '放大局部波动'
+  return (
+    <button className="zoom" type="button" title={label} aria-label={label} onClick={toggle}>
+      {zoom ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+      <span>{zoom ? '还原' : '放大'}</span>
+    </button>
   )
 }
-export function Hardware({
-  gpu,
-  data,
-  onPick,
-  onHost,
-}: {
-  gpu?: GPU
-  data: Data
-  onPick: (g: number) => void
-  onHost: () => void
-}) {
-  const cards = data.live.gpus
+
+function MetricPicker({ k, data, onMetric }: ReadProps & { onMetric: (k: Metric) => void }) {
+  const { Icon, title, color } = metrics[k]
   return (
-    <div className="hardware">
-      <div className="hw-top">
-        {cards.length > 1 ? (
-          <Popover
-            align="left"
-            className="chip"
-            label="选择显卡"
-            trigger={
-              <>
-                GPU {gpu?.index}
-                <ChevronDown size={13} />
-              </>
-            }
-          >
-            {cards.map((g) => (
-              <button key={g.index} className="menu-item" data-dismiss onClick={() => onPick(g.index)}>
-                GPU {g.index} · {shortName(g.name)}
-                {g.index === gpu?.index && <Check size={15} />}
-              </button>
-            ))}
-          </Popover>
-        ) : (
-          <span className="chip">{gpu ? 'GPU ' + gpu.index : 'CPU'}</span>
-        )}
-        <button className="hw-info" onClick={onHost} aria-label="查看设备信息" title="查看设备信息">
-          <ArrowUpRight size={17} />
-        </button>
-      </div>
-      <button className="hardware-info" onClick={onHost} aria-label="查看硬件详情">
+    <Popover
+      align="left"
+      label={'切换趋势指标 · ' + title}
+      className="picker"
+      trigger={
+        <>
+          <Icon size={21} color={color} strokeWidth={2.4} />
+          {title}
+          <ChevronDown size={16} />
+        </>
+      }
+    >
+      {keys
+        .filter((id) => data.history.stats[id])
+        .map((id) => {
+          const item = metrics[id]
+          return (
+            <button
+              key={id}
+              aria-pressed={k === id}
+              data-dismiss
+              className="menu-item"
+              onClick={() => onMetric(id)}
+            >
+              <item.Icon size={18} color={item.color} />
+              {item.title}
+              {id === k && <Check size={16} />}
+            </button>
+          )
+        })}
+    </Popover>
+  )
+}
+
+// Match the driver's memory counter version. Legacy used memory includes the reserve.
+function Capacity({ data, gpu, detail, onHost }: View & { onHost: () => void }) {
+  const s = data.live.system,
+    k = gpu ? 'vram' : 'ram'
+  const total = gpu ? gpu.total : s.total,
+    used = current(data, gpu, k),
+    reserved = gpu?.values.reserved ?? 0
+  const free =
+    gpu?.values.free ?? (used != null && total > 0 ? Math.max(0, total - used - reserved) : undefined)
+  const reserveNote = reserved > 0 ? '系统预留 ' + fmt(reserved * 1024, 0) + ' MiB' : ''
+  const { Icon, color } = metrics[k]
+  return (
+    <section className="panel capacity">
+      <button className="hardware" onClick={onHost} aria-label="查看设备信息">
+        <div className="hardware-text">
+          <span className="eyebrow">
+            {gpu ? 'GPU ' + gpu.index : 'CPU'} <ChevronRight size={14} />
+          </span>
+          <strong>{gpu ? shortName(gpu.name) : s.cpu || '系统处理器'}</strong>
+          <span>{gpu ? (gpu.driver ? '驱动 ' + gpu.driver : s.name) : '未检测到 NVIDIA 显卡'}</span>
+        </div>
         {gpu ? (
           <GpuArt pro={gpu.name.includes('PRO')} />
         ) : (
-          <Server className="cpu-art" size={84} strokeWidth={1.3} />
+          <Server className="cpu-art" size={66} strokeWidth={1.25} />
         )}
-        <strong>{gpu ? shortName(gpu.name) : data.live.system.cpu || '系统处理器'}</strong>
-        <span>
-          {gpu
-            ? [
-                gpu.name.includes('Blackwell') ? 'Blackwell' : '',
-                gpu.total ? fmt(gpu.total) + ' GiB' : '',
-                gpu.driver ? '驱动 ' + gpu.driver : '',
-              ]
-                .filter(Boolean)
-                .join('  ·  ')
-            : '暂未检测到 NVIDIA 显卡'}
-        </span>
       </button>
-    </div>
-  )
-}
-export function Hero({
-  data,
-  gpu,
-  k,
-  onMetric,
-  onPick,
-  onHost,
-}: {
-  data: Data
-  gpu?: GPU
-  k: Metric
-  onMetric: (k: Metric) => void
-  onPick: (g: number) => void
-  onHost: () => void
-}) {
-  return (
-    <section className="panel hero">
-      <Hardware gpu={gpu} data={data} onPick={onPick} onHost={onHost} />
-      <div className="primary">
-        <div className="chart-heading">
-          <div className="main-metric">
-            <Popover
-              align="left"
-              label="切换趋势指标"
-              className="picker"
-              trigger={
-                <>
-                  {metrics[k].title}
-                  <ChevronDown size={15} strokeWidth={2.4} />
-                </>
-              }
-            >
-              {keys
-                .filter((id) => data.history.stats[id])
-                .map((id) => {
-                  const { Icon, title, color } = metrics[id]
-                  return (
-                    <button
-                      key={id}
-                      aria-pressed={k === id}
-                      data-dismiss
-                      className="menu-item"
-                      onClick={() => onMetric(id)}
-                    >
-                      <Icon size={17} color={color} />
-                      {title}
-                      {id === k && <Check size={16} />}
-                    </button>
-                  )
-                })}
-            </Popover>
-            <Reading k={k} data={data} gpu={gpu} />
-          </div>
-          <Stats k={k} data={data} />
+      <button
+        className="allocation"
+        onClick={() => detail(k)}
+        title={reserveNote || undefined}
+        aria-label={
+          metrics[k].title +
+          '详情，剩余 ' +
+          fmt(free, 2) +
+          ' GiB，已用 ' +
+          fmt(used, 2) +
+          ' GiB，' +
+          reserveNote
+        }
+      >
+        <span className="card-label">
+          <Icon color={color} size={20} />
+          {gpu ? '可用显存' : '可用内存'}
+          <ChevronRight size={17} />
+        </span>
+        <div className="reading">
+          {fmt(free, 2)}
+          {free != null && <span>GiB</span>}
         </div>
-        <Trend k={k} data={data} />
-      </div>
+        <div className="capacity-bar" aria-hidden="true">
+          {free != null && total > 0 && (
+            <>
+              <span style={{ width: Math.min(100, ((used ?? 0) * 100) / total) + '%' }} />
+              {reserved > 0 && <i style={{ width: (reserved * 100) / total + '%' }} />}
+            </>
+          )}
+        </div>
+        <div className="legend">
+          <span>已用 {fmt(used, 2)} GiB</span>
+          <span>总计 {fmt(total || undefined, 2)} GiB</span>
+        </div>
+      </button>
     </section>
   )
 }
+
+export function Hero(props: View & { k: Metric; onMetric: (k: Metric) => void; onHost: () => void }) {
+  const { k, data, gpu, detail } = props
+  const [zoom, setZoom] = useState(false)
+  return (
+    <div className="hero">
+      <section className="panel primary">
+        <div className="chart-heading">
+          <div className="main-metric">
+            <MetricPicker {...props} />
+            <Reading k={k} data={data} gpu={gpu} />
+          </div>
+          <Stats k={k} data={data} />
+          {k === 'gpu' ? (
+            <Zoom zoom={zoom} toggle={() => setZoom(!zoom)} />
+          ) : (
+            <button className="zoom" aria-label={metrics[k].title + '详情'} onClick={() => detail(k)}>
+              <Info size={17} />
+              <span>详情</span>
+            </button>
+          )}
+        </div>
+        <Trend k={k} data={data} zoom={zoom} annotate />
+      </section>
+      <Capacity {...props} />
+    </div>
+  )
+}
+
 export function SmallCards({ data, gpu, detail }: View) {
-  const cards: Metric[] = gpu ? featured : ['cpu', 'ram', 'rx', 'tx']
+  const cards: Metric[] = gpu
+    ? ['temp', 'power', 'clock', data.history.stats.fan || !data.history.stats.bus ? 'fan' : 'bus']
+    : ['rx', 'tx']
   return (
     <div className="minis">
       {cards.map((k) => {
@@ -227,19 +266,15 @@ export function SmallCards({ data, gpu, detail }: View) {
             className="panel mini-card"
             key={k}
             onClick={() => detail(k)}
-            aria-label={title + '详情'}
+            style={{ '--accent': color } as CSSProperties}
+            aria-label={title + '详情，' + value(k, current(data, gpu, k)) + ' ' + metrics[k].unit}
           >
-            <div className="card-label">
-              <Glyph color={color}>
-                <Icon size={19} />
-              </Glyph>
+            <span className="card-label">
+              <Icon size={19} color={color} strokeWidth={2.35} />
               {title}
-              <ChevronRight size={15} />
-            </div>
-            <div className="card-value">
-              <Reading k={k} data={data} gpu={gpu} />
-              {k === 'vram' && <Limit k={k} data={data} gpu={gpu} />}
-            </div>
+              <ChevronRight size={16} />
+            </span>
+            <Reading k={k} data={data} gpu={gpu} />
             {data.history.stats[k] ? (
               <Trend data={data} k={k} mini />
             ) : (
@@ -251,72 +286,57 @@ export function SmallCards({ data, gpu, detail }: View) {
     </div>
   )
 }
-export function MetricDetail({
-  k,
-  data,
-  gpu,
-  close,
-}: {
-  k: Metric
-  data: Data
-  gpu?: GPU
-  close: () => void
-}) {
+
+export function MetricDetail({ k, data, gpu, close }: ReadProps & { close: () => void }) {
   const m = metrics[k],
     s = data.history.stats[k]
+  const [zoom, setZoom] = useState(false)
   return (
     <Dialog title={m.title} close={close}>
       <div className="card-value">
         <Reading k={k} gpu={gpu} data={data} />
         <Limit k={k} gpu={gpu} data={data} />
+        {k === 'gpu' && <Zoom zoom={zoom} toggle={() => setZoom(!zoom)} />}
       </div>
-      <Trend k={k} data={data} />
+      <Trend k={k} data={data} zoom={zoom} annotate />
       <Stats k={k} data={data} full />
       {k === 'vram' && gpu?.values.reserved != null && (
         <p className="hint">系统预留 {fmt(gpu.values.reserved * 1024, 0)} MiB，未计入已分配显存。</p>
       )}
       <p className="explain">{m.info}</p>
-      <p className="hint">当前区间共 {fmt(s?.n ?? 0, 0)} 次有效采样</p>
+      <p className="hint">
+        {s?.peakAt && '峰值时间 ' + time(s.peakAt) + ' · '}当前区间共 {fmt(s?.n ?? 0, 0)} 次有效采样
+      </p>
     </Dialog>
   )
 }
+
 export function History({ gpu, data, detail }: View) {
-  const h = data.history
   return (
-    <section>
-      <div className="history-intro">
-        <div>
-          {h.step > 2000 ? '曲线按 ' + h.step / 1000 + ' 秒取均值' : '曲线显示原始采样'}
-          ，统计值按区间内的全部采样计算。仅显示已有记录。
-        </div>
-        <button className="action" onClick={() => exportCSV(data, gpu)}>
-          <Download size={16} />
-          导出 CSV
-        </button>
-      </div>
-      <div className="history-grid">
-        {keys
-          .filter((k) => h.stats[k])
-          .map((k) => {
-            const { Icon, title, color } = metrics[k]
-            return (
-              <div className="panel history-card" key={k}>
-                <div className="chart-heading">
-                  <div>
-                    <button className="picker" onClick={() => detail(k)}>
-                      <Icon size={18} color={color} />
-                      {title}
-                      <ChevronRight size={14} />
-                    </button>
-                    <Reading k={k} data={data} gpu={gpu} />
-                  </div>
-                  <Stats k={k} data={data} />
+    <section className="history-grid">
+      {keys
+        .filter((k) => data.history.stats[k])
+        .map((k) => {
+          const { Icon, title, color } = metrics[k]
+          return (
+            <div className="panel history-card" key={k}>
+              <div className="chart-heading">
+                <div>
+                  <button className="picker" onClick={() => detail(k)}>
+                    <Glyph color={color}>
+                      <Icon size={18} />
+                    </Glyph>
+                    {title}
+                    <ChevronRight size={15} />
+                  </button>
+                  <Reading k={k} data={data} gpu={gpu} />
                 </div>
-                <Trend k={k} data={data} />
+                <Stats k={k} data={data} />
               </div>
-            )
-          })}
-      </div>
+              <Trend k={k} data={data} />
+            </div>
+          )
+        })}
     </section>
   )
 }

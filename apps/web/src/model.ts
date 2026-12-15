@@ -122,7 +122,7 @@ export const metrics = {
   },
 }
 export const keys = Object.keys(metrics) as Metric[]
-type Values = Partial<Record<Metric | 'pstate' | 'reserved', number>>
+type Values = Partial<Record<Metric | 'pstate' | 'reserved' | 'free', number>>
 export type GPU = {
   name: string
   index: number
@@ -143,7 +143,7 @@ export type Sys = {
   disks: { letter: string; used: number; total: number }[]
   values: Values
 }
-export type Stat = { min: number; max: number; avg: number; n: number }
+export type Stat = { min: number; max: number; avg: number; n: number; peakAt?: number }
 export type Series = {
   points: { t: number; v: Values }[]
   start: number

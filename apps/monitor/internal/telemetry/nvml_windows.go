@@ -97,10 +97,12 @@ func (n *nvidia) read() []GPU {
 		v2.Version = uint32(unsafe.Sizeof(v2)) | (2 << 24)
 		if n.call("DeviceGetMemoryInfo_v2", handle, uintptr(unsafe.Pointer(&v2))) && v2.Total != 0 {
 			g.Total = float64(v2.Total) / GiB
+			g.Values["free"] = float64(v2.Free) / GiB
 			g.Values["reserved"] = float64(v2.Reserved) / GiB
 			g.Values["vram"] = float64(v2.Used) / GiB
 		} else if n.call("DeviceGetMemoryInfo", handle, uintptr(unsafe.Pointer(&mem))) {
 			g.Total = float64(mem.Total) / GiB
+			g.Values["free"] = float64(mem.Free) / GiB
 			g.Values["vram"] = float64(mem.Used) / GiB
 		}
 		var x uint32

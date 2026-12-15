@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 
 type Datum = { t: number; y?: number }
 type Props = {
@@ -12,6 +12,9 @@ type Props = {
   unit?: string
   minScale?: number
   cap?: number
+  fixed?: boolean
+  annotate?: boolean
+  peak?: { t: number; y: number }
   format: (v: number) => string
 }
 const clock = (t: number, seconds = false) =>
@@ -31,7 +34,7 @@ function nice(n: number) {
 function tick(x: number) {
   return Number(x.toPrecision(4)).toString()
 }
-type XY = Datum & { x: number; top: number }
+type XY = { t: number; y: number; x: number; top: number }
 function stroke(points: XY[]) {
   // A bounded cubic connector with horizontal tangents at extrema. Do not overshoot data.
   return points
@@ -54,51 +57,85 @@ export function Chart({
   unit = '',
   minScale = 1,
   cap,
+  fixed = false,
+  annotate = false,
+  peak,
   format,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null),
     id = 'chart' + useId().replace(/[^a-zA-Z0-9]/g, '')
-  const [dim, resize] = useState({ w: mini ? 220 : 640, h: mini ? 52 : 180 })
+  const [dim, resize] = useState({ w: mini ? 220 : 640, h: mini ? 52 : 180, font: 12 })
   const [cursor, hover] = useState<number | null>(null)
+  const [pinned, pin] = useState(false)
+  const reset = () => {
+    hover(null)
+    pin(false)
+  }
+  useEffect(() => {
+    if (!pinned) return
+    function outside(e: Event) {
+      if (!ref.current?.contains(e.target as Node)) reset()
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [pinned])
   useEffect(() => {
     const o = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect
-      if (width > 0 && height > 0) resize({ w: Math.round(width), h: Math.round(height) })
+      const label = entry.target.querySelector('text')
+      const font = label ? parseFloat(getComputedStyle(label).fontSize) : 12
+      if (width > 0 && height > 0) resize({ w: Math.round(width), h: Math.round(height), font })
     })
     if (ref.current) o.observe(ref.current)
     return () => o.disconnect()
   }, [])
-  const { w, h } = dim
-  const right = mini ? 1 : unit === '%' ? 40 : 47,
+  const { w, h, font } = dim
+  const right = mini ? 1 : Math.round(font * (unit === '%' ? 3.7 : 4.3)),
     left = mini ? 1 : 5,
     width = Math.max(1, w - right - left),
-    base = h - (mini ? 1 : 28),
-    top = mini ? 5 : 10
+    base = h - (mini ? 3 : font * 2.4),
+    // Reserve the space above the curve for the peak label even at full load.
+    top = mini ? 3 : annotate ? 2 * font + 14 : font
   const view = useMemo(() => {
     const samples = data.filter((p): p is { t: number; y: number } => p.y != null && Number.isFinite(p.y))
     const ys = samples.map((d) => d.y),
-      mx = Math.max(0, ...ys),
+      mx = Math.max(peak?.y ?? 0, ...ys),
       mn = Math.min(mx, ...ys)
     let bottom = 0,
       limit = Math.min(cap || Infinity, Math.max(minScale, nice(mx * 1.06)))
     if (mini) {
-      const pad = Math.max((mx - mn) * 0.23, mx * 0.008, minScale * 0.035)
+      const pad = Math.max((mx - mn) * 0.18, mx * 0.012, minScale * 0.075)
       bottom = Math.max(0, mn - pad * 1.75)
       limit = Math.max(bottom + pad * 3, mx + pad)
+    } else if (fixed && cap) {
+      limit = cap
+    } else if (cap && mn > 5) {
+      const span = Math.min(cap, Math.max(minScale, nice((mx - mn) * 1.25)))
+      bottom = Math.max(0, Math.min(cap - span, Math.floor((mn + mx - span) / 2)))
+      limit = Math.min(cap, Math.max(bottom + span, mx))
     }
     const xAt = (t: number) => left + (width * (t - start)) / Math.max(1, end - start)
     const pos = (v: number) => top + (base - top) * (1 - (v - bottom) / Math.max(1e-9, limit - bottom))
     const pts = samples.map((d) => ({ ...d, x: +xAt(d.t).toFixed(2), top: +pos(d.y).toFixed(2) }))
     const paths: XY[][] = []
+    let gap: { start: number; end: number; x: number; width: number } | undefined
     let last = -1
     for (const p of pts) {
-      if (last === -1 || p.t - last > step * 2.3) paths.push([])
+      if (last === -1 || p.t - last > step * 2.3) {
+        paths.push([])
+        if (last !== -1 && (!gap || p.t - last > gap.end - gap.start)) {
+          gap = { start: last, end: p.t, x: xAt(last), width: p.x - xAt(last) }
+        }
+      }
       paths[paths.length - 1].push(p)
       last = p.t
     }
     return {
       pts,
       limit,
+      bottom,
+      gap,
+      high: peak ? { x: xAt(peak.t), top: pos(peak.y) } : undefined,
       paths: paths.map((arr) => {
         const first = arr[0],
           last = arr[arr.length - 1],
@@ -110,17 +147,28 @@ export function Chart({
         }
       }),
     }
-  }, [data, start, end, mini, step, width, base, left, top, minScale, cap])
-  const { pts, paths, limit } = view,
+  }, [data, start, end, mini, step, width, base, left, top, minScale, cap, fixed, peak?.t, peak?.y])
+  const { pts, paths, limit, bottom, gap, high } = view,
     last = pts.at(-1)
-  const selected =
+  // Anchor the scrubber to a sample time, even as the live window moves.
+  const index =
     cursor == null
-      ? undefined
-      : pts.reduce<typeof last>(
-          (a, p) => (!a || Math.abs(p.x - cursor) < Math.abs(a.x - cursor) ? p : a),
-          undefined,
+      ? pts.length - 1
+      : pts.reduce(
+          (best, p, i) => (Math.abs(p.t - cursor) < Math.abs(pts[best].t - cursor) ? i : best),
+          0,
         )
-  const ticks = w < 370 ? 3 : w < 530 ? 4 : 6
+  const selected =
+    cursor != null && pts.length && cursor >= pts[0].t && cursor <= end ? pts[index] : undefined
+  const active = selected ?? last
+  const interactive = !mini && !!last
+  const describe = (p: XY) =>
+    clock(p.t, true) + '，' + format(p.y) + ' ' + unit + (step > 2000 ? '，区间均值' : '')
+  function scrub(e: PointerEvent<HTMLDivElement>) {
+    const x = e.clientX - e.currentTarget.getBoundingClientRect().left
+    hover(pts.reduce((best, p) => (Math.abs(p.x - x) < Math.abs(best.x - x) ? p : best)).t)
+  }
+  const ticks = Math.max(2, Math.min(w < 370 ? 3 : w < 530 ? 4 : 6, Math.floor(width / (font * 6))))
   const times = Array.from({ length: ticks }, (_, i) => i / (ticks - 1))
   const lines = Array.from({ length: 5 }, (_, i) => i / 4)
   const showSecs = end - start < (ticks - 1) * 59000
@@ -130,14 +178,71 @@ export function Chart({
       className={mini ? 'plot mini' : 'plot'}
       style={{ '--accent': color } as CSSProperties}
       aria-hidden={mini ? true : undefined}
-      role={mini ? undefined : 'img'}
-      aria-label={mini ? undefined : title + '，' + (last ? format(last.y!) + unit : '尚无数据')}
-      onPointerMove={
-        mini ? undefined : (e) => hover(e.clientX - e.currentTarget.getBoundingClientRect().left)
+      role={mini ? undefined : interactive ? 'slider' : 'img'}
+      tabIndex={interactive ? 0 : undefined}
+      aria-label={
+        mini
+          ? undefined
+          : title +
+            (last ? '，用方向键查看采样' : '，尚无数据') +
+            (peak ? '，峰值 ' + format(peak.y) + unit + '，' + clock(peak.t, true) : '') +
+            (annotate && gap
+              ? '，' + clock(gap.start, true) + ' 至 ' + clock(gap.end, true) + ' 采样中断'
+              : '')
       }
-      onPointerLeave={() => hover(null)}
+      aria-valuemin={interactive ? 1 : undefined}
+      aria-valuemax={interactive ? pts.length : undefined}
+      aria-valuenow={interactive ? (selected ? index + 1 : pts.length) : undefined}
+      aria-valuetext={interactive && active ? describe(active) : undefined}
+      onKeyDown={
+        !interactive
+          ? undefined
+          : (e) => {
+              const current = selected ? index : pts.length - 1
+              if (e.key === 'Escape') {
+                if (selected) {
+                  e.preventDefault()
+                  reset()
+                }
+                return
+              }
+              const move: Record<string, number> = {
+                Home: 0,
+                End: pts.length - 1,
+                ArrowRight: current + 1,
+                ArrowLeft: current - 1,
+                ArrowUp: current + 1,
+                ArrowDown: current - 1,
+                PageUp: current + 10,
+                PageDown: current - 10,
+              }
+              if (!Object.hasOwn(move, e.key)) return
+              e.preventDefault()
+              pin(true)
+              hover(pts[Math.max(0, Math.min(pts.length - 1, move[e.key]))].t)
+            }
+      }
+      onBlur={reset}
+      onPointerMove={
+        !interactive
+          ? undefined
+          : (e) => {
+              if (!pinned || e.buttons) scrub(e)
+            }
+      }
+      onPointerLeave={() => {
+        if (!pinned) hover(null)
+      }}
+      onPointerCancel={reset}
       onPointerDown={
-        mini ? undefined : (e) => hover(e.clientX - e.currentTarget.getBoundingClientRect().left)
+        !interactive
+          ? undefined
+          : (e) => {
+              if (e.button !== 0) return
+              e.currentTarget.setPointerCapture(e.pointerId)
+              pin(e.pointerType !== 'mouse')
+              scrub(e)
+            }
       }
     >
       <svg
@@ -164,8 +269,8 @@ export function Chart({
                 stroke="var(--grid)"
                 strokeDasharray={f === 1 ? '' : '3 4'}
               />
-              <text textAnchor="end" x={w} y={top + f * (base - top) + 4}>
-                {tick((1 - f) * limit)}
+              <text textAnchor="end" x={w} y={top + f * (base - top) + font / 3}>
+                {tick(bottom + (1 - f) * (limit - bottom))}
                 {unit === '%' ? '%' : ''}
               </text>
             </g>
@@ -181,6 +286,24 @@ export function Chart({
               {clock(start + (end - start) * f, showSecs)}
             </text>
           ))}
+        {annotate && gap && (
+          <g>
+            <rect
+              x={gap.x}
+              y={top}
+              width={gap.width}
+              height={base - top}
+              rx={4}
+              fill="var(--muted)"
+              opacity={0.08}
+            />
+            {gap.width > 80 && (
+              <text x={gap.x + gap.width / 2} y={(top + base) / 2} textAnchor="middle">
+                采样中断
+              </text>
+            )}
+          </g>
+        )}
         {paths.map((d, i) => (
           <g key={i}>
             <path d={d.fill} fill={'url(#' + id + ')'} />
@@ -208,6 +331,12 @@ export function Chart({
             />
           </g>
         )}
+        {peak && high && !selected && (
+          <g>
+            <line x1={high.x} x2={high.x} y1={high.top} y2={high.top - 14} stroke={color} />
+            <circle cx={high.x} cy={high.top} r="4" fill="var(--panel)" stroke={color} strokeWidth={2} />
+          </g>
+        )}
         {selected && (
           <g>
             <line
@@ -230,6 +359,21 @@ export function Chart({
           </g>
         )}
       </svg>
+      {peak && high && !selected && (
+        <span
+          aria-hidden
+          className="peak"
+          style={{
+            left: Math.max(0, Math.min(left + width - 1, high.x)),
+            top: Math.max(0, high.top - (14 + font * 2)),
+            transform: 'translateX(-' + (100 * (high.x - left)) / width + '%)',
+          }}
+        >
+          峰值 {format(peak.y)}
+          {unit}
+          {width > font * 35 && <span> · {clock(peak.t, true)}</span>}
+        </span>
+      )}
       {!mini && !last && <div className="plot-empty">暂无采样数据</div>}
       {selected && (
         <div
@@ -242,7 +386,10 @@ export function Chart({
             top: 2,
           }}
         >
-          <small>{clock(selected.t, true)}</small>
+          <small>
+            {clock(selected.t, true)}
+            {step > 2000 ? ' 均值' : ''}
+          </small>
           <strong>
             {format(selected.y!)} {unit}
           </strong>

@@ -142,13 +142,14 @@ func (st *Store) Push(s telemetry.Snapshot) {
 }
 
 type Stat struct {
-	Avg   float64 `json:"avg"`
-	Min   float64 `json:"min"`
-	Max   float64 `json:"max"`
-	Count int     `json:"n"`
+	Avg    float64 `json:"avg"`
+	Min    float64 `json:"min"`
+	Max    float64 `json:"max"`
+	Count  int     `json:"n"`
+	PeakAt int64   `json:"peakAt"`
 }
 
-func (s *Stat) add(x float32) {
+func (s *Stat) add(x float32, at int64) {
 	if x < 0 {
 		return
 	}
@@ -158,6 +159,7 @@ func (s *Stat) add(x float32) {
 	}
 	if s.Count == 0 || v > s.Max {
 		s.Max = v
+		s.PeakAt = at
 	}
 	s.Count++
 	s.Avg += (v - s.Avg) / float64(s.Count)
@@ -182,7 +184,7 @@ type bucket [len(keys)]Stat
 
 func (b *bucket) update(f frame, index int, name string, reserved float32) {
 	for i, x := range f.Host {
-		b[i].add(x)
+		b[i].add(x, f.At)
 	}
 	for _, d := range f.Cards {
 		if d.Index == index && d.Name == name {
@@ -191,7 +193,7 @@ func (b *bucket) update(f frame, index int, name string, reserved float32) {
 				if !d.ExcludesReserved && keys[len(f.Host)+i] == "vram" && x >= 0 && reserved > 0 {
 					x = max(0, x-reserved)
 				}
-				b[len(f.Host)+i].add(x)
+				b[len(f.Host)+i].add(x, f.At)
 			}
 			break
 		}

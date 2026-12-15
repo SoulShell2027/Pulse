@@ -19,9 +19,11 @@ import {
   Wifi,
   ChevronsUpDown,
   X,
+  ArrowDownWideNarrow,
 } from 'lucide-react'
 import { fmt, percent, memory, duration, time, type Proc, type GPU, type Sys, type Data } from './model'
 import type { View } from './Trends'
+import { GpuArt } from './GpuArt'
 
 function List({ items }: { items: [string, string][] }) {
   return (
@@ -55,6 +57,11 @@ export function HostInfo({ data, gpu, close }: { data: Data; gpu?: GPU; close: (
   const s = data.live.system
   return (
     <Dialog title="设备信息" close={close}>
+      {gpu && (
+        <div className="device-image">
+          <GpuArt pro={gpu.name.includes('PRO')} />
+        </div>
+      )}
       <List
         items={[
           ['主机', s.name],
@@ -159,11 +166,19 @@ export function Resources({ data, detail, onHost }: View & { onHost: () => void 
           </Glyph>
           <div className="resource-label network">
             <span>网络</span>
-            <button onClick={() => detail('rx')} title="网络下行">
+            <button
+              onClick={() => detail('rx')}
+              title="网络下行"
+              aria-label={'网络下行 ' + fmt(m.rx, 2) + ' MiB/s'}
+            >
               <ArrowDown color="var(--green)" size={14} />
               {m.rx == null ? '—' : fmt(m.rx * (useKB ? 1024 : 1), useKB ? 1 : 2)}
             </button>
-            <button onClick={() => detail('tx')} title="网络上行">
+            <button
+              onClick={() => detail('tx')}
+              title="网络上行"
+              aria-label={'网络上行 ' + fmt(m.tx, 2) + ' MiB/s'}
+            >
               <ArrowUp color="var(--blue)" size={14} />
               {m.tx == null ? '—' : fmt(m.tx * (useKB ? 1024 : 1), useKB ? 1 : 2)}{' '}
               <em>{useKB ? 'KiB/s' : 'MiB/s'}</em>
@@ -228,7 +243,11 @@ export function Processes({ data, more }: { data: Data; more?: () => void }) {
     <section className={'panel processes ' + (more ? 'compact' : '')}>
       <div className="section-title">
         <h2>
-          GPU 进程<span className="count">{all.length}</span>
+          GPU 进程
+          <span className="count">
+            {query ? items.length + ' / ' : ''}
+            {all.length}
+          </span>
         </h2>
         {more ? (
           <button className="link" onClick={more}>
@@ -253,6 +272,28 @@ export function Processes({ data, more }: { data: Data; more?: () => void }) {
           </label>
         )}
       </div>
+      {!more && (
+        <div className="sort-controls">
+          <label>
+            <ArrowDownWideNarrow size={17} />按
+            <select
+              aria-label="选择进程排序方式"
+              value={sort}
+              onChange={(e) => toggle(e.target.value as Sort)}
+            >
+              {cols.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button onClick={() => reverse((v) => !v)}>
+            <Arrow size={16} />
+            {desc ? '降序' : '升序'}
+          </button>
+        </div>
+      )}
       <div className="table-wrap">
         <table>
           <thead>
@@ -286,10 +327,24 @@ export function Processes({ data, more }: { data: Data; more?: () => void }) {
                     <span>{p.name}</span>
                   </button>
                 </td>
-                <td className="pid">{p.pid}</td>
-                <td className="gpu">{percent(p.gpu)}</td>
-                <td className="memory">{memory(p.memory)}</td>
-                {!more && <td className="shared">{memory(p.shared)}</td>}
+                <td className="pid">
+                  <span className="cell-label">PID </span>
+                  {p.pid}
+                </td>
+                <td className="gpu">
+                  <span className="cell-label">GPU </span>
+                  {percent(p.gpu)}
+                </td>
+                <td className="memory">
+                  <span className="cell-label">专用显存 </span>
+                  {memory(p.memory)}
+                </td>
+                {!more && (
+                  <td className="shared">
+                    <span className="cell-label">共享内存 </span>
+                    {memory(p.shared)}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

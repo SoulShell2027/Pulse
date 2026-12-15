@@ -35,6 +35,9 @@ func TestRawPeakAndTimeBuckets(t *testing.T) {
 		frames = append(frames, capture(testSample(now-int64(43199-i)*2000, busy)))
 	}
 	h := report(frames, now, 86400, 0, "test", 0)
+	if got, want := h.Stats["gpu"].PeakAt, frames[31213].At; got != want {
+		t.Fatalf("peak must use the raw sample time: got %d, want %d", got, want)
+	}
 	if len(h.Points) > 181 || h.Step != 480000 || h.Stats["gpu"].Max != 100 || math.Abs(h.Stats["gpu"].Avg-100./43200) > 0.00001 {
 		t.Fatal("unexpected full day aggregation", h.Step, len(h.Points), h.Stats["gpu"])
 	}

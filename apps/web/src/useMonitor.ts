@@ -59,6 +59,7 @@ export function useMonitor(span: Span, gpu: number, delay: number, paused: boole
   }, [at, paused, delay])
   return {
     data: frame?.data,
+    displayedGPU: frame?.id,
     error: error || stale,
     loading: !frame || span !== frame.range || gpu !== frame.id,
     retry: () => setRev((n) => n + 1),

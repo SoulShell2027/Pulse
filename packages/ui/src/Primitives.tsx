@@ -12,7 +12,17 @@ export function Segment<T extends string>({
   label: string
 }) {
   return (
-    <div className="segment" aria-label={label} role="group">
+    <div
+      className="segment switcher"
+      aria-label={label}
+      role="group"
+      style={
+        {
+          '--position': options.findIndex(([v]) => v === value),
+          '--items': options.length,
+        } as CSSProperties
+      }
+    >
       {options.map(([v, t]) => (
         <button key={v} onClick={() => onChange(v)} aria-pressed={v === value}>
           {t}
@@ -69,15 +79,36 @@ export function Popover({
         aria-expanded={open}
         ref={toggle}
         onClick={() => setOpen(!open)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault()
+            setOpen(true)
+            requestAnimationFrame(() =>
+              wrap.current?.querySelector<HTMLButtonElement>('.menu button')?.focus(),
+            )
+          }
+        }}
       >
         {trigger}
       </button>
       {open && (
         <div
           id={id}
-          className={'menu ' + align}
+          className={'menu glass ' + align}
+          onKeyDown={(e) => {
+            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+            const items = Array.from(
+              e.currentTarget.querySelectorAll('button:not(:disabled)'),
+            ) as HTMLButtonElement[]
+            const index = items.indexOf(document.activeElement as HTMLButtonElement)
+            e.preventDefault()
+            items[(index + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus()
+          }}
           onClick={(e) => {
-            if ((e.target as Element).closest('[data-dismiss]')) setOpen(false)
+            if ((e.target as Element).closest('[data-dismiss]')) {
+              setOpen(false)
+              toggle.current?.focus({ preventScroll: true })
+            }
           }}
         >
           {children}

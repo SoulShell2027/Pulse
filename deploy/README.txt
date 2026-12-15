@@ -1,4 +1,4 @@
-Pulse 1.0.1 · Windows 10/11 x64 算力看板
+Pulse 2.0.0 · Windows 10/11 x64 算力看板
 
 将整个 ZIP 解压到本地目录。目标机不用额外安装 Go、Node.js、pnpm 或 CUDA Toolkit。
 要查看 NVIDIA 指标，目标机需有可用的 NVIDIA 显卡和驱动。进程统计依赖 Windows GPU 性能计数器。
