@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { root, goDir, run, version, edition } from './common.mjs'
@@ -52,9 +52,11 @@ export function buildUnix({ all, archive, targets = all ? targetList : [native] 
     }
     const goEnv = (...args) => execFileSync('go', args, { cwd: goDir, encoding: 'utf8' }).trim()
     const license = (name) => read(goEnv('list', '-m', '-f', '{{.Dir}}', name) + '/LICENSE')
+    // Debian and Homebrew may ship the Go license outside GOROOT.
+    const goLicense = goEnv('env', 'GOROOT') + '/LICENSE'
     let notice =
       'Go\n' +
-      read(goEnv('env', 'GOROOT') + '/LICENSE') +
+      read(existsSync(goLicense) ? goLicense : root + 'deploy/unix/Go-LICENSE.txt') +
       '\ngolang.org/x/sys\n' +
       license('golang.org/x/sys')
     if (mac) notice += '\ngithub.com/ebitengine/purego\n' + license('github.com/ebitengine/purego')

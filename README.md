@@ -291,6 +291,8 @@ Invoke-RestMethod -Uri http://127.0.0.1:9610/api/health
 
 ### 开发与构建
 
+日常使用 `pnpm test`。提交前可执行 `pnpm ci:platform` 验证本机安装包，或在 Windows 上用 `pnpm ci:all` 手动联测 Windows、WSL 和 Mac。[持续集成与本地联测](docs/ci.md) 说明了环境变量、暂存区测试和 GitHub Actions 五个原生目标。
+
 使用 Node.js 24、pnpm 11 和 Go 1.25 或更高版本。macOS 和 Linux 下 `pnpm build` 生成 `dist/pulse`，`pnpm package` 生成当前平台的 tar.gz 和校验值，macOS 还会生成当前架构的 DMG。
 
 用 `pnpm package:dmg` 构建 Apple 芯片版和 Intel 版两份 DMG。Mac 可直接构建，Windows 和 Linux 通过环境变量 `PULSE_DMG_HOST` 指定受信任的 Mac SSH 主机。配置后在 Windows 上执行 `pnpm package:all` 会生成两个 ZIP、四个 tar.gz 和两个 DMG。未指定 Mac 时仍可构建原六个包。详见[发布命令与验证范围](docs/platforms.md#开发和复测)。

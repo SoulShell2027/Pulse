@@ -4,9 +4,12 @@ import { run, goDir, root, pnpm } from './common.mjs'
 import { buildSensors } from './sensors.mjs'
 pnpm('typecheck')
 run(process.execPath, [
-  '--experimental-strip-types',
+  ...(process.features.typescript === false
+    ? ['--import', './scripts/test-typescript.mjs']
+    : ['--experimental-strip-types']),
   '--test',
   'scripts/app-catalog.test.mjs',
+  'scripts/ci-archive.test.mjs',
   'scripts/device-config.test.mjs',
   'scripts/device-readings.test.mjs',
   'scripts/dmg.test.mjs',

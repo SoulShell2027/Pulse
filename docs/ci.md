@@ -1,0 +1,63 @@
+# Pulse 持续集成与本地联测
+
+## 选择命令
+
+| 目标 | 在仓库根目录执行 | 测试内容 |
+| --- | --- | --- |
+| 快速检查 | `pnpm test` | TypeScript、前端逻辑和归档测试、Go 静态检查与测试，Windows 额外检查传感器 |
+| 验收当前机器的发布包 | `pnpm ci:platform` | 运行测试、打包、校验、解压并启动程序，保留 `dist/` 下的本机包 |
+| 手动验收三台环境 | `pnpm ci:all` | 从 Windows 将同一份已提交源码分别交给本机、WSL 和指定 Mac 独立构建，输出汇总 |
+| 验收准备提交的变更 | `pnpm ci:all --staged` | 测试 Git 暂存区快照，报告使用 Git 树对象 ID |
+
+开发机使用 Node.js 24、根目录 `packageManager` 声明的 pnpm 版本和 Go 1.26。首次在工作目录运行前执行 `pnpm install --frozen-lockfile`。Windows 需要 .NET SDK 8 及 Windows PowerShell，支持在 `output/dotnet` 放置便携 SDK。Mac 需要 Command Line Tools。Linux 需要 tar 和 gzip。
+
+## 从 Windows 手动联测
+
+先确认 WSL 的发行版名称，以及能用当前 Windows 用户通过 OpenSSH 非交互登录目标 Mac。请预先核对并信任 SSH 主机密钥。使用自定义端口或密钥时可配置本地 SSH 别名。不要将密码、密钥或私有主机地址提交到仓库。
+
+```powershell
+$env:PULSE_CI_MAC_HOST = 'mac-builder'
+$env:PULSE_CI_WSL_DISTRO = 'Ubuntu'
+pnpm ci:all
+```
+
+将 `mac-builder` 替换为自己的 SSH 别名或 `用户名@主机`。WSL 默认使用 Ubuntu。两端都需要 Node.js、npm、Go 和依赖下载渠道。Mac 支持 Homebrew 的默认工具路径。联测会临时安装项目指定的 pnpm，构建依赖按锁文件还原。包管理器和编译器可复用各自的用户缓存。
+
+- 只对可信源码和受信任的 Mac 执行。联测会向 Mac 和 WSL 发送并运行指定快照中的 `apps/`、`packages/`、`scripts/`、`deploy/`、两份平台说明及根目录下的项目与依赖清单。不会同步工作区的 `.git/`、`dist/`、`output/` 或未跟踪文件。暂存区模式包含已暂存的新文件。
+- `PULSE_CI_MAC_HOST` 用于源码联测。`PULSE_DMG_HOST` 仅用于[制作 DMG](platforms.md#指定-mac-构建镜像)，两者独立设置。
+- 任一环境失败后仍尝试其他环境，最后返回失败退出码。最近一次三端结果写到 `output/ci/latest.json`，包含快照 ID、各端耗时和通过状态。联测产生的临时源码、安装包和测试历史在正常结束时清理。
+- 本地不安装 Git 钩子，提交不会自动触发联测。需要交付安装包时另行运行 `pnpm package:all`。
+
+## GitHub Actions
+
+[工作流](../.github/workflows/ci.yml)随代码入库。将仓库推送到启用 Actions 的 GitHub 仓库后，推送、拉取请求和手动运行均可触发。它使用托管环境，无需访问局域网机器或配置 SSH 凭据。
+
+| 原生目标 | 验收的发布文件 |
+| --- | --- |
+| Windows x64 | 标准 ZIP、增强 ZIP |
+| macOS arm64 | Apple 芯片版 tar.gz、DMG |
+| macOS amd64 | Intel 版 tar.gz、DMG |
+| Linux amd64 | x64 tar.gz |
+| Linux arm64 | ARM64 tar.gz |
+
+各任务独立执行并核对实际架构。任一任务失败不会取消其余平台的验证。推送和手动运行时，每个成功的任务将对应的包与 SHA-256 保存为工作流产物，保留 7 天。拉取请求只做验证。工作流不发布 Release、不部署服务。可用环境和额度以 [GitHub 托管运行器说明](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) 为准。
+
+## 验收范围
+
+1. 核对工作区版本，运行类型检查、前端逻辑测试、Go 静态检查和测试。Windows 另测传感器协议和主板样本。
+2. 构建当前平台的发布包，核对外层 SHA-256、内部文件清单和内容摘要，检查可执行权限及标准版和增强版差异。Mac 还会只读挂载 DMG，检查程序架构、临时签名、版本和安装入口。
+3. 从通过校验的 ZIP 或 tar.gz 中取出程序，在独立临时目录和随机回环端口启动，检查网页、静态资源、版本、实时快照、历史回放、应用和设备接口。结束后只关闭本次启动的程序。
+
+验证关闭额外传感器，不安装驱动、服务或菜单栏应用。通过验证不代表真实硬件上的温度、功耗和风扇读数已经验收。
+
+## 2026-12-16 首次联测记录
+
+用同一份 Git 暂存区快照执行了 `pnpm ci:all --staged`。三个环境的 Go 静态检查、Go 测试、发布包校验和看板启动检查均通过。
+
+| 环境 | Node 测试 | 已验证的包 | 用时 |
+| --- | --- | --- | --- |
+| Windows x64 | 63 项通过，跳过 Unix 执行权限用例 | 标准和增强 ZIP | 40 秒 |
+| Ubuntu x86-64，WSL2 | 64 项通过 | Linux tar.gz | 103 秒 |
+| Mac mini M4，arm64 | 64 项通过 | Mac tar.gz 和 DMG | 25 秒 |
+
+本轮还验证了 Windows 中文文件名解压、缺少内置 TypeScript 支持的 Linux Node 环境，以及 Go 许可证未放在 GOROOT 中的打包环境。工作流通过 actionlint 静态检查。当前仓库尚未连接远端，没有云端运行记录，Intel Mac 和 Linux ARM64 尚待原生验证。
