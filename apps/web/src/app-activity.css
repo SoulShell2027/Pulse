@@ -112,6 +112,60 @@
   padding-inline: 12px;
   border: none;
 }
+.app-records,
+.app-storage-open,
+.app-storage-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.app-records {
+  justify-content: space-between;
+  padding-inline: 4px;
+}
+.app-records .app-stopped[open] {
+  width: 100%;
+}
+.app-storage-open {
+  min-height: 40px;
+  margin-left: auto;
+  color: var(--secondary);
+  font-size: 0.84rem;
+}
+.app-storage-open:hover,
+.app-storage-open svg {
+  color: var(--aqua);
+}
+.app-storage-open[data-warning],
+.app-storage-open[data-warning] svg,
+.app-storage-actions button[data-destructive],
+.app-help [role='alert'] {
+  color: var(--orange);
+}
+.app-storage-actions {
+  margin-top: 22px;
+  justify-content: flex-end;
+}
+.app-storage-actions button {
+  border-radius: 24px;
+  background: var(--well);
+  padding: 10px 18px;
+  min-height: 44px;
+  font-weight: 550;
+  font-size: 0.9rem;
+}
+.app-storage-actions button + button:not([data-destructive]) {
+  color: var(--aqua);
+  background: color-mix(in srgb, var(--aqua) 12%, transparent);
+}
+.app-storage-actions button:disabled {
+  opacity: 0.5;
+}
+.app-resident {
+  border-inline-start: 2px solid var(--iris);
+  padding-left: 12px;
+}
 .app-stopped button {
   width: 100%;
   text-align: left;

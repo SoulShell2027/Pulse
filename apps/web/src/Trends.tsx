@@ -1,11 +1,21 @@
 import { useCallback, useMemo, useState, type CSSProperties } from 'react'
 import { Chart, Dialog, Glyph, Popover } from '@pulse/ui'
-import { Check, ChevronDown, ChevronRight, Maximize2, Minimize2, Info, ChartLine } from 'lucide-react'
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Maximize2,
+  Minimize2,
+  Info,
+  ChartLine,
+  History as Rewind,
+} from 'lucide-react'
 import { metrics, keys, value, fmt, sampleTime, type Data, type Metric, type GPU } from './model'
 import { HistoryBand } from './Band'
 import { Indicator } from './Indicator'
 import { Rolling } from './Rolling'
 import { HistoryCompare } from './HistoryCompare'
+import { Replay } from './Replay'
 
 export type View = { data: Data; gpu?: GPU; detail: (k: Metric) => void }
 type ReadProps = { k: Metric; data: Data; gpu?: GPU }
@@ -357,6 +367,7 @@ const groups: Record<string, Metric[]> = {
 }
 export function History({ gpu, data, detail }: View) {
   const [category, filter] = useState('常用')
+  const [replay, open] = useState<number>()
   const active = Object.keys(groups).filter((name) => groups[name].some((k) => data.history.stats[k]))
   const compare = category === '对比'
   const currentGroup = compare || active.includes(category) ? category : (active[0] ?? '常用')
@@ -371,6 +382,7 @@ export function History({ gpu, data, detail }: View) {
   )
   const at = data.history.points.some((p) => p.t === cursor.time) ? cursor.time : null
   const linked = { time: at, owner: cursor.owner, set }
+  const recent = Math.max(data.live.time - 30000, data.history.points[0]?.t ?? data.live.time)
   return (
     <>
       <HistoryBand
@@ -395,9 +407,19 @@ export function History({ gpu, data, detail }: View) {
             {name}
           </button>
         ))}
+        <button
+          className="replay-open"
+          aria-haspopup="dialog"
+          aria-label="时间回放"
+          title="回放最近 24 小时的原始采样"
+          onClick={() => open(recent)}
+        >
+          <Rewind size={16} /> 回放
+        </button>
       </div>
+      {replay != null && <Replay data={data} gpu={gpu} initial={replay} close={() => open(undefined)} />}
       {compare ? (
-        <HistoryCompare data={data} at={at} onSelect={(time) => set('compare', time)} />
+        <HistoryCompare data={data} at={at} onSelect={(time) => set('compare', time)} replay={open} />
       ) : (
         <section className="history-grid" data-inspecting={at != null}>
           {groups[currentGroup]

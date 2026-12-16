@@ -9,6 +9,8 @@ import { CompareRow, FleetControls } from './FleetView'
 import { quantity } from './Hardware'
 import { Rolling } from './Rolling'
 import { useFeed } from './useFeed'
+import { Hub, HubNav } from './Hub'
+import type { HubTab } from './useHub'
 import './devices.css'
 
 function Ring({ cpu, gpu, quiet }: { cpu?: number; gpu?: number; quiet: boolean }) {
@@ -95,6 +97,7 @@ function Machine({
           {(s || peer.alias) && (
             <p>
               {peer.alias && s && peer.alias !== s.name && s.name + ' · '}
+              {peer.group && peer.group + ' · '}
               {address}
               {live && ' · ' + time(live.time)}
             </p>
@@ -222,6 +225,8 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
     }
   })
   const [offset, move] = useState(0)
+  const [section, switchTab] = useState<HubTab>('hosts')
+  const [filterGroup, assign] = useState('')
   const [stale, mark] = useState(new Set<string>())
   const seen = useRef(new Map<string, { sample: number; since: number }>())
   useEffect(() => {
@@ -241,13 +246,18 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
   }, [fleet, paused, error, selection])
   const local = hostRow({ address: data.live.system.ip, live: data.live, version }, true, false)
   const hosts = [local, ...peers.map((p) => hostRow(p, false, error || stale.has(p.address)))]
-  const matched = peers.length ? matchingHosts(hosts, query, minimum, order, missing) : hosts
+  const groups = [...new Set(peers.flatMap((p) => (p.group ? [p.group] : [])))]
+  const group = groups.includes(filterGroup) ? filterGroup : ''
+  const scoped = group ? hosts.filter((r) => r.peer.group === group) : hosts
+  const tab = peers.length ? section : 'hosts'
+  const matched = peers.length ? matchingHosts(scoped, query, minimum, order, missing) : hosts
   const list = compact && !!peers.length
   const step = list ? 32 : 12
   const start = offset >= matched.length ? 0 : offset
   const visible = matched.slice(start, start + step)
 
   function resetFilters() {
+    assign('')
     filter('')
     setMinimum('')
     setMissing(false)
@@ -324,127 +334,160 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
       )}
       <div ref={grid}>
         {!!peers.length && (
-          <FleetControls
-            rows={hosts}
-            quiet={paused || error}
-            missing={missing}
-            setMissing={(v) => {
-              setMissing(v)
-              if (v) setMinimum('')
-              move(0)
+          <HubNav
+            tab={tab}
+            select={switchTab}
+            groups={groups}
+            group={group}
+            choose={(v) => {
+              resetFilters()
+              assign(v)
             }}
-            query={query}
-            filter={(v) => {
-              filter(v)
-              move(0)
-            }}
-            order={order}
-            sort={(v) => {
-              sort(v)
-              move(0)
-            }}
-            minimum={minimum}
-            setMinimum={(v) => {
-              setMinimum(v)
-              if (v) setMissing(false)
-              move(0)
-            }}
-            compact={compact}
-            toggle={changeView}
-            add={add}
           />
         )}
-        <div className={list ? 'panel fleet-list' : 'fleet'}>
-          {visible.map((row) => {
-            const p = row.peer
-            const action = !row.local && canManage && fleet && (
-              <button
-                className="action"
-                data-manage={p.address}
-                aria-label={'管理 ' + (p.alias || p.live?.system.name || p.address)}
-                onClick={() => edit({ fleet, peer: p })}
-              >
-                <PencilLine size={15} /> 管理
-              </button>
-            )
-            const quiet = paused || (!row.local && error)
-            return list ? (
-              <CompareRow key={p.address} row={row} quiet={quiet} action={action} />
-            ) : (
-              <Machine
-                key={p.address}
-                local={row.local}
-                peer={p}
-                quiet={quiet}
-                stale={row.stale}
-                action={action}
+        {tab !== 'hosts' && fleet ? (
+          <Hub
+            key={tab}
+            rows={scoped}
+            tab={tab}
+            paused={paused || error}
+            revision={fleet.revision}
+            manage={!!canManage}
+            health={data.live.system.health?.attention}
+          />
+        ) : (
+          <>
+            {!!peers.length && (
+              <FleetControls
+                rows={scoped}
+                eligible={matched}
+                quiet={paused || error}
+                missing={missing}
+                setMissing={(v) => {
+                  setMissing(v)
+                  if (v) setMinimum('')
+                  move(0)
+                }}
+                query={query}
+                filter={(v) => {
+                  filter(v)
+                  move(0)
+                }}
+                order={order}
+                sort={(v) => {
+                  sort(v)
+                  move(0)
+                }}
+                minimum={minimum}
+                setMinimum={(v) => {
+                  setMinimum(v)
+                  if (v) setMissing(false)
+                  move(0)
+                }}
+                compact={compact}
+                toggle={changeView}
+                add={add}
               />
-            )
-          })}
-          {!matched.length && (
-            <div className="fleet-no-results">
-              没有符合条件的设备{' '}
-              <button className="link" onClick={resetFilters}>
-                清除筛选
-              </button>
-            </div>
-          )}
-          {!peers.length && (
-            <section className="panel instrument fleet-guide">
-              <Pairing />
-              <h2>{guide}</h2>
-              {error ? (
-                <p>连接恢复后会自动更新，请稍候。</p>
-              ) : fleet?.invalid ? (
-                <p>请在 {name} 上检查设备配置文件，修复后重启看板。原有内容已保留。</p>
-              ) : (
-                fleet &&
-                (canManage ? (
-                  <>
-                    <p>并排查看多台主机的负载、温度和功耗。</p>
-                    {add}
-                  </>
+            )}
+            <div className={list ? 'panel fleet-list' : 'fleet'}>
+              {visible.map((row) => {
+                const p = row.peer
+                const action = !row.local && canManage && fleet && (
+                  <button
+                    className="action"
+                    data-manage={p.address}
+                    aria-label={'管理 ' + (p.alias || p.live?.system.name || p.address)}
+                    onClick={() => edit({ fleet, peer: p })}
+                  >
+                    <PencilLine size={15} /> 管理
+                  </button>
+                )
+                const quiet = paused || (!row.local && error)
+                return list ? (
+                  <CompareRow key={p.address} row={row} quiet={quiet} action={action} />
                 ) : (
-                  <p>当前为只读视图。请在 {name} 上打开本机 Pulse 看板，在「设备」页添加。</p>
-                ))
+                  <Machine
+                    key={p.address}
+                    local={row.local}
+                    peer={p}
+                    quiet={quiet}
+                    stale={row.stale}
+                    action={action}
+                  />
+                )
+              })}
+              {!matched.length && (
+                <div className="fleet-no-results">
+                  没有符合条件的设备{' '}
+                  <button className="link" onClick={resetFilters}>
+                    清除筛选
+                  </button>
+                </div>
               )}
-            </section>
-          )}
-        </div>
-        {matched.length > step && (
-          <div className="fleet-pages">
-            <button
-              className="action"
-              disabled={!start}
-              onClick={() => {
-                move(start - step)
-                grid.current?.scrollIntoView()
-              }}
-            >
-              上一页
-            </button>
-            <span>
-              {start + 1}–{start + visible.length} / {matched.length} 台
-            </span>
-            <button
-              className="action"
-              disabled={start + step >= matched.length}
-              onClick={() => {
-                move(start + step)
-                grid.current?.scrollIntoView()
-              }}
-            >
-              下一页
-            </button>
-          </div>
+              {!peers.length && (
+                <section className="panel instrument fleet-guide">
+                  <Pairing />
+                  <h2>{guide}</h2>
+                  {error ? (
+                    <p>连接恢复后会自动更新，请稍候。</p>
+                  ) : fleet?.invalid ? (
+                    <p>请在 {name} 上检查设备配置文件，修复后重启看板。原有内容已保留。</p>
+                  ) : (
+                    fleet &&
+                    (canManage ? (
+                      <>
+                        <p>并排查看多台主机的负载、温度和功耗。</p>
+                        {add}
+                      </>
+                    ) : (
+                      <p>当前为只读视图。请在 {name} 上打开本机 Pulse 看板，在「设备」页添加。</p>
+                    ))
+                  )}
+                </section>
+              )}
+            </div>
+            {matched.length > step && (
+              <div className="fleet-pages">
+                <button
+                  className="action"
+                  disabled={!start}
+                  onClick={() => {
+                    move(start - step)
+                    grid.current?.scrollIntoView()
+                  }}
+                >
+                  上一页
+                </button>
+                <span>
+                  {start + 1}–{start + visible.length} / {matched.length} 台
+                </span>
+                <button
+                  className="action"
+                  disabled={start + step >= matched.length}
+                  onClick={() => {
+                    move(start + step)
+                    grid.current?.scrollIntoView()
+                  }}
+                >
+                  下一页
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
-      <p className="instrument-note">
-        {!list && '外圈显示最忙显卡的利用率，内圈显示 CPU 利用率。'}
-        {peers.length ? '可用显存按单张显卡比较，未更新的设备不参与排名。' : '看板响应从当前主机测量。'}
-        各设备按自己的采样时间显示。
-        {!!peers.length && fleet && !canManage && !error && '请在 ' + name + ' 上打开本机看板管理设备。'}
-      </p>
+      {tab === 'hosts' && (
+        <p className="instrument-note">
+          {!list && '外圈显示最忙显卡的利用率，内圈显示 CPU 利用率。'}
+          {peers.length ? '可用显存按单张显卡比较，未更新的设备不参与排名。' : '看板响应从当前主机测量。'}
+          各设备按自己的采样时间显示。
+          {!!peers.length &&
+            fleet &&
+            !canManage &&
+            !error &&
+            '请在 ' + name + ' 上打开本机看板管理设备。'}
+        </p>
+      )}
       {message && (
         <div className="fleet-toast glass" role="status">
           <Check size={17} />

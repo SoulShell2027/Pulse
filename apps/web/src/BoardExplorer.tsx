@@ -1,5 +1,15 @@
 import { useId, useState, type CSSProperties, type ReactNode } from 'react'
-import { ArrowDown, CircuitBoard, Cpu, Fan, HardDrive, MemoryStick, Network } from 'lucide-react'
+import {
+  ArrowDown,
+  CircuitBoard,
+  Cpu,
+  Fan,
+  HardDrive,
+  MemoryStick,
+  Network,
+  Thermometer,
+  Activity,
+} from 'lucide-react'
 import { fmt, percent, shortName } from './model'
 import { regularSensor, sensorCaption } from './sensorDisplay'
 import type { View } from './Trends'
@@ -14,7 +24,7 @@ const components = [
   ['cool', '散热', Fan, '#76baff'],
 ] as const
 type Part = (typeof components)[number][0]
-const color = Object.fromEntries(components.map(([key, , , hue]) => [key, hue]))
+const partHues = Object.fromEntries(components.map(([key, , , hue]) => [key, hue]))
 const repeat = (n: number, draw: (i: number) => ReactNode) => Array.from({ length: n }, (_, i) => draw(i))
 const flow = (n?: number) => Math.min(1, Math.log1p(n ?? 0) / 7)
 const sum = (a?: number, b?: number) => (a == null && b == null ? undefined : (a ?? 0) + (b ?? 0))
@@ -55,6 +65,7 @@ export function BoardExplorer({ data, gpu }: View) {
     v = sys.values,
     g = gpu?.values
   const [chosen, select] = useState<Part>('cpu')
+  const [thermal, changeMode] = useState(false)
   const active = chosen === 'gpu' && !gpu ? 'cpu' : chosen
   const sensors = sys.sensors?.filter(regularSensor)
   const caseFan = sensors?.find((s) => s.unit === 'RPM' && !s.id?.includes('gpu') && s.value > 0)
@@ -65,7 +76,9 @@ export function BoardExplorer({ data, gpu }: View) {
         )
       : undefined
   const gpuFan = (n: number) =>
-    fans?.find((s) => s.name === 'GPU Fan ' + n)?.value ?? g?.fanRPM ?? (g?.fan ?? 0) * 30
+    gpu?.fans?.find((f) => f.index === n - 1)?.rpm ??
+    fans?.find((s) => s.name === 'GPU Fan ' + n)?.value ??
+    (gpu?.fans?.length ? undefined : (g?.fanRPM ?? (g?.fan ?? 0) * 30))
   const memory = v.ram != null && sys.total ? v.ram / sys.total : undefined
   const disk = sum(v.read, v.write),
     net = sum(v.rx, v.tx)
@@ -105,6 +118,38 @@ export function BoardExplorer({ data, gpu }: View) {
     disk: flow(disk),
     net: flow(net),
     cool: Math.min(1, (caseFan?.value ?? 0) / 2400),
+  }
+  const temps: Partial<Record<Part, number>> = {
+    cpu: v.cpuTemp,
+    gpu: g?.temp,
+    ram: v.dimmTemp,
+    disk: v.driveTemp,
+    cool: v.pchTemp ?? v.vrmTemp,
+  }
+  const thermalLabels: Record<Part, string> = {
+    cpu: 'CPU 封装',
+    gpu: 'GPU 核心',
+    ram: '内存条最高温',
+    disk: '物理磁盘最高温',
+    cool: v.pchTemp != null ? '芯片组' : v.vrmTemp != null ? '供电模块' : '主板',
+    net: '网络接口',
+  }
+  const color: Record<string, string> = { ...partHues }
+  const hasThermal = Object.values(temps).some((t) => t != null)
+  if (thermal) {
+    for (const [key] of components) {
+      const t = temps[key]
+      meters[key] = t != null ? fmt(t, 1) + ' °C' : '—'
+      description[key] = thermalLabels[key] + (t == null ? ' · 暂无温度读数' : ' · ' + meters[key])
+      const ratio = t != null ? Math.max(0, Math.min(1, (t - 30) / 55)) : 0
+      color[key] =
+        t == null
+          ? '#8a9da4'
+          : ratio < 0.5
+            ? 'color-mix(in oklab, #ffdb82 ' + ratio * 200 + '%, #52ead9)'
+            : 'color-mix(in oklab, #ff7557 ' + (ratio - 0.5) * 200 + '%, #ffdb82)'
+      level[key] = ratio
+    }
   }
   const url = (key: string) => 'url(#' + uid + key + ')'
   const coords = (x: number, y: number, z = 0) =>
@@ -165,6 +210,18 @@ export function BoardExplorer({ data, gpu }: View) {
               strokeWidth={on ? 2.4 : 1.2}
             />
             {children}
+            {thermal && temps[k] != null && (
+              <rect
+                width={w}
+                height={h}
+                rx="5"
+                fill="currentColor"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                fillOpacity={0.12 + 0.17 * level[k]}
+                pointerEvents="none"
+              />
+            )}
           </g>
         </g>
       </g>
@@ -191,7 +248,11 @@ export function BoardExplorer({ data, gpu }: View) {
     })
   }
   return (
-    <section className="panel board-explorer" aria-label="整机结构示意">
+    <section
+      className="panel board-explorer"
+      aria-label="整机结构示意"
+      data-thermal={thermal || undefined}
+    >
       <div className="board-stage">
         <svg viewBox="0 0 784 412" aria-hidden="true">
           <defs>
@@ -250,7 +311,7 @@ export function BoardExplorer({ data, gpu }: View) {
                     opacity={active === k ? 0.48 : 0.21}
                   />
                 ))}
-                {level[k] > 0 && (
+                {!thermal && level[k] > 0 && (
                   <path
                     d={d}
                     className="board-run"
@@ -327,7 +388,9 @@ export function BoardExplorer({ data, gpu }: View) {
                   height="16"
                   rx="1.4"
                   fill="currentColor"
-                  opacity={0.21 + (0.75 * (sys.cores?.[i]?.load ?? v.cpu ?? 0)) / 100}
+                  opacity={
+                    0.21 + 0.75 * (thermal ? level.cpu : (sys.cores?.[i]?.load ?? v.cpu ?? 0) / 100)
+                  }
                 />
               ))}
               <rect x="24" y="38" width="54" height="27" rx="5" fill="#0e3542" stroke="currentColor" />
@@ -356,7 +419,7 @@ export function BoardExplorer({ data, gpu }: View) {
                       height="12"
                       rx="1"
                       fill="currentColor"
-                      opacity={(memory ?? 0) * 12 > n ? 0.85 : 0.18}
+                      opacity={thermal ? 0.2 + level.ram * 0.8 : (memory ?? 0) * 12 > n ? 0.85 : 0.18}
                     />
                   ))}
                   <rect x="3" y="17" width="182" height="2" fill="currentColor" />
@@ -402,8 +465,46 @@ export function BoardExplorer({ data, gpu }: View) {
             92,
             20,
             <>
-              <circle cx="51" cy="46" r="42" fill="#041421" stroke="currentColor" strokeWidth="2.5" />
-              <Rotor x={51} y={46} rpm={caseFan?.value} />
+              {thermal ? (
+                <g>
+                  <rect
+                    x="13"
+                    y="8"
+                    width="76"
+                    height="76"
+                    fill="#041421"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    rx="4"
+                  />
+                  {repeat(12, (i) => (
+                    <path
+                      key={i}
+                      d={'M' + (18 + 6 * i) + ' 14v64'}
+                      stroke="currentColor"
+                      strokeWidth="3"
+                      opacity=".45"
+                    />
+                  ))}
+                  <rect
+                    x="24"
+                    y="32"
+                    width="54"
+                    height="28"
+                    rx="5"
+                    fill="#0c2633"
+                    stroke="currentColor"
+                  />
+                  <text x="51" y="52" textAnchor="middle" fontSize="16" fontWeight="700" fill="#f2fffe">
+                    {v.pchTemp != null ? 'PCH' : v.vrmTemp != null ? 'VRM' : '—'}
+                  </text>
+                </g>
+              ) : (
+                <>
+                  <circle cx="51" cy="46" r="42" fill="#041421" stroke="currentColor" strokeWidth="2.5" />
+                  <Rotor x={51} y={46} rpm={caseFan?.value} />
+                </>
+              )}
               {[
                 [7, 7],
                 [7, 85],
@@ -431,8 +532,8 @@ export function BoardExplorer({ data, gpu }: View) {
                   d="M4 6H87L165 34 243 6H326V16H248L180 39 248 63H326V72H243L165 45 87 72H4V63H82L150 39 82 16H4Z"
                   fill={url('foil')}
                 />
-                <Rotor x={66} y={39} rpm={gpuFan(1)} />
-                <Rotor x={264} y={39} rpm={gpuFan(2)} />
+                <Rotor x={66} y={39} rpm={thermal ? undefined : gpuFan(1)} />
+                <Rotor x={264} y={39} rpm={thermal ? undefined : gpuFan(2)} />
                 <path
                   d="M99 73H227"
                   stroke="currentColor"
@@ -445,8 +546,29 @@ export function BoardExplorer({ data, gpu }: View) {
       </div>
       <div className="board-info">
         <div className="board-heading">
-          <h2>整机视图</h2>
-          <span>结构示意 · 点选部件</span>
+          <h2>{thermal ? '温度分布' : '整机视图'}</h2>
+          {hasThermal || thermal ? (
+            <button
+              className="board-mode"
+              aria-pressed={thermal}
+              aria-label="温度分布"
+              onClick={() => changeMode(!thermal)}
+            >
+              {thermal ? (
+                <>
+                  <Activity size={15} />
+                  查看活动
+                </>
+              ) : (
+                <>
+                  <Thermometer size={15} />
+                  温度分布
+                </>
+              )}
+            </button>
+          ) : (
+            <span>结构示意 · 点选部件</span>
+          )}
         </div>
         <div className="board-select" role="group" aria-label="选择可视化部件">
           {components.map(([key, name, Icon, hue]) =>
@@ -456,15 +578,21 @@ export function BoardExplorer({ data, gpu }: View) {
                 type="button"
                 aria-pressed={active === key}
                 onClick={() => select(key)}
-                style={{ '--part': hue } as CSSProperties}
+                style={{ '--part': thermal ? color[key] : hue } as CSSProperties}
               >
                 <Icon size={19} aria-hidden />
-                <span>{name}</span>
+                <span>{thermal && key === 'cool' ? thermalLabels.cool : name}</span>
                 <strong>{meters[key]}</strong>
               </button>
             ) : null,
           )}
         </div>
+        {thermal && (
+          <p className="board-scale">
+            30 °C <i aria-hidden />
+            85 °C<span>示意色阶 · 灰色无读数</span>
+          </p>
+        )}
         <div className="board-caption">
           <strong>{description[active]}</strong>
           <button

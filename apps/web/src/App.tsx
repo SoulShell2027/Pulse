@@ -51,6 +51,8 @@ import { Hardware } from './Hardware'
 import { Applications } from './Applications'
 import { Devices } from './Devices'
 import { QuickFind } from './QuickFind'
+import { useFeed } from './useFeed'
+import type { Fleet } from './deviceConfig'
 import { Insights } from './Insights'
 
 const nav = [
@@ -64,7 +66,7 @@ const nav = [
 ] as const
 const titles = {
   overview: '算力概览',
-  devices: '算力设备',
+  devices: '算力中心',
   hardware: '硬件监测',
   apps: '应用与服务',
   processes: '进程监控',
@@ -151,18 +153,49 @@ function Preferences({ retry }: { retry: () => void }) {
   )
 }
 
+function SwitchHost({ page, span }: { page: Page; span: Span }) {
+  const { data, error } = useFeed<Fleet>('/api/devices', false, 12000)
+  if (!data?.devices.length || error) return null
+  return (
+    <>
+      <hr />
+      <div className="menu-label">切换主机 · 保留当前页面</div>
+      {data.devices.map((p) => (
+        <button
+          type="button"
+          className="menu-item"
+          key={p.address}
+          data-dismiss
+          title={p.address}
+          onClick={() => {
+            const hash = '#' + page
+            // Navigate directly. No remote authorizations or history data are
+            // carried over and Back returns to the original dashboard.
+            const url = 'http://' + p.address + '/?range=' + span + hash
+            window.location.assign(url)
+          }}
+        >
+          <Monitor size={16} />
+          <span>{p.alias || p.live?.system.name || p.address}</span>
+        </button>
+      ))}
+    </>
+  )
+}
 function DevicePicker({
   data,
   gpu,
   onPick,
   onHost,
   page,
+  span,
 }: {
   data: Data
   gpu?: GPU
   onPick: (id: number) => void
   onHost: () => void
   page: Page
+  span: Span
 }) {
   const { system: s, gpus } = data.live
   const all = page === 'processes'
@@ -214,6 +247,7 @@ function DevicePicker({
           ))}
         </>
       )}
+      <SwitchHost page={page} span={span} />
     </Popover>
   )
 }
@@ -223,7 +257,9 @@ function currentPage(): Page {
 }
 export function App() {
   const [page, setPage] = useState<Page>(currentPage)
-  const [span, setSpan] = useState<Span>('5m')
+  const [span, setSpan] = useState<Span>(
+    () => ranges.find(([k]) => k === new URLSearchParams(location.search).get('range'))?.[0] ?? '5m',
+  )
   const [metric, setMetric] = useState<Metric>('gpu')
   const [paused, pause] = useState(false)
   const [id, setID] = useState(0)
@@ -309,6 +345,7 @@ export function App() {
                 }}
                 onHost={host}
                 page={page}
+                span={span}
               />
             )}
           </div>

@@ -295,6 +295,17 @@ export type Engine = 'compute' | 'graphics' | 'copy' | 'encode' | 'decode'
 export const engines: Engine[] = ['compute', 'graphics', 'copy', 'encode', 'decode']
 export type EngineValues = Partial<Record<Engine, number>>
 type Extra =
+  | 'cpuActualMHz'
+  | 'cpuPerformanceLimit'
+  | 'tcp4Retransmits'
+  | 'tcp6Retransmits'
+  | 'tcp4Connections'
+  | 'tcp6Connections'
+  | 'hotSpot'
+  | 'slowdownTemp'
+  | 'shutdownTemp'
+  | 'maxOperatingTemp'
+  | 'maxMemoryTemp'
   | 'powerDefault'
   | 'powerMax'
   | 'powerMin'
@@ -352,6 +363,7 @@ export type InsightsData = {
 }
 export type Drive = {
   id: number
+  thermometers?: { number: number; degrees: number }[]
   name: string
   model?: string
   health?: string
@@ -366,6 +378,10 @@ export type Drive = {
       | 'wear'
       | 'hours'
       | 'spare'
+      | 'spareThreshold'
+      | 'criticalWarning'
+      | 'warningMinutes'
+      | 'criticalMinutes'
       | 'readGiB'
       | 'writeGiB'
       | 'busyMin'
@@ -385,6 +401,10 @@ export type Adapter = {
       | 'rx'
       | 'tx'
       | 'rxTotal'
+      | 'rxPackets'
+      | 'txPackets'
+      | 'netErrors'
+      | 'netDiscards'
       | 'txTotal'
       | 'rxLink'
       | 'txLink'
@@ -398,6 +418,7 @@ export type Adapter = {
 }
 export type GPU = {
   name: string
+  fans?: { index: number; rpm: number }[]
   index: number
   driver: string
   total: number
@@ -434,13 +455,40 @@ export type Board = {
   chip?: string
   profile?: string
 }
+export type ThermalProfile = {
+  kind: 'cpu' | 'gpu' | 'hotspot' | 'vram' | 'dimm' | 'pch' | 'vrm' | 'drive'
+  index: number
+  band?: 'low' | 'medium' | 'high' | 'all'
+  current: number
+  minutes: number
+  mean?: number
+  threshold?: number
+  elevated?: boolean
+}
+export type HardwareHealth = {
+  attention: number
+  storage: 'session' | 'saved' | 'pending' | 'unavailable'
+  profiles: ThermalProfile[]
+  signals?: {
+    kind: 'thermal' | 'brake' | 'ecc' | 'storage' | 'wear' | 'media' | 'network'
+    index: number
+  }[]
+}
 export type Sys = {
   name: string
   ip: string
   uptime: number
   cpu: string
   threads: number
-  cores?: { id: string; load?: number; mhz?: number; class?: 'P' | 'E' }[]
+  cores?: {
+    id: string
+    load?: number
+    mhz?: number
+    actualMHz?: number
+    performanceLimit?: number
+    class?: 'P' | 'E'
+  }[]
+  health?: HardwareHealth
   modules?: { slot?: string; model?: string; capacity: number; speed?: number; millivolts?: number }[]
   bootEvents?: { id: 12 | 13 | 41; at: number }[]
   drives?: Drive[]

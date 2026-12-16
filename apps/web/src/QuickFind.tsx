@@ -9,12 +9,12 @@ type Result = { title: string; Icon: LucideIcon; hint: string; color?: string; c
 
 const related: Record<Page, string> = {
   overview: '首页 三维 沉浸',
-  devices: '主机 连接 添加设备 显存余量',
-  hardware: '主板 传感器 风扇 电压 内存条 硬盘 网卡',
+  devices: '主机 连接 添加设备 显存余量 算力中心 统一应用 历史对比 分组 异常中心 算力推荐',
+  hardware: '主板 传感器 风扇 电压 内存条 硬盘 网卡 健康档案 温升基线',
   apps: '端口 服务 收藏 监听 需关注',
   processes: '程序 资源占用 PID',
-  history: '曲线 对比 导出 CSV',
-  insights: '能耗 电费 高载 事件',
+  history: '曲线 对比 导出 CSV 时间回放',
+  insights: '能耗 电费 高载 事件 报告 热力图',
 }
 
 export function QuickFind({

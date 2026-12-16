@@ -77,6 +77,7 @@ func run(ctx context.Context, ready func()) error {
 		prompt = windows.ProcessIdToSessionId(uint32(os.Getpid()), &session) == nil && session != 0
 	}
 	collector := telemetry.NewWithSensors(*sensors, prompt)
+	collector.SetHealthDirectory(*data)
 	defer collector.Close()
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
@@ -86,7 +87,19 @@ func run(ctx context.Context, ready func()) error {
 		store.Push(s)
 	}
 	sample()
-	go monitor.Run(ctx)
+	monitorCtx, stopMonitor := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		monitor.Run(monitorCtx)
+	}()
+	defer func() {
+		stopMonitor()
+		select {
+		case <-done:
+		case <-time.After(3 * time.Second):
+		}
+	}()
 	if !*service && !*noOpen {
 		openBrowser("http://127.0.0.1:" + strconv.Itoa(ln.Addr().(*net.TCPAddr).Port) + "/")
 	}

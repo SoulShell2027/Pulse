@@ -1,0 +1,193 @@
+.hardware-health {
+  --health-tone: var(--aqua);
+  scroll-margin-top: 92px;
+  background:
+    radial-gradient(
+      ellipse at 4% 55%,
+      color-mix(in srgb, var(--health-tone) 8%, transparent),
+      transparent 47%
+    ),
+    var(--panel);
+}
+.hardware-health[data-alert] {
+  --health-tone: var(--orange);
+}
+.thermal-report {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 94px;
+  padding: 10px var(--inset) 10px max(14px, calc(var(--inset) - 8px));
+  text-align: left;
+}
+.thermal-heading {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.thermal-heading strong {
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 640;
+}
+.thermal-heading small,
+.thermal-details small,
+.thermal-details p {
+  color: var(--secondary);
+  font-size: 0.84rem;
+  line-height: 1.58;
+}
+.thermal-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  margin-left: auto;
+  color: var(--health-tone);
+  font-size: 0.88rem;
+  font-weight: 550;
+}
+.thermal-status svg:last-child {
+  transition: transform 0.28s var(--ease);
+}
+.thermal-petals {
+  width: 72px;
+  height: 72px;
+  flex: none;
+  color: var(--health-tone);
+}
+.thermal-petals g circle {
+  transition: r 0.6s var(--ease);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .thermal-report:hover .thermal-status svg:last-child {
+    transform: translateX(3px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .thermal-petals:has(g) path {
+    animation: flow-thermal-pulse 4.4s ease-in-out infinite;
+  }
+  @keyframes flow-thermal-pulse {
+    50% {
+      opacity: 0.48;
+    }
+  }
+}
+.thermal-details h3,
+.thermal-details li > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}
+.thermal-details h3,
+.thermal-details strong {
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 1rem;
+}
+.thermal-details h3 {
+  margin: 0 0 6px;
+}
+.thermal-details small {
+  font-weight: 450;
+}
+.thermal-details ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.thermal-details li {
+  display: grid;
+  gap: 6px;
+  border-bottom: 1px solid var(--border);
+  padding: 15px 0;
+}
+.thermal-details li strong {
+  font-size: 0.94rem;
+}
+.thermal-details li > div:nth-child(2) strong {
+  color: var(--aqua);
+  font-size: 1.15rem;
+}
+.thermal-details li[data-alert] > div:nth-child(2) strong,
+.thermal-issues h3 {
+  color: var(--orange);
+}
+.thermal-details p {
+  margin: 6px 0;
+}
+.thermal-details li p {
+  margin: 0;
+  font-size: 0.8rem;
+}
+.thermal-details progress {
+  appearance: none;
+  border: 0;
+  width: 100%;
+  height: 4px;
+  margin-top: 4px;
+  background: var(--well);
+  accent-color: var(--aqua);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.thermal-details progress::-webkit-progress-bar {
+  background: var(--well);
+}
+.thermal-details progress::-webkit-progress-value {
+  background: var(--aqua);
+  border-radius: 4px;
+}
+.thermal-details summary {
+  cursor: pointer;
+  min-height: 42px;
+  line-height: 42px;
+  color: var(--aqua);
+  font-size: 0.9rem;
+}
+.thermal-issues {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--orange) 8%, transparent);
+  margin: 0 0 18px;
+}
+.thermal-issues h3 {
+  justify-content: start;
+  gap: 7px;
+}
+@media (max-width: 600px) {
+  .thermal-report {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 16px;
+    gap: 4px 12px;
+  }
+  .thermal-heading {
+    gap: 3px;
+  }
+  .thermal-petals {
+    grid-row: span 2;
+    width: 55px;
+    height: 55px;
+  }
+  .thermal-status {
+    margin: 0;
+    gap: 4px;
+    font-size: 0.82rem;
+  }
+  .thermal-status svg:first-child {
+    display: none;
+  }
+  .thermal-status svg:last-child {
+    margin-left: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thermal-petals g circle {
+    transition: none;
+  }
+}

@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Pulse 5.2.0 使用说明 · Windows x64</title>
+<title>Pulse 6.0.0 · 共生使用说明 · Windows x64</title>
 <style>
 :root {
   --paper:#f2f6f5; --card:#fff; --ink:#132924; --text:#405655; --muted:#546d69;
@@ -51,7 +51,7 @@ section+section {border-top:1px solid var(--line);padding-top:34px;margin-top:34
 .hero h1 {margin:25px 0 14px; color:white}
 .hero p {max-width:53%;font-size:1.06rem}
 .drawing {width:49%;height:100%;position:absolute;top:0;right:0;z-index:-1}
-nav {display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding-block:16px;border-bottom:1px solid var(--line);margin-bottom:36px}
+nav {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding-block:16px;border-bottom:1px solid var(--line);margin-bottom:36px}
 nav a {display:grid;place-items:center;min-height:44px;text-decoration:none;border-radius:16px;color:var(--aqua);font-size:.94rem;font-weight:620}
 nav a:hover {background:var(--tint)}
 .split {display:grid;grid-template-columns:1.25fr minmax(290px,1fr);gap:clamp(20px,4vw,46px);align-items:center}
@@ -125,6 +125,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   .network {padding:16px 6px;grid-template-columns:1fr 65px 1fr;font-size:.94rem}
   .network span,.network figcaption {font-size:.77rem}
   nav {grid-template-columns:repeat(2,1fr);margin-bottom:23px;padding-block:10px}
+  nav a:last-child {grid-column:1/-1}
   nav a {font-size:.88rem}
   section+section {margin-top:24px;padding-top:24px}
   h2 {margin-bottom:15px}
@@ -186,10 +187,10 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
       <circle cx="20" cy="20" r="19" fill="url(#brand)" stroke="#e2fff8" stroke-opacity=".46"/>
       <path d="M6 21h8l3-9 6 16 3-9 2 2h6" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     </svg>
-    <b>Pulse</b><span>5.2.0 · Windows 10 / 11 x64</span>
+    <b>Pulse</b><span>6.0.0 · 共生 · Windows 10 / 11 x64</span>
   </div>
   <h1>使用说明</h1>
-  <p>找一张显存足够的卡，查看占用资源的应用，回看最长一年的算力变化。</p>
+  <p>从整机到多台设备，找到可用的显卡，查看硬件健康档案，回放负载变化。</p>
   <svg class="drawing" viewBox="0 0 480 284" role="img" aria-label="青绿与暖橙色光线穿过芯片和散热风扇的示意图">
     <defs>
       <linearGradient id="beam"><stop stop-color="#60ffe2" stop-opacity="0"/><stop offset=".34" stop-color="#55ffe5"/><stop offset=".65" stop-color="#bffadf"/><stop offset=".89" stop-color="#ffbd85"/><stop offset="1" stop-color="#ff996c" stop-opacity="0"/></linearGradient>
@@ -230,7 +231,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   </svg>
 </header>
 <nav aria-label="使用说明目录">
-  <a href="#start">快速开始</a><a href="#pages">七页导览</a><a href="#apps">应用与服务</a><a href="#config">添加设备与配置应用</a>
+  <a href="#start">快速开始</a><a href="#pages">七页导览</a><a href="#workflow">共生新功能</a><a href="#apps">应用与服务</a><a href="#config">添加设备与配置应用</a>
   <a href="#sensors">增强采集</a><a href="#phone">手机访问</a><a href="#data">历史与电费</a><a href="#help">升级与排障</a>
 </nav>
 <section id="start">
@@ -255,27 +256,52 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
       <p><code>Uninstall.cmd</code><span>卸载服务</span></p>
     </figure>
   </div>
-  <p class="callout"><strong>普通包还是增强包？</strong>两种包都能直接预览或安装普通服务。增强包还提供离线驱动和增强服务安装入口。需要更多传感器读数时，按第 05 节在本机预览，或按第 06 节安装开机自启的服务。</p>
+  <p class="callout"><strong>普通包还是增强包？</strong>两种包都能直接预览或安装普通服务。增强包还提供离线驱动和增强服务安装入口。需要更多传感器读数时，按第 06 节在本机预览，或按第 07 节安装开机自启的服务。</p>
   <p class="small">暂停只冻结当前浏览器的显示，关闭网页后采集仍会继续。要退出本机预览，请双击原目录的 <code>Stop-Preview.cmd</code>。</p>
 </section>
 <section id="pages">
   <h2><span>02</span>从七个页面找到答案</h2>
   <p class="intro">点顶部放大镜或按 <kbd>Ctrl</kbd> + <kbd>K</kbd>（Mac 用 <kbd>⌘K</kbd>），输入页面名或「CPU 温度」等指标。用上下方向键选择，按 <kbd>Enter</kbd> 打开。</p>
   <div class="pages">
-    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>总览</h3><p>拖动显卡旋转，双击复位。读数旁的微型曲线按所选时段各自缩放。点数字看详情，点主曲线标题换指标。没有 NVIDIA 显卡也能看 CPU、内存和网络。</p></article>
-    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h1M7 17.5h1"/></svg>设备</h3><p>在本机<a href="#config">添加设备</a>后，按显存余量筛选或切换「对比列表」。卡片外圈显示最忙显卡的利用率，内圈显示 CPU 利用率。</p></article>
-    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3M9 9h6v6H9z"/></svg>硬件</h3><p>点部件再点「查看详情」，查核心负载、内存插槽、PCIe、磁盘、网卡和开关机记录。在「传感器观察」固定常看的读数。</p></article>
+    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>总览</h3><p>点「整机」查看部件活动，点「显卡」切回三维场景。拖动显卡旋转，双击复位。点读数查看详情，点主曲线标题切换指标。</p></article>
+    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h1M7 17.5h1"/></svg>设备</h3><p>在本机<a href="#config">添加设备</a>后，可分组、按单卡显存找设备。卡片外圈显示最忙显卡的利用率，内圈显示 CPU 利用率。</p></article>
+    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3M9 9h6v6H9z"/></svg>硬件</h3><p>点「硬件健康档案」查温升或设备提醒。点部件再点「查看详情」。在「传感器观察」里固定常看的读数。</p></article>
     <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M3 9h18M7 6.5h.1M10 6.5h.1"/></svg>应用</h3><p>按名称或端口找服务，点星标收藏。点 CPU、GPU 或显存最高占用查看进程树，点「需关注」查具体原因。</p></article>
     <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18M6 12h12M10 19h4"/></svg>进程</h3><p>按进程名或 PID 搜索，可按引擎筛选。点进程查看显存和活动详情。这里统计全部显卡，低负载时占用显存也可能是模型缓存。</p></article>
-    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16M6 15c4-12 6 6 12-8"/><circle cx="18" cy="6" r="2"/></svg>历史</h3><p>选择 5 分钟到 1 年的时段，点「对比」选两项，拖动或按方向键看同一时刻。点「导出 CSV」保存所选时段的曲线数据。</p></article>
-    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 12-8 4 8-14 4zM5 13l-3 2 1 2 3-1M12 15l-3 6m3-6 4 6M16 4l1-1 5 10-2-1"/></svg>洞察</h3><p>查看 GPU 活跃、连续高载、显存驻留和分时用电。填入电价后，点「开始计量」记录一段任务，完成后点「结束计量」。</p></article>
+    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16M6 15c4-12 6 6 12-8"/><circle cx="18" cy="6" r="2"/></svg>历史</h3><p>选择 5 分钟到 1 年的范围，点「对比」选两项指标。点「回放」核对最近 24 小时的原始采样，点「导出 CSV」保存曲线数据。</p></article>
+    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 12-8 4 8-14 4zM5 13l-3 2 1 2 3-1M12 15l-3 6m3-6 4 6M16 4l1-1 5 10-2-1"/></svg>洞察</h3><p>在「运行日报」看负载热力图，按日或按周对比。输入电价，点「开始计量」记录一段任务，完成后点「结束计量」。</p></article>
   </div>
-  <p class="small">左上角点主机名查看设备信息。多显卡主机可在总览、硬件、历史和洞察中切换显卡。右上角「显示设置」可切换深浅外观。手机导航在屏幕底部。</p>
+  <p class="small">点左上角主机名可切换显卡或已添加的主机。右上角「显示设置」切换外观。手机导航在底部。</p>
+</section>
+</div>
+<div class="sheet">
+<section id="workflow">
+  <h2><span>03</span>共生新功能</h2>
+  <p class="intro">可以先在一台电脑上查看整机活动、健康档案和运行日报。要比较其他电脑，请先在当前看板<a href="#config">添加设备</a>。</p>
+  <h3>为下一次任务找一张卡</h3>
+  <p>在「设备」页按分组、名称或型号筛选。在「单卡可用 ≥」填 <code>12</code>，查找至少空闲 12 GiB 的单卡。两张各空闲 6 GiB 的卡不能合并满足要求。</p>
+  <p>看板优先推荐低负载显卡，负载相同时看显存余量。缺少负载或显存读数、采样未更新、已知温度达到 85 °C 的显卡不参与推荐。温度未知时会直接标明。请自行确认模型兼容性，Pulse 不分配任务。</p>
+  <h3>汇总其他主机的信息</h3>
+  <p>确认对方允许后，点「设备 → 管理」，在「仅在本机汇总」中分别勾选「Web 应用和检查状态」「显卡历史与磁盘健康」，保存即可。两项默认关闭，升级时不会自动勾选。</p>
+  <dl>
+    <div><dt>统一应用</dt><dd>按主机名、应用名或端口搜索 Web 入口。只列出有可用地址的入口，推测的协议仍需验证。</dd></div>
+    <div><dt>历史对比</dt><dd>对照 1 小时、24 小时、7 天或 30 天内的负载、温度、显存峰值、高载时长与用电估算。多卡可逐张选。比较能耗前先看有效计量时长。</dd></div>
+    <div><dt>异常中心</dt><dd>找出断连、高温、显存紧张、磁盘异常和 Web 检查提醒。能看到的项目取决于授权和有效数据。排队只表示有任务等待。</dd></div>
+  </dl>
+  <p class="callout"><strong>仅当前主机直连时能汇总扩展信息。</strong>取消勾选并保存即可停止汇总。不会改变对方看板自身的访问权限。点左上角主机名切换主机时，浏览器会直接打开对方看板，保留当前页面和时间范围。可用浏览器后退返回。</p>
+  <h3>比较最近两周的运行情况</h3>
+  <p>打开「洞察 → 运行日报」，点热力图查看某天某一小时的 CPU 或 GPU 平均负载和采样次数。默认 7 天，可以展开到 14 天。「同期对比」使用主机时间，从当天或周一零点起比较相同进度内已结束的 5 分钟时段。日报独立于顶部时间范围，缺测不补零。</p>
+  <h3>回看昨天的负载高峰</h3>
+  <p>最近 24 小时内，点热力图中的「回放该小时峰值」，或在「历史 → 回放」输入浏览器本地时间。拖动时间轴或逐条播放原始硬件采样，遇到中断会暂停。下方可按 GPU、显存或 CPU 排列同期应用。</p>
+  <p class="small">应用按 30 秒汇总。资源峰值可能来自不同瞬间，多个端口也可能共用同一个进程。仅凭时间重合无法确认异常原因。</p>
+  <h3>重启后保留应用运行记录</h3>
+  <p>默认只在内存中记录。在本机点「应用 → 运行记录 · 仅内存 → 开启本机保存」。从当前 30 秒分组开始，名称、地址和端口、资源峰值、定时检查结果和事件写入数据目录的 <code>pulse-apps-v1</code>，每 10 分钟一段。允许访问此看板的访客也能查看记录。</p>
+  <p>在同一处关闭并确认清除磁盘记录后，继续在内存中记录，硬件历史不受影响。</p>
 </section>
 </div>
 <div class="sheet">
 <section id="apps">
-  <h2><span>03</span>应用与服务</h2>
+  <h2><span>04</span>应用与服务</h2>
   <p class="intro">在「应用」搜索应用名、进程名或端口。运行中的入口来自被监测电脑的 TCP 监听表。仅使用 UDP 的服务和其他电脑上的应用不会列在这里。</p>
   <div class="split">
     <ol class="steps">
@@ -310,26 +336,26 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   <p class="callout"><strong>如何理解结果？</strong>「当前连接」表示当前浏览器正在使用此看板。「主机响应」表示主机收到了网页响应码，仍可能需要登录，手机也未必能访问。「未验证」或「主机未确认」时，先核对协议及服务状态。</p>
   <h3>收藏、改名和查看资源</h3>
   <p>点星标可固定到「常用应用」。有多个收藏时，在详情点上下箭头调整顺序。停止监听的收藏仍可在卡片视图中找到。点铅笔可以改显示名、换图标或恢复默认，最后点「保存」。</p>
-  <p>「关联进程」显示监听进程的 PID、CPU 占用和内存工作集。「进程树」还统计仍在运行的子进程，包括线程、句柄、连接数和已匹配进程的专用显存。GPU 利用率取最忙的引擎。多端口可能共用进程，工作集也可能包含共享内存。</p>
+  <p>「关联进程」按进程名推测运行环境。本机直连时还能看到可读的进程文件版本，可能与应用版本不同。「进程树」统计监听进程及仍在运行的子进程，GPU 显示最忙引擎，显存合计已匹配的专用显存。多端口可能共用进程。</p>
   <h3>哪些应用需要关注？</h3>
-  <p>点「需关注」找出未匹配的收藏、主机检查异常和有任务排队的应用。只有完整采样才判断收藏是否匹配。检查异常指近一分钟未收到响应或返回 HTTP 5xx。每个入口只计一次，点提示或「详情」核对。未验证不会单独触发提示，筛选不会发起检查。排队读数需<a href="#config">配置 metrics</a>。</p>
+  <p>「需关注」包括完整采样未匹配的收藏、近一分钟主机检查无响应或 HTTP 5xx、<a href="#config">任务排队</a>和低活动显存驻留。点提示核对。专用显存至少 256 MiB 且最忙 GPU 引擎低于 1% 达 60 秒会提示驻留，也可能是模型缓存。未验证的入口不会仅因此触发提醒。</p>
   <h3>服务刚才重启了吗？</h3>
   <p>在「运行记录」选近 1 小时或 24 小时。可按绑定切换，查看监听采样占比、重启记录和资源趋势。监听进程的 PID 或启动时间改变时，会记录重启。已停止的绑定也可在「已停止监听」中回看。</p>
-  <p>约每 4 秒采集一次，每 30 秒汇总资源峰值。监听占比按有效采样计算，缺测不算停机。最多跟踪 256 个绑定，每项最多 64 个事件。记录仅保留在内存中，最长 24 小时，重启看板后重新积累。</p>
+  <p>每 4 秒左右采样，按 30 秒汇总。监听占比只计有效观测，平均和 P95 耗时只计收到响应的定时检查。最多跟踪 256 个绑定，每项可回看 24 小时及最近 64 个事件。<a href="#workflow">开启本机保存</a>后可在重启时恢复。</p>
 </section>
 </div>
 <div class="sheet">
 <section id="config">
-  <h2><span>04</span>添加设备与配置应用</h2>
+  <h2><span>05</span>添加设备与配置应用</h2>
   <p class="intro">在运行当前看板的电脑上直接打开 <a href="http://127.0.0.1:9610/#devices" target="_blank" rel="noopener noreferrer">http://127.0.0.1:9610/#devices</a>。从手机或其他电脑访问时，设备列表只读。</p>
   <ol class="steps">
-    <li><strong>点「添加设备」。</strong>输入对方 Pulse 的私有 IPv4 地址和端口（默认 <code>9610</code>），也可粘贴带 IP 和端口的 HTTP 看板链接。备注名可选，最多 32 个字符。设备数量不限，同一地址和端口只能添加一次。设置了允许网段时，地址须在该网段内。</li>
+    <li><strong>点「添加设备」。</strong>输入对方 Pulse 的私有 IPv4 地址和端口（默认 <code>9610</code>），也可粘贴带 IP 和端口的 HTTP 看板链接。备注名和分组可选，分别最多 32 和 24 个字符。设备数量不限，同一地址和端口只能添加一次。设置了允许网段时，地址须在该网段内。</li>
     <li><strong>点「验证并添加」。</strong>当前看板会检查对方的 Pulse 健康接口并读取快照，验证通过即保存，无需重启。失败时保留原列表，请核对地址、端口和对方允许访问的网段。看板不会扫描局域网。</li>
-    <li><strong>点设备旁的「管理」。</strong>修改地址或端口会重新验证。对方离线时仍可改备注，或点「移除」再点「确认移除」。移除只影响当前列表。若其他页面已更新列表，请刷新后再操作。</li>
+    <li><strong>点设备旁的「管理」。</strong>可修改备注、分组和<a href="#workflow">汇总权限</a>。修改地址或端口会重新验证。对方离线时仍可改备注，或点「移除」再点「确认移除」。移除只影响当前列表。若其他页面已更新列表，请刷新后再操作。</li>
   </ol>
-  <p><strong>哪台设备有足够的显存？</strong>按名称、IP 或硬件型号搜索。要找至少空闲 12 GiB 的单卡，在「单卡可用 ≥」填 <code>12</code>。两张各空闲 6 GiB 的卡不满足条件。未更新或缺少显存读数的设备不通过该筛选。访客也能按单卡可用显存、GPU 或 CPU 负载排序。</p>
-  <p class="callout warn"><strong>只添加获准分享的设备。</strong>当前看板的所有访问者都能看到对方的地址、备注名、版本、主机名、运行时长、CPU、内存和显卡摘要（含单卡可用显存）。应用、进程和历史不会随摘要转发。点「总览」或「查看应用」时，浏览器须能直接访问对方看板。</p>
-  <p class="small">首次在页面保存后，以<a href="#data">第 07 节</a>所列数据目录或 <code>-data</code> 指定目录中的 <code>.pulse-devices-v1.json</code> 为准。清空列表也会保存。仅在新文件不存在时，启动才会读取 <code>Pulse.exe</code> 旁的旧版 <code>devices.json</code>。配置损坏时不会自动覆盖，请先备份并修复，再重启看板。</p>
+  <p><strong>怎么对比设备？</strong>按名称、IP 或硬件型号搜索。在「对比列表」可按单卡可用显存、GPU 或 CPU 负载排序。<a href="#workflow">第 03 节</a>介绍选卡建议、统一应用和异常中心。</p>
+  <p class="callout warn"><strong>只添加获准分享的设备。</strong>当前看板的所有访问者都能看到对方的地址、备注名、分组、版本、主机名、运行时长、CPU、内存和显卡摘要（含单卡可用显存）。远程访客看不到本机另外汇总的扩展信息。点「总览」或「查看应用」时，浏览器须能直接访问对方看板。</p>
+  <p class="small">首次在页面保存后，以<a href="#data">第 08 节</a>所列数据目录或 <code>-data</code> 指定目录中的 <code>.pulse-devices-v1.json</code> 为准。清空列表也会保存。仅在新文件不存在时，启动才会读取 <code>Pulse.exe</code> 旁的旧版 <code>devices.json</code>。配置损坏时不会自动覆盖，请先备份并修复，再重启看板。</p>
   <h3>让多个浏览器共用应用名和协议</h3>
   <p>在 <code>Pulse.exe</code> 旁创建 <code>apps.json</code>。服务使用 <code>%ProgramFiles%\PulseMonitor</code>，预览使用解压目录。保存为 UTF-8 后重启看板服务 <code>PulseMonitor</code> 或本机预览。当前浏览器保存的偏好优先。</p>
   <code class="rule">[{"process":"python.exe", "port":8091, "address":"192.168.1.20",
@@ -352,8 +378,9 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
 </div>
 <div class="sheet">
 <section id="sensors">
-  <h2><span>05</span>本机预览时读取更多传感器</h2>
-  <p class="intro">先看「硬件」页。若缺少 CPU 温度、封装功耗或主板读数，可尝试增强预览。<strong>PawnIO</strong> 是 Windows 内核驱动，能让内置采集器访问部分 CPU 和主板的底层硬件。普通启动不会安装驱动。</p>
+  <h2><span>06</span>本机预览时读取更多传感器</h2>
+  <p class="intro">先看「硬件 → 硬件健康档案」。若缺少 CPU 温度、封装功耗或主板读数，可尝试增强预览。<strong>PawnIO</strong> 是 Windows 内核驱动，能让内置采集器访问部分 CPU 和主板的底层硬件。普通启动不会安装驱动。</p>
+  <p class="small">CPU 和各张显卡按负载分别积累基线。积累 30 个有效分钟均值后，持续达到温升提醒线 30 秒才提示。提醒线和判断依据可在档案中查看。近期温度汇总独立保存于 <code>.pulse-health-v1.json</code>，覆盖最多 14 个 UTC 日。</p>
   <ol class="steps">
     <li><strong>检查环境。</strong>请保留完整的 <code>sensors</code> 文件夹。需要 .NET Framework 4.7.2 或更高的 4.x 版本，无需另开 Libre Hardware Monitor。</li>
     <li><strong>按需安装驱动。</strong>若尚未安装，可双击增强包中的 <code>drivers\PawnIO_setup.exe</code> 离线安装 2.2.0 版，或从 <a href="https://pawnio.eu/" target="_blank" rel="noopener noreferrer">PawnIO 官网（pawnio.eu）</a>下载。使用官方签名版，请勿选择 <code>Unrestricted</code> 版。</li>
@@ -367,7 +394,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   <p>辅助输入 <code>AUXTIN</code> 未接探头时可能大幅跳变。请对照 BIOS 里有名称的测点和主板接线，避免把它误认为供电模块或芯片组温度。CPU 封装和核心温度独立显示。</p>
 </section>
 <section id="phone">
-  <h2><span>06</span>让手机或另一台电脑查看看板</h2>
+  <h2><span>07</span>让手机或另一台电脑查看看板</h2>
   <p>在被监测电脑上停止本机预览，选择一种服务安装方式并确认管理员提示。安装后看板随系统启动，无需登录。</p>
   <figure class="network">
     <div>
@@ -401,7 +428,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
 </div>
 <div class="sheet">
 <section id="data">
-  <h2><span>07</span>理解历史记录和电费估算</h2>
+  <h2><span>08</span>理解历史记录和电费估算</h2>
   <p><strong>历史对比。</strong>同单位共用刻度，单位不同则实线读左轴、虚线读右轴。点「最高点」定位采样，汇总后点「最高均值」定位均值最高的区间，单次峰值可能更高。</p>
   <p>近 24 小时保留每 2 秒一次的硬件采样。7 天、30 天和 1 年（365 天）分别使用 30 秒、5 分钟和 1 小时摘要。过期分段自动清理。应用、进程和传感器清单不会写入这些文件。</p>
   <p>从旧版升级会使用已有记录补建摘要。按有效样本数加权平均，保留实测峰值和首次峰值时间。长时段会跳过开头跨越边界的摘要。曲线可能进一步合并相邻时段，CSV 导出图上的点。</p>
@@ -419,20 +446,20 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   <p>估算只覆盖所选整张显卡，包含同时运行的其他任务，未计 CPU、存储和电源损耗。采样间隔超过 4.6 秒或两端任一功耗缺失时跳过该段。「今日累计」从主机本地零点起算，费用按固定单价计算。</p>
 </section>
 <section id="help">
-  <h2><span>08</span>升级、卸载与常见问题</h2>
+  <h2><span>09</span>升级、卸载与常见问题</h2>
   <p><strong>更新本机预览</strong>　停止预览，解压新包，复制仍在使用的 <code>apps.json</code> 和旧版 <code>devices.json</code>。沿用数据目录可保留历史和从页面保存的设备列表。</p>
   <p><strong>更新服务</strong>　普通包或增强包均可运行 <code>Install.cmd</code> 更新看板和已安装的独立采集服务。服务会短暂重启，默认保留配置文件、设备列表、硬件历史、监听地址、端口、网段及防火墙配置，无需重装 PawnIO。</p>
   <p><strong>卸载服务</strong>　运行 <code>Uninstall.cmd</code> 可移除看板服务、独立采集服务、程序及配套防火墙规则。设备列表、历史记录和 PawnIO 驱动会保留。</p>
   <dl>
     <div><dt>浏览器打不开</dt><dd>在本机打开 <code>http://127.0.0.1:9610/api/health</code>，应显示应用名和版本。若端口已占用，检查旧预览或已安装的服务。</dd></div>
-    <div><dt>传感器显示「—」</dt><dd>确认 <code>sensors</code> 目录与程序来自同一版本，文件齐全。预览见第 05 节，增强服务见第 06 节。查看 NVIDIA 指标需要正常工作的显卡驱动。</dd></div>
+    <div><dt>传感器显示「—」</dt><dd>确认 <code>sensors</code> 目录与程序来自同一版本，文件齐全。预览见第 06 节，增强服务见第 07 节。查看 NVIDIA 指标需要正常工作的显卡驱动。</dd></div>
     <div><dt>手机连不上</dt><dd>确认电脑已开机并安装服务，核对 IPv4、端口、网段和网络类型。访客 Wi-Fi 可能隔离设备。请勿关闭防火墙。</dd></div>
     <div><dt>应用入口消失了</dt><dd>先继续刷新，清空搜索并切回「全部」。确认目标程序仍在监听。收藏离线时请切到卡片视图。需要更多帮助时，点应用页的「访问说明」。</dd></div>
     <div><dt>采集或安装异常</dt><dd>按 <kbd>Win</kbd> + <kbd>R</kbd>，输入 <code>services.msc</code> 查看 Pulse Compute Monitor 服务。若历史目录里有 <code>last-error.log</code>，请查看最近的错误信息。</dd></div>
   </dl>
 </section>
 </div>
-<footer><span>Pulse 5.2.0 · 离线使用说明　按 <kbd>Ctrl</kbd> + <kbd>P</kbd> 打印或另存为 PDF</span><a href="#top">回到开头 ↑</a></footer>
+<footer><span>Pulse 6.0.0 · 离线使用说明　按 <kbd>Ctrl</kbd> + <kbd>P</kbd> 打印或另存为 PDF</span><a href="#top">回到开头 ↑</a></footer>
 </main>
 </body>
 </html>

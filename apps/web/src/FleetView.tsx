@@ -5,6 +5,7 @@ import { leadingHost, orderTitles, type HostRow, type DeviceOrder } from './flee
 import { fmt, percent, time, shortName } from './model'
 import { Rolling } from './Rolling'
 import './fleet-view.css'
+import { ClusterStatus } from './Hub'
 
 function Bridge() {
   const id = useId()
@@ -50,6 +51,7 @@ function Bridge() {
 
 type FleetControlsProps = {
   rows: HostRow[]
+  eligible: HostRow[]
   quiet: boolean
   missing: boolean
   setMissing: (n: boolean) => void
@@ -66,6 +68,7 @@ type FleetControlsProps = {
 
 export function FleetControls({
   rows,
+  eligible,
   quiet,
   missing,
   setMissing,
@@ -122,6 +125,7 @@ export function FleetControls({
           <small>{busy?.title ?? '暂无可用读数'}</small>
         </div>
       </section>
+      <ClusterStatus rows={rows} eligible={eligible} minimum={minimum} paused={quiet} />
       <div className="fleet-controls">
         <div className="fleet-filter">
           <Search size={16} aria-hidden />
@@ -221,7 +225,10 @@ export function CompareRow({ row, quiet, action }: { row: HostRow; quiet: boolea
     <section className="fleet-compare" data-online={online && !quiet}>
       <div className="fleet-who">
         <strong>{title}</strong>
-        <span>{peer.address}</span>
+        <span>
+          {peer.group && peer.group + ' · '}
+          {peer.address}
+        </span>
         <small>
           {label} {peer.live && ' · ' + time(peer.live.time)}
         </small>

@@ -18,6 +18,9 @@ import (
 type deviceTarget struct {
 	Address netip.AddrPort `json:"address"`
 	Alias   string         `json:"alias,omitempty"`
+	Group   string         `json:"group,omitempty"`
+	Apps    bool           `json:"apps,omitempty"`
+	History bool           `json:"history,omitempty"`
 }
 
 type deviceConfig struct {
@@ -70,7 +73,8 @@ func validateDevices(targets []deviceTarget, prefix netip.Prefix) string {
 		}
 		seen[addr] = true
 		targets[i].Alias = strings.TrimSpace(target.Alias)
-		if utf8.RuneCountInString(targets[i].Alias) > 32 {
+		targets[i].Group = strings.TrimSpace(target.Group)
+		if utf8.RuneCountInString(targets[i].Alias) > 32 || utf8.RuneCountInString(targets[i].Group) > 24 || strings.IndexFunc(target.Group, unicode.IsControl) >= 0 {
 			return "invalid"
 		}
 	}

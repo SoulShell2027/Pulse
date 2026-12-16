@@ -18,11 +18,17 @@ var hostDefinitions = []struct {
 }{
 	{`\Processor Information(*)\% Processor Time`, "cpu", 1},
 	{`\Processor Information(*)\Processor Frequency`, "cpuMHz", 1},
+	{`\Processor Information(*)\Actual Frequency`, "cpuActualMHz", 1},
+	{`\Processor Information(*)\% Performance Limit`, "cpuPerformanceLimit", 1},
 	{`\Processor Information(*)\% Processor Utility`, "cpuUtility", 1},
 	{`\Memory\Committed Bytes`, "commit", 1.0 / GiB},
 	{`\Memory\Commit Limit`, "commitLimit", 1.0 / GiB},
 	{`\Memory\Cache Bytes`, "cache", 1.0 / GiB},
 	{`\Memory\Pages Input/sec`, "pagesIn", 1},
+	{`\TCPv4\Segments Retransmitted/sec`, "tcp4Retransmits", 1},
+	{`\TCPv6\Segments Retransmitted/sec`, "tcp6Retransmits", 1},
+	{`\TCPv4\Connections Established`, "tcp4Connections", 1},
+	{`\TCPv6\Connections Established`, "tcp6Connections", 1},
 	{`\PhysicalDisk(*)\Disk Read Bytes/sec`, "read", 1.0 / MiB},
 	{`\PhysicalDisk(*)\Disk Write Bytes/sec`, "write", 1.0 / MiB},
 	{`\PhysicalDisk(*)\Disk Transfers/sec`, "iops", 1},
@@ -82,6 +88,9 @@ type hostSample struct {
 }
 
 func (s *hostSample) add(name, key string, v float64) {
+	if (key == "cpuActualMHz" && !(v > 0 && v <= 20000)) || (key == "cpuPerformanceLimit" && !(v >= 0 && v <= 100)) {
+		return
+	}
 	if name == "_Total" {
 		// The existing GetSystemTimes calculation remains authoritative.
 		if key != "cpu" {
@@ -108,11 +117,18 @@ func (s *hostSample) add(name, key string, v float64) {
 			}
 			s.cores[id] = c
 		}
-		if key == "cpu" {
+		switch key {
+		case "cpu":
 			v = min(100, v)
 			c.Load = &v
-		} else if v > 0 {
-			c.MHz = &v
+		case "cpuActualMHz":
+			c.ActualMHz = &v
+		case "cpuPerformanceLimit":
+			c.PerformanceLimit = &v
+		case "cpuMHz":
+			if v > 0 {
+				c.MHz = &v
+			}
 		}
 		return
 	}

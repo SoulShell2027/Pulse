@@ -60,6 +60,7 @@ func (h *hostSensors) update(sys *System, now time.Time) {
 			if info, ok := h.drives[d.ID]; ok && d.Name == info.Name {
 				d.Model = info.Model
 				d.Health = info.Health
+				d.Thermometers = info.Thermometers
 				for k, v := range info.Values {
 					d.Values[k] = v
 				}
@@ -283,7 +284,7 @@ func (h *hostSensors) board(sys *System, now time.Time) {
 func fillMemoryTemperature(gpus []GPU, sensors []Sensor) {
 card:
 	for i, g := range gpus {
-		if _, ok := g.Values["memTemp"]; ok || g.Values == nil || !strings.HasPrefix(g.Name, "NVIDIA ") || g.Name == "NVIDIA GPU" {
+		if g.Values == nil || !strings.HasPrefix(g.Name, "NVIDIA ") || g.Name == "NVIDIA GPU" {
 			continue
 		}
 		for j, other := range gpus {
@@ -291,7 +292,7 @@ card:
 				continue card
 			}
 		}
-		var reading *Sensor
+		var memory, hotspot []float64
 		var source string
 		for _, s := range sensors {
 			suffix, nvidia := strings.CutPrefix(s.ID, "/gpu-nvidia/")
@@ -303,16 +304,21 @@ card:
 				continue card
 			}
 			source = index
-			if !strings.HasPrefix(kind, "temperature/") || s.Name != "GPU Memory Junction" || s.Unit != "°C" || s.Value <= 0 {
+			if !strings.HasPrefix(kind, "temperature/") || s.RawOnly || s.Unit != "°C" || !(s.Value > 0 && s.Value <= 200) {
 				continue
 			}
-			if reading != nil {
-				continue card
+			switch s.Name {
+			case "GPU Memory Junction":
+				memory = append(memory, s.Value)
+			case "GPU Hot Spot":
+				hotspot = append(hotspot, s.Value)
 			}
-			reading = &s
 		}
-		if reading != nil {
-			g.Values["memTemp"] = reading.Value
+		if _, ok := g.Values["memTemp"]; !ok && len(memory) == 1 {
+			g.Values["memTemp"] = memory[0]
+		}
+		if _, ok := g.Values["hotSpot"]; !ok && len(hotspot) == 1 {
+			g.Values["hotSpot"] = hotspot[0]
 		}
 	}
 }

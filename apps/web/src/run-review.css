@@ -1,0 +1,275 @@
+.run-review {
+  --accent: var(--aqua);
+}
+.review-content {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(0, 1.7fr);
+  align-items: start;
+  gap: clamp(24px, 4vw, 58px);
+}
+.review-day,
+.review-heat {
+  min-width: 0;
+}
+.run-review h3 {
+  font-size: 1rem;
+  margin: 0;
+  font-weight: 620;
+}
+.review-day h3 {
+  font-size: 1.16rem;
+  margin-block: 5px 20px;
+}
+.review-facts,
+.review-periods {
+  display: grid;
+  gap: 22px 15px;
+  font-size: 0.83rem;
+  color: var(--secondary);
+}
+.review-facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 18px;
+}
+.review-facts strong,
+.review-periods strong {
+  display: block;
+  color: var(--ink);
+  margin-top: 7px;
+  font-weight: 590;
+  overflow-wrap: anywhere;
+}
+.review-facts strong {
+  font-size: clamp(1rem, 1.6vw, 1.36rem);
+  letter-spacing: -0.035em;
+}
+.run-review p {
+  color: var(--secondary);
+  font-size: 0.83rem;
+  line-height: 1.65;
+  margin-top: 10px;
+}
+.review-switch,
+.heat-detail,
+.heat-foot,
+.heat-foot span {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.review-switch .categories button {
+  padding: 6px 13px;
+  font-size: 0.8rem;
+}
+.review-switch {
+  margin-bottom: 10px;
+}
+.review-heat {
+  --heat-offset: 55px;
+  --heat-gap: 3px;
+}
+.heat-row {
+  display: grid;
+  grid-template-columns: var(--heat-offset) minmax(0, 1fr);
+  align-items: center;
+}
+.heat-row button,
+.heat-scale {
+  font-size: 0.73rem;
+  color: var(--secondary);
+}
+.heat-row button {
+  text-align: left;
+  height: 25px;
+}
+.heat-row[data-current='true'] button {
+  color: var(--link);
+  font-weight: 650;
+}
+.heat-hours,
+.heat-scale {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: var(--heat-gap);
+  text-align: center;
+}
+.heat-scale {
+  margin-left: var(--heat-offset);
+  margin-bottom: 3px;
+  white-space: nowrap;
+}
+.heat-hours {
+  cursor: pointer;
+  padding-block: 2px;
+}
+.heat-hours i,
+.heat-foot i,
+.heat-foot b {
+  display: inline-block;
+  border-radius: 4px;
+  background: var(--heat, var(--track));
+}
+.heat-hours i {
+  height: 21px;
+}
+.heat-hours i[data-selected='true'] {
+  box-shadow:
+    0 0 0 1px var(--panel),
+    0 0 0 2px var(--ink);
+}
+.heat-detail,
+.heat-foot {
+  color: var(--secondary);
+  font-size: 0.8rem;
+  min-height: 33px;
+}
+.heat-detail {
+  margin-top: 10px;
+}
+.heat-foot span {
+  gap: 6px;
+  font-size: 0.74rem;
+}
+.heat-foot b {
+  width: 60px;
+  height: 12px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--aqua) 22%, var(--well)),
+    var(--aqua) 70%,
+    var(--iris)
+  );
+}
+.heat-foot i {
+  width: 12px;
+  height: 12px;
+  margin-right: 9px;
+}
+.run-review .link {
+  min-height: 32px;
+  font-size: 0.82rem;
+}
+.review-compare {
+  border-top: 1px solid var(--border);
+  padding-top: 18px;
+  margin-top: 18px;
+}
+.review-periods {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px 14px;
+}
+.review-periods[data-gpu='false'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.review-periods strong {
+  font-size: 0.95rem;
+}
+.review-periods small {
+  margin-right: 10px;
+  font-size: 0.78rem;
+  font-weight: 470;
+  color: var(--secondary);
+}
+.review-periods strong:last-child {
+  color: var(--secondary);
+  font-weight: 500;
+}
+.task-measure {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  font-size: 0.84rem;
+  color: var(--secondary);
+}
+.task-measure strong {
+  display: block;
+  margin-top: 3px;
+  color: var(--ink);
+  font-size: 1.02rem;
+  font-weight: 600;
+}
+@media (max-width: 1080px) {
+  .review-periods {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .review-heat {
+    --heat-gap: 2px;
+    --heat-offset: 46px;
+  }
+}
+@media (max-width: 830px) {
+  .review-content {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .review-facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-bottom: 10px;
+  }
+  .review-day h3 {
+    margin-block: 0 12px;
+  }
+}
+@media (max-width: 650px) {
+  .review-facts,
+  .review-periods {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 9px;
+  }
+  .heat-hours i {
+    border-radius: 3px;
+  }
+  .review-periods strong {
+    font-size: 0.86rem;
+  }
+  .review-periods small {
+    margin-right: 6px;
+  }
+}
+@media (max-width: 440px) {
+  .review-heat {
+    --heat-gap: 1px;
+    --heat-offset: 40px;
+  }
+  .heat-row button {
+    font-size: 0.69rem;
+  }
+  .heat-hours i {
+    border-radius: 2px;
+  }
+  .heat-scale {
+    font-size: 0.65rem;
+    text-align: left;
+  }
+  .heat-foot span {
+    gap: 4px;
+  }
+  .heat-foot b {
+    width: 42px;
+  }
+  .heat-foot i {
+    margin-right: 3px;
+  }
+  .heat-detail {
+    gap: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .heat-hours i {
+    transition: transform 0.2s ease;
+  }
+  .heat-hours i:hover {
+    transform: translateY(-2px);
+  }
+}
+@media (forced-colors: active) {
+  .heat-hours i {
+    outline: 1px solid CanvasText;
+  }
+  .heat-hours i[data-selected='true'] {
+    outline: 2px solid Highlight;
+  }
+}

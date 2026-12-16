@@ -28,6 +28,8 @@ type Event struct {
 // Energy is an estimate from board power, never whole-system consumption.
 // Nil distinguishes missing coverage from a measured zero.
 type Insights struct {
+	PeakVRAM             *float64 `json:"peakVram,omitempty"`
+	PeakTemp             *float64 `json:"peakTemp,omitempty"`
 	EnergyWh             *float64 `json:"energyWh,omitempty"`
 	EnergySec            float64  `json:"energySec"`
 	ClassifiedWh         *float64 `json:"classifiedWh,omitempty"`
@@ -58,7 +60,24 @@ func (st *Store) Measure(from, to int64, index int) (Insights, bool) {
 	defer st.mu.RUnlock()
 	for _, card := range st.live.GPUs {
 		if card.Index == index {
-			return analyze(st.frames, from, to, index, card.Name, false), true
+			r := analyze(st.frames, from, to, index, card.Name, false)
+			var mem, temp Stat
+			first := sort.Search(len(st.frames), func(i int) bool { return st.frames[i].At >= from })
+			for _, f := range st.frames[first:] {
+				if f.At > to {
+					break
+				}
+				for _, d := range f.Cards {
+					if d.Index == index && d.Name == card.Name {
+						mem.add(d.base(vramSlot, float32(card.Values["reserved"])), f.At)
+						temp.add(d.Values[tempSlot], f.At)
+						break
+					}
+				}
+			}
+			r.PeakVRAM = ifPresent(mem, mem.Max)
+			r.PeakTemp = ifPresent(temp, temp.Max)
+			return r, true
 		}
 	}
 	return Insights{}, false
@@ -66,6 +85,7 @@ func (st *Store) Measure(from, to int64, index int) (Insights, bool) {
 
 var (
 	loadSlot    = slices.Index(gpuKeys[:], "gpu")
+	vramSlot    = slices.Index(gpuKeys[:], "vram")
 	powerSlot   = slices.Index(gpuKeys[:], "power")
 	tempSlot    = slices.Index(gpuKeys[:], "temp")
 	capSlot     = slices.Index(gpuExtra[:], "powerCap")

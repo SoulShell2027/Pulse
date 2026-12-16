@@ -5,14 +5,19 @@ package telemetry
 type Metrics map[string]float64
 type GPU struct {
 	adapterLUID string
-	Engines     Metrics `json:"engines,omitempty"`
-	Index       int     `json:"index"`
-	Name        string  `json:"name"`
-	Driver      string  `json:"driver"`
-	Total       float64 `json:"total"`
-	Limit       float64 `json:"limit"`
-	MaxClock    int     `json:"maxClock"`
-	Values      Metrics `json:"values"`
+	Engines     Metrics  `json:"engines,omitempty"`
+	Index       int      `json:"index"`
+	Name        string   `json:"name"`
+	Driver      string   `json:"driver"`
+	Total       float64  `json:"total"`
+	Limit       float64  `json:"limit"`
+	MaxClock    int      `json:"maxClock"`
+	Fans        []GPUFan `json:"fans,omitempty"`
+	Values      Metrics  `json:"values"`
+}
+type GPUFan struct {
+	Index int    `json:"index"`
+	RPM   uint32 `json:"rpm"`
 }
 type Disk struct {
 	Letter string  `json:"letter"`
@@ -20,24 +25,25 @@ type Disk struct {
 	Used   float64 `json:"used"`
 }
 type System struct {
-	Name         string       `json:"name"`
-	IP           string       `json:"ip"`
-	Uptime       int64        `json:"uptime"`
-	CPU          string       `json:"cpu"`
-	Threads      int          `json:"threads"`
-	Total        float64      `json:"total"`
-	Disks        []Disk       `json:"disks"`
-	Values       Metrics      `json:"values"`
-	Cores        []Core       `json:"cores,omitempty"`
-	Drives       []Drive      `json:"drives,omitempty"`
-	Adapters     []Adapter    `json:"adapters,omitempty"`
-	Modules      []MemorySlot `json:"modules,omitempty"`
-	BootEvents   []BootEvent  `json:"bootEvents,omitempty"`
-	Board        *BoardInfo   `json:"board,omitempty"`
-	Sensors      []Sensor     `json:"sensors,omitempty"`
-	SensorSource string       `json:"sensorSource"`
-	SensorStatus string       `json:"sensorStatus"`
-	SensorWMI    bool         `json:"sensorWMI,omitempty"`
+	Name         string          `json:"name"`
+	IP           string          `json:"ip"`
+	Uptime       int64           `json:"uptime"`
+	CPU          string          `json:"cpu"`
+	Threads      int             `json:"threads"`
+	Total        float64         `json:"total"`
+	Disks        []Disk          `json:"disks"`
+	Values       Metrics         `json:"values"`
+	Cores        []Core          `json:"cores,omitempty"`
+	Drives       []Drive         `json:"drives,omitempty"`
+	Adapters     []Adapter       `json:"adapters,omitempty"`
+	Modules      []MemorySlot    `json:"modules,omitempty"`
+	BootEvents   []BootEvent     `json:"bootEvents,omitempty"`
+	Board        *BoardInfo      `json:"board,omitempty"`
+	Sensors      []Sensor        `json:"sensors,omitempty"`
+	SensorSource string          `json:"sensorSource"`
+	SensorStatus string          `json:"sensorStatus"`
+	SensorWMI    bool            `json:"sensorWMI,omitempty"`
+	Health       *HardwareHealth `json:"health,omitempty"`
 }
 type Process struct {
 	Engines     Metrics  `json:"engines,omitempty"`

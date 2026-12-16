@@ -9,9 +9,14 @@ const title = (k: Metric) => (k === 'power' ? 'GPU 功耗' : metrics[k].title)
 const tick = (n: number) => String(Number(n.toPrecision(4)))
 const yAt = (v: number, { low, high }: { low: number; high: number }) => (100 * (high - v)) / (high - low)
 
-type Props = { data: Data; at: number | null; onSelect: (at: number | null) => void }
+type Props = {
+  data: Data
+  at: number | null
+  onSelect: (at: number | null) => void
+  replay: (time: number) => void
+}
 
-export function HistoryCompare({ data, at, onSelect }: Props) {
+export function HistoryCompare({ data, at, onSelect, replay }: Props) {
   const [chosen, choose] = useState<Pair>()
   const [pinned, pin] = useState(false)
   const plot = useRef<HTMLDivElement>(null)
@@ -162,7 +167,9 @@ export function HistoryCompare({ data, at, onSelect }: Props) {
             e.preventDefault()
             jump(points[Math.max(0, Math.min(points.length - 1, move[e.key]))].t)
           }}
-          onBlur={reset}
+          onBlur={() => {
+            if (!locked) reset()
+          }}
           onPointerDown={(e) => {
             if (e.button !== 0) return
             e.currentTarget.focus({ preventScroll: true })
@@ -238,6 +245,13 @@ export function HistoryCompare({ data, at, onSelect }: Props) {
         {shared ? '两条曲线共用刻度' : '实线读左轴，虚线读右轴'} · {paired} / {points.length}{' '}
         个时间点有两项读数
         {!paired ? '，暂时无法同时比较。' : '。'}
+        {current.t >= end - 86400000 ? (
+          <button className="link" aria-haspopup="dialog" onClick={() => replay(current.t)}>
+            {avg ? '回放该区间最后一次采样' : '回放此刻'}
+          </button>
+        ) : (
+          '原始回放仅限近 24 小时。'
+        )}
       </p>
     </section>
   )

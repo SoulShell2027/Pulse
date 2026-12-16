@@ -1,0 +1,128 @@
+.system-scene {
+  position: absolute;
+  inset: 6% 15% 9%;
+  width: 70%;
+  height: 85%;
+  overflow: visible;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.stage .identity {
+  min-width: 0;
+  overflow: hidden;
+}
+.stage .identity strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.stage .stage-controls {
+  flex-shrink: 0;
+}
+.stage .identity strong .gpu-prefix {
+  all: unset;
+}
+@media (max-width: 440px) {
+  .stage .identity strong .gpu-prefix {
+    display: none;
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  .stage.is-expanded .system-scene {
+    overflow: hidden;
+  }
+}
+.stage .stage-controls button.scene-switch {
+  color: #aaffef;
+}
+.stage.is-expanded .system-scene {
+  inset: 9% 15% 12%;
+  height: 79%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .system-scene {
+    animation: scene-reveal 0.58s var(--ease) both;
+  }
+  .system-scene .circuit-lane {
+    animation: circuit-flow var(--speed, 10s) linear infinite;
+    will-change: stroke-dashoffset;
+  }
+  .system-scene[data-still='true'] .circuit-lane,
+  :root[data-rest='true'] .system-scene .circuit-lane {
+    animation-play-state: paused;
+    opacity: 0;
+  }
+  @keyframes circuit-flow {
+    to {
+      stroke-dashoffset: -407;
+    }
+  }
+  @keyframes scene-reveal {
+    from {
+      opacity: 0;
+      transform: translateY(9px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+@media (max-width: 740px), (max-aspect-ratio: 4/5) {
+  .stage .system-scene,
+  .stage.is-expanded .system-scene {
+    inset: 14% 0 auto;
+    width: 100%;
+    height: 49%;
+  }
+  .system-scene text[font-size='15'] {
+    font-size: 21px;
+  }
+  .system-scene text[font-size='17'] {
+    font-size: 21px;
+  }
+}
+@media (max-width: 440px) {
+  .stage .system-scene,
+  .stage.is-expanded .system-scene {
+    height: 43%;
+    width: 105%;
+    left: -2.5%;
+  }
+  .stage .stage-head {
+    gap: 6px;
+  }
+  .stage .stage-head .identity {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .stage .stage-head .identity strong {
+    font-size: 0.8rem;
+  }
+  .stage .stage-controls {
+    gap: 4px;
+  }
+  .stage .stage-controls button {
+    width: 36px;
+    height: 38px;
+    min-width: 36px;
+  }
+  .system-scene text[font-size='15'] {
+    font-size: 24px;
+  }
+  .system-scene text[font-size='17'] {
+    font-size: 25px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .stage.is-expanded .system-scene {
+    inset: 7% 18% 9%;
+    width: 64%;
+    height: 84%;
+  }
+}
+@media (min-width: 741px) and (max-width: 940px) {
+  .stage-controls .scene-switch span {
+    display: none;
+  }
+}

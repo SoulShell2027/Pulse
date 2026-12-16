@@ -1,6 +1,12 @@
 import type { GPU, Sys } from './model'
 
-export type Device = { address: string; alias?: string }
+export type Device = {
+  address: string
+  alias?: string
+  group?: string
+  apps?: boolean
+  history?: boolean
+}
 export type Peer = Device & {
   version?: string
   latencyMs?: number
@@ -20,7 +26,10 @@ export type Fleet = {
 
 // Accept a copied Pulse link, but never send a URL or credentials to the host.
 export function pastedAddress(text: string) {
-  const match = /^(http:\/\/)?([0-9.]+)(?::([0-9]{1,5}))?\/?(?:#[a-z]+)?$/i.exec(text.trim())
+  const match =
+    /^(http:\/\/)?([0-9.]+)(?::([0-9]{1,5}))?\/?(?:\?range=(?:5m|1h|6h|24h|7d|30d|1y))?(?:#[a-z]+)?$/i.exec(
+      text.trim(),
+    )
   if (!match) return
   return { ip: match[2], port: match[3] || (match[1] ? '80' : '9610') }
 }
@@ -34,14 +43,22 @@ export function validateDevice(candidate: Device, others: Device[]) {
     return '端口应为 1 到 65535 之间的整数。'
   if (others.some((item) => item.address === candidate.address)) return '该地址已在设备列表中。'
   if (Array.from(candidate.alias ?? '').length > 32) return '备注名最多可填写 32 个字符。'
+  if (Array.from(candidate.group ?? '').length > 24) return '分组名最多可填写 24 个字符。'
   return ''
 }
 
 // Only send configuration. Hardware samples and identities belong to the read-only response.
 export function deviceChange(fleet: Fleet, current?: Peer, next?: Device) {
   const devices: Device[] = []
-  for (const { address, alias } of fleet.devices) {
-    if (address !== current?.address) devices.push({ address, alias })
+  for (const { address, alias, group, apps, history } of fleet.devices) {
+    if (address !== current?.address)
+      devices.push({
+        address,
+        alias,
+        ...(group && { group }),
+        ...(apps && { apps }),
+        ...(history && { history }),
+      })
     else if (next) devices.push(next)
   }
   if (!current && next) devices.push(next)

@@ -2,19 +2,27 @@ package telemetry
 
 // IDs are Windows processor-group/logical-processor pairs, not physical cores.
 type Core struct {
-	ID    string   `json:"id"`
-	Class string   `json:"class,omitempty"`
-	Load  *float64 `json:"load,omitempty"`
-	MHz   *float64 `json:"mhz,omitempty"`
+	ID               string   `json:"id"`
+	Class            string   `json:"class,omitempty"`
+	Load             *float64 `json:"load,omitempty"`
+	MHz              *float64 `json:"mhz,omitempty"`
+	ActualMHz        *float64 `json:"actualMHz,omitempty"`
+	PerformanceLimit *float64 `json:"performanceLimit,omitempty"`
 }
 
 // A single physical disk may serve several drive letters.
 type Drive struct {
-	ID     int     `json:"id"`
-	Name   string  `json:"name"`
-	Model  string  `json:"model,omitempty"`
-	Health string  `json:"health,omitempty"`
-	Values Metrics `json:"values"`
+	ID           int                `json:"id"`
+	Name         string             `json:"name"`
+	Model        string             `json:"model,omitempty"`
+	Health       string             `json:"health,omitempty"`
+	Thermometers []DriveTemperature `json:"thermometers,omitempty"`
+	Values       Metrics            `json:"values"`
+}
+
+type DriveTemperature struct {
+	Number  int `json:"number"`
+	Degrees int `json:"degrees"`
 }
 
 type Adapter struct {

@@ -53,6 +53,9 @@ type briefHost struct {
 type deviceReport struct {
 	Address string     `json:"address"`
 	Alias   string     `json:"alias,omitempty"`
+	Group   string     `json:"group,omitempty"`
+	Apps    bool       `json:"apps,omitempty"`
+	History bool       `json:"history,omitempty"`
 	Version string     `json:"version,omitempty"`
 	Latency float64    `json:"latencyMs,omitempty"`
 	Live    *briefHost `json:"live,omitempty"`
@@ -65,7 +68,7 @@ func fetchPeer(ctx context.Context, addr netip.AddrPort) deviceReport {
 		if err != nil {
 			return false
 		}
-		req.Header.Set("User-Agent", "Pulse/5 (configured dashboard)")
+		req.Header.Set("User-Agent", "Pulse/6 (configured dashboard)")
 		res, err := direct.RoundTrip(req)
 		if err != nil {
 			return false
@@ -128,6 +131,7 @@ func (d *deviceList) reports(parent context.Context, targets []deviceTarget, pre
 	for i, t := range targets {
 		results[i].Address = t.Address.String()
 		results[i].Alias = t.Alias
+		results[i].Group = t.Group
 	}
 	return results
 }
@@ -144,6 +148,13 @@ type deviceView struct {
 func (d *deviceList) view(r *http.Request) deviceView {
 	v := deviceView{Devices: d.cached, Invalid: d.invalid, Revision: d.revision}
 	v.CanManage = !d.invalid && d.config.path != "" && localDeviceRequest(r)
+	// Authorizations stay local. Never mutate the shared reports.
+	if v.CanManage {
+		v.Devices = append([]deviceReport{}, d.cached...)
+		for i, t := range d.targets {
+			v.Devices[i].Apps, v.Devices[i].History = t.Apps, t.History
+		}
+	}
 	if v.CanManage && d.config.prefix.IsValid() {
 		v.Prefix = d.config.prefix.String()
 	}

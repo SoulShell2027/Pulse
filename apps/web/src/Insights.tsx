@@ -25,6 +25,8 @@ import {
 import { SectionTitle, quantity } from './Hardware'
 import { Trend, type View } from './Trends'
 import { Rolling } from './Rolling'
+import { Replay } from './Replay'
+import { RunReview } from './RunReview'
 
 function elapsed(sec: number) {
   const n = Math.round(sec)
@@ -60,7 +62,14 @@ function save(key: string, v: string) {
   }
 }
 
-type Measurement = { from: number; to?: number; wh?: number; sec?: number }
+type Measurement = {
+  from: number
+  to?: number
+  wh?: number
+  sec?: number
+  peakVram?: number
+  peakTemp?: number
+}
 function readMeter(key: string): Measurement | undefined {
   try {
     const value = JSON.parse(stored(key) ?? 'null')
@@ -109,9 +118,16 @@ function TaskMeter({
     })
       .then(async (r) => {
         if (!r.ok) throw Error()
-        const report: InsightsData = await r.json()
+        const report: InsightsData & Pick<Measurement, 'peakVram' | 'peakTemp'> = await r.json()
         if (ctrl.signal.aborted) return
-        const t = { from, to: task?.to, wh: report.energyWh, sec: report.energySec }
+        const t = {
+          from,
+          to: task?.to,
+          wh: report.energyWh,
+          sec: report.energySec,
+          peakVram: report.peakVram,
+          peakTemp: report.peakTemp,
+        }
         if (t.to) save(key, JSON.stringify(t))
         setTask(t)
         failed(false)
@@ -146,6 +162,23 @@ function TaskMeter({
           <div className="meter-result">
             <strong>{energy(task.wh)}</strong>
             <span>{charge(task.wh, price)}</span>
+          </div>
+          <div className="task-measure">
+            <span>
+              任务用时<strong>{elapsed((to - task.from) / 1000)}</strong>
+            </span>
+            <span>
+              有效时段平均功耗
+              <strong>
+                {quantity(task.sec && task.wh != null ? (task.wh * 3600) / task.sec : undefined, 'W', 1)}
+              </strong>
+            </span>
+            <span>
+              显存峰值<strong>{quantity(task.peakVram, 'GiB', 2)}</strong>
+            </span>
+            <span>
+              温度峰值<strong>{quantity(task.peakTemp, '°C')}</strong>
+            </span>
           </div>
           <p className="instrument-note">
             {stamp(task.from)} – {task.to ? stamp(task.to) : '计量中'} · 有效采样 {elapsed(task.sec ?? 0)}
@@ -239,7 +272,18 @@ function reason(e: Incident) {
     .join(' · ')
 }
 
-function Findings({ report, long }: { report: InsightsData; long: boolean }) {
+function Findings({
+  report,
+  long,
+  data,
+  gpu,
+}: {
+  report: InsightsData
+  long: boolean
+  data: Data
+  gpu?: GPU
+}) {
+  const [at, open] = useState<number>()
   const [all, toggle] = useState(false)
   const list = report.events
   return (
@@ -261,6 +305,14 @@ function Findings({ report, long }: { report: InsightsData; long: boolean }) {
               <span>{stamp(e.start)}</span>
               <strong>{events[e.kind]}</strong>
               <small>{reason(e)}</small>
+              <button
+                className="link"
+                aria-haspopup="dialog"
+                aria-label={'回放 ' + stamp(e.start) + ' ' + events[e.kind]}
+                onClick={() => open(e.kind === 'gap' ? e.end : e.start)}
+              >
+                {e.kind === 'gap' ? '回放恢复点' : '回放'}
+              </button>
             </li>
           ))}
         </ol>
@@ -280,6 +332,7 @@ function Findings({ report, long }: { report: InsightsData; long: boolean }) {
           项，缺失指标不参与判断。
         </p>
       </details>
+      {at != null && <Replay data={data} gpu={gpu} initial={at} close={() => open(undefined)} />}
     </section>
   )
 }
@@ -440,7 +493,8 @@ export function Insights({ data, gpu, detail, paused }: View & { paused: boolean
           </p>
           <Trend data={data} k="cpu" />
         </section>
-        <Findings report={r} long={long} />
+        <RunReview data={data} paused={paused} />
+        <Findings report={r} long={long} data={data} />
       </>
     )
   return (
@@ -505,6 +559,7 @@ export function Insights({ data, gpu, detail, paused }: View & { paused: boolean
           <Efficiency report={r} />
         </div>
       </section>
+      <RunReview data={data} gpu={gpu} paused={paused} />
       <section className="panel instrument workload">
         <SectionTitle
           icon={Activity}
@@ -572,7 +627,7 @@ export function Insights({ data, gpu, detail, paused }: View & { paused: boolean
         <Diagnosis gpu={gpu} data={data} />
         <Residents data={data} />
       </div>
-      <Findings report={r} long={long} />
+      <Findings report={r} long={long} data={data} gpu={gpu} />
     </>
   )
 }

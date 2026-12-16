@@ -53,11 +53,11 @@ func processTable(rows []Listener, previous map[int]process, at time.Time) (map[
 				continue // vanished between the TCP and process snapshots
 			}
 			if old := previous[pid]; old.clock.created == p.clock.created && old.name != "" {
-				p.name, p.product = old.name, old.product
+				p.name, p.product, p.fileVersion = old.name, old.product, old.fileVersion
 			} else if metadata, _ := sampleProcess(pid, process{}, at); metadata.clock.created == p.clock.created {
 				// Product descriptions are optional. Never attach metadata
 				// from a different process that just acquired the PID.
-				p.product = metadata.product
+				p.product, p.fileVersion = metadata.product, metadata.fileVersion
 				if metadata.name != "" {
 					p.name = metadata.name
 				}

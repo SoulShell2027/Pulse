@@ -1,0 +1,304 @@
+.hub-nav,
+.hub-title,
+.hub-strip,
+.hub-fit,
+.hub-tabs,
+.hub-issue,
+.hub-hint,
+.hub-entries a,
+.hub-empty,
+.hub-strip > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hub-nav,
+.hub-title {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.hub-nav {
+  margin-bottom: 16px;
+}
+.hub-nav .action span {
+  max-width: 12em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.hub-tabs {
+  gap: 2px;
+  background: var(--well);
+  border-radius: 24px;
+  padding: 4px;
+  max-width: 100%;
+}
+.hub-tabs button {
+  padding: 0 19px;
+  min-height: 35px;
+  color: var(--secondary);
+  font-size: 0.86rem;
+  font-weight: 580;
+  border-radius: 22px;
+  transition:
+    color 0.2s,
+    background 0.23s;
+}
+.hub-tabs button:hover {
+  background: var(--switch);
+}
+.hub-tabs button[aria-pressed='true'] {
+  color: var(--aqua);
+  background: color-mix(in srgb, var(--aqua) 12%, var(--panel));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--aqua) 20%, transparent);
+}
+.hub-strip {
+  flex-wrap: wrap;
+  gap: 8px 26px;
+  margin: 15px 3px 0;
+  color: var(--secondary);
+  font-size: 0.84rem;
+}
+.hub-strip > span {
+  gap: 7px;
+}
+.hub-strip b,
+.hub-entries strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+.hub-strip svg,
+.hub-entries a > svg:last-child,
+.hub-issue > svg:last-child,
+.hub-empty svg {
+  color: var(--aqua);
+  flex: none;
+}
+.hub-fit {
+  flex: 1 0 100%;
+  padding: 13px 17px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  border-radius: 18px;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--aqua) 10%, transparent), var(--well));
+  overflow-wrap: anywhere;
+}
+.hub-fit strong {
+  color: var(--aqua);
+}
+.hub-fit small {
+  width: 100%;
+  font-size: 0.8rem;
+}
+.hub-view {
+  overflow-wrap: anywhere;
+  font-size: 0.91rem;
+}
+.hub-view h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.hub-view small,
+.hub-hint,
+.hub-grant p {
+  font-size: 0.8rem;
+  font-weight: 460;
+  color: var(--secondary);
+}
+.hub-hint {
+  margin-top: 16px;
+  line-height: 1.6;
+}
+.hub-hint svg {
+  flex: none;
+}
+.hub-host,
+.hub-trend {
+  border-top: 1px solid var(--border);
+  margin-top: 21px;
+  padding-top: 20px;
+}
+.hub-host h3 {
+  font-size: 1.02rem;
+  margin-bottom: 13px;
+}
+.hub-host h3 small {
+  margin-left: 7px;
+}
+.hub-entries {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 10px;
+}
+.hub-entries a {
+  border-radius: 18px;
+  background: var(--well);
+  padding: 15px 16px;
+  gap: 12px;
+  transition: background 0.2s;
+}
+.hub-entries a > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.hub-entries a:hover {
+  background: color-mix(in srgb, var(--aqua) 10%, var(--well));
+}
+.hub-entries a > svg:last-child,
+.hub-issue > svg:last-child {
+  margin-left: auto;
+}
+.hub-entries small[data-warning='true'],
+.hub-issue > svg:first-child {
+  color: var(--iris);
+}
+.hub-issue {
+  min-height: 44px;
+  line-height: 1.5;
+}
+.hub-issue:hover {
+  color: var(--aqua);
+}
+.hub-title .fleet-filter {
+  max-width: 320px;
+}
+.hub-title input {
+  min-width: 0;
+  color: var(--ink);
+}
+.hub-empty {
+  justify-content: center;
+  min-height: 142px;
+  color: var(--secondary);
+}
+.hub-trend {
+  display: grid;
+  grid-template-columns: 1.35fr 1.4fr 1fr 1fr 1fr;
+  gap: 22px;
+}
+.hub-trend > div {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 7px;
+}
+.hub-trend select {
+  max-width: 100%;
+  color: var(--ink);
+  background: var(--well);
+  border-radius: 12px;
+  padding: 5px;
+}
+.hub-trend option {
+  background: var(--bg);
+}
+.hub-trend b {
+  font-size: 1.19rem;
+  font-weight: 620;
+}
+.hub-trace {
+  height: 36px;
+  width: 100%;
+  color: var(--aqua);
+}
+.fleet-editor .hub-grant {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  border: 1px solid var(--border);
+  padding: 14px 18px;
+  border-radius: 18px;
+}
+.hub-grant legend {
+  padding: 0 6px;
+  color: var(--ink);
+}
+.fleet-editor .hub-grant label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  cursor: pointer;
+}
+.fleet-editor .hub-grant input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  flex: none;
+  appearance: auto;
+  accent-color: var(--aqua);
+}
+.hub-grant p {
+  line-height: 1.6;
+}
+@media (max-width: 920px) {
+  .hub-trend {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+  .hub-trend > div:first-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 740px) {
+  .hub-tabs button {
+    padding: 0 12px;
+  }
+  .hub-nav .pop {
+    margin-left: auto;
+  }
+  .hub-trend {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .hub-strip {
+    gap: 10px 16px;
+  }
+  .hub-view .hub-title .fleet-filter {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+@media (max-width: 530px) {
+  .hub-nav .hub-tabs,
+  .hub-title .hub-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 0.72fr repeat(3, 1fr);
+  }
+  .hub-title .hub-tabs {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .hub-tabs button {
+    font-size: clamp(0.72rem, 3.4vw, 0.85rem);
+    padding: 0 2px;
+    min-height: 39px;
+  }
+  .hub-strip {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 6px;
+    font-size: 0.76rem;
+  }
+  .hub-strip > span {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .hub-fit {
+    grid-column: 1/-1;
+  }
+  .hub-host h3 small {
+    display: block;
+    margin: 6px 0 0;
+  }
+  .hub-entries a {
+    padding: 12px;
+  }
+  .hub-view {
+    font-size: 0.84rem;
+  }
+  .hub-trend b {
+    font-size: 1rem;
+  }
+}

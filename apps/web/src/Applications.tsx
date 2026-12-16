@@ -58,6 +58,7 @@ import {
 } from './appCatalog'
 import './applications.css'
 import { StoppedApps } from './AppActivity'
+import { AppStorageControl } from './AppStorage'
 import { Rolling } from './Rolling'
 
 type Props = { data: Data; paused: boolean; offline: boolean }
@@ -641,7 +642,20 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
         help={() => explain(true)}
         a={actions}
       />
-      {!!sample.stopped?.length && <StoppedApps rows={sample.stopped} paused={paused || stale} />}
+      {(!!sample.stopped?.length || sample.storage) && (
+        <div className="app-records">
+          {!!sample.stopped?.length && <StoppedApps rows={sample.stopped} paused={paused || stale} />}
+          {sample.storage && (
+            <AppStorageControl
+              state={sample.storage}
+              host={data.live.system.name}
+              paused={paused || stale}
+              refresh={retry}
+              notify={flash}
+            />
+          )}
+        </div>
+      )}
       {error && (
         <div className="notice" role="alert">
           应用清单更新失败，显示上次结果。<button onClick={retry}>重试</button>
@@ -822,7 +836,7 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
                         : '当前筛选下没有应用'}
               </h2>
               {filter === 'attention' && !term && !stale && (
-                <p>仅提示未匹配的收藏、主机检查无响应或返回 HTTP 5xx，以及有任务排队的入口。</p>
+                <p>检查收藏入口、无响应或 HTTP 5xx、任务排队及低活动显存驻留。</p>
               )}
               {filter === 'stars' && (
                 <p>

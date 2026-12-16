@@ -1,7 +1,35 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { deviceChange, pastedAddress, validateDevice } from '../apps/web/src/deviceConfig.ts'
-import { hostRow, leadingHost, matchingHosts } from '../apps/web/src/fleet.ts'
+import { hostRow, leadingHost, matchingHosts, fittingCards, fleetStats } from '../apps/web/src/fleet.ts'
+
+test('Task recommendations evaluate load, memory and temperature on each individual card', () => {
+  const a = row('a', [
+    { free: 90, gpu: 94, power: 250, vram: 5 },
+    { free: 4, gpu: 0, temp: 38, power: 0, vram: 3 },
+  ])
+  const b = row('b', [
+    { free: 48, gpu: 20, power: 80, temp: 40 },
+    { free: 60, gpu: 1, temp: 86 },
+  ])
+  const c = row('c', [{ free: 90, gpu: 0, power: 100 }], true)
+  const rows = [a, b, c, row('missing', [{ free: 65 }, { gpu: 0 }])]
+  assert.deepEqual(
+    fittingCards(rows, 40).map((x) => [x.row.title, x.free, x.gpu]),
+    [
+      ['b', 48, 20],
+      ['a', 90, 94],
+    ],
+  )
+  assert.deepEqual(fleetStats(rows), { cards: 6, watts: 330, powerCount: 3, used: 8, usedCount: 2 })
+})
+
+test('Groups and opt-in permissions survive edits to other devices', () => {
+  const target = { address: '192.168.0.49:9610', alias: 'node', apps: true, group: '工作站' }
+  const other = { address: '192.168.0.30:9610' }
+  assert.deepEqual(deviceChange({ revision: 'a', devices: [target, other] }, other).devices, [target])
+  assert.ok(validateDevice({ ...target, group: '好'.repeat(25) }, []))
+})
 
 function row(alias, values, stale = false, cpu = 10) {
   return hostRow(
@@ -51,6 +79,7 @@ test('Stale or missing readings cannot win a comparison, zero is a valid reading
 test('Paste a dashboard link or a plain address without accepting credentials or arbitrary paths', () => {
   const endpoint = { ip: '192.168.2.31', port: '9650' }
   assert.deepEqual(pastedAddress('http://192.168.2.31:9650/#overview'), endpoint)
+  assert.deepEqual(pastedAddress('http://192.168.2.31:9650/?range=7d#history'), endpoint)
   assert.deepEqual(pastedAddress(' 192.168.2.31:9650 '), endpoint)
   assert.equal(pastedAddress('192.168.2.31').port, '9610')
   assert.equal(pastedAddress('http://192.168.2.31/').port, '80')

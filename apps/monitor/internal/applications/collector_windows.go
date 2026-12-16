@@ -12,16 +12,17 @@ import (
 )
 
 type Listener struct {
-	Address string   `json:"address"`
-	Port    int      `json:"port"`
-	PID     int      `json:"pid"`
-	Process string   `json:"process"`
-	Product string   `json:"product,omitempty"`
-	Started int64    `json:"started,omitempty"`
-	Scope   string   `json:"scope"`
-	Adapter string   `json:"adapter,omitempty"`
-	CPU     *float64 `json:"cpu,omitempty"`
-	RAM     *float64 `json:"ram,omitempty"`
+	Address     string   `json:"address"`
+	Port        int      `json:"port"`
+	PID         int      `json:"pid"`
+	Process     string   `json:"process"`
+	Product     string   `json:"product,omitempty"`
+	FileVersion string   `json:"fileVersion,omitempty"`
+	Started     int64    `json:"started,omitempty"`
+	Scope       string   `json:"scope"`
+	Adapter     string   `json:"adapter,omitempty"`
+	CPU         *float64 `json:"cpu,omitempty"`
+	RAM         *float64 `json:"ram,omitempty"`
 
 	// Connections is local to this binding. Tree fields describe this PID
 	// and its live descendants, repeated across ports owned by the same PID.
@@ -96,7 +97,7 @@ func (c *Collector) collect(force bool) (Sample, error) {
 	for i := range rows {
 		r := &rows[i]
 		p := processes[r.PID]
-		r.Process, r.Product, r.Started = p.name, p.product, p.started
+		r.Process, r.Product, r.FileVersion, r.Started = p.name, p.product, p.fileVersion, p.started
 		r.CPU, r.RAM = p.cpu, p.ram
 	}
 	c.previous = processes

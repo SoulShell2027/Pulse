@@ -31,6 +31,7 @@ import {
 } from './model'
 import { Cooling, ProcessorMap, sensorState } from './Cooling'
 import { SensorWatch } from './SensorWatch'
+import { HealthPanel } from './HardwareHealth'
 import { Rolling } from './Rolling'
 import type { View } from './Trends'
 import './hardware-details.css'
@@ -269,7 +270,7 @@ function Graphics({ gpu, view }: { gpu: GPU; view: View }) {
       <details className="readout">
         <summary>{limited ? '限频信号已触发 · ' : ''}功耗、散热与纠错</summary>
         <MetricStrip view={view} ids={['power', 'instant', 'memTemp']} />
-        <MetricStrip view={view} ids={['powerHeadroom', 'fanRPM']} labels={{ fanRPM: '风扇 · NVML' }} />
+        <MetricStrip view={view} ids={['powerHeadroom', 'fanRPM']} labels={{ fanRPM: '风扇 1 · NVML' }} />
         <Facts
           rows={[
             ['生效功耗上限', quantity(gpu.limit || undefined, 'W')],
@@ -281,6 +282,7 @@ function Graphics({ gpu, view }: { gpu: GPU; view: View }) {
                 : fmt(v.powerMin, 0) + '–' + quantity(v.powerMax, 'W'),
             ],
             ['平均功耗 · 1 秒', quantity(v.average, 'W', 1)],
+            ...gpuThermals(gpu),
             ['性能状态', v.pstate != null ? 'P' + v.pstate : '—'],
             ['功耗限频', flag(v.powerCap)],
             ['温度限频', flag(v.thermal)],
@@ -300,12 +302,25 @@ function Graphics({ gpu, view }: { gpu: GPU; view: View }) {
           ]}
         />
         <p className="instrument-note">
-          上下文统计含空闲进程，两类可能重叠。累计值来自驱动，重载后可能重置。显存温度、风扇 RPM 与 ECC
-          等未报告的项目显示为「—」。
+          上下文统计含空闲进程，两类可能重叠。累计值来自驱动，重载后可能重置。温度上限取自设备报告，实际限频以驱动标志为准。未报告的读数显示为「—」或隐藏。
         </p>
       </details>
     </section>
   )
+}
+
+function gpuThermals(gpu: GPU): [string, string][] {
+  const v = gpu.values
+  const rows: [string, string][] = []
+  if (v.hotSpot != null) rows.push(['GPU 热点', quantity(v.hotSpot, '°C', 1)])
+  if (v.maxOperatingTemp != null) rows.push(['核心工作温度上限', quantity(v.maxOperatingTemp, '°C')])
+  if (v.maxMemoryTemp != null) rows.push(['显存工作温度上限', quantity(v.maxMemoryTemp, '°C')])
+  if (v.slowdownTemp != null) rows.push(['降频温度阈值', quantity(v.slowdownTemp, '°C')])
+  if (v.shutdownTemp != null) rows.push(['关机温度阈值', quantity(v.shutdownTemp, '°C')])
+  for (const fan of gpu.fans ?? []) {
+    if (fan.index > 0) rows.push(['风扇 ' + (fan.index + 1) + ' · NVML', quantity(fan.rpm, 'RPM')])
+  }
+  return rows
 }
 
 function Transfers({ left, right, names }: { left?: number; right?: number; names: [string, string] }) {
@@ -337,6 +352,12 @@ const health: Record<string, string> = {
 function lifetimeSize(gib?: number) {
   return gib != null && gib >= 1024 ? quantity(gib / 1024, 'TiB', 2) : quantity(gib, 'GiB', 2)
 }
+function nvmeWarnings(flags: number) {
+  const warnings = ['备用空间不足', '温度越界', '可靠性下降', '只读状态', '易失性存储备份异常']
+  const active = warnings.filter((_, i) => (flags & (1 << i)) !== 0)
+  if (flags & ~31) active.push('其他控制器警告')
+  return active.join('、')
+}
 function Storage({ drive }: { drive: Drive }) {
   const v = drive.values
   return (
@@ -357,25 +378,44 @@ function Storage({ drive }: { drive: Drive }) {
           ['通电', quantity(v.hours, '小时')],
         ]}
       />
-      {v.spare != null || v.readGiB != null || v.writeGiB != null || v.mediaErrors != null ? (
+      {v.spare != null ||
+      v.readGiB != null ||
+      v.writeGiB != null ||
+      v.mediaErrors != null ||
+      v.criticalWarning != null ? (
         <details className="readout">
           <summary>
             NVMe 寿命与错误{v.mediaErrors ? ' · 介质错误 ' + fmt(v.mediaErrors, 0) + ' 次' : ''}
           </summary>
+          {!!v.criticalWarning && (
+            <p className="instrument-note drive-warning">{nvmeWarnings(v.criticalWarning)}</p>
+          )}
           <Facts
             rows={[
               ['累计读取', lifetimeSize(v.readGiB)],
               ['累计写入', lifetimeSize(v.writeGiB)],
               ['剩余备用空间', quantity(v.spare, '%')],
+              ['备用空间阈值', quantity(v.spareThreshold, '%')],
               ['控制器忙碌', quantity(v.busyMin, '分钟')],
               ['通电次数', quantity(v.powerCycles, '次')],
               ['非安全关机', quantity(v.unsafeShutdowns, '次')],
               ['介质错误', quantity(v.mediaErrors, '次')],
               ['错误日志', quantity(v.errorEntries, '条')],
+              ...(drive.thermometers ?? []).map((t): [string, string] => [
+                '温度探头 ' + t.number,
+                quantity(t.degrees, '°C'),
+              ]),
+              ...(v.warningMinutes == null
+                ? []
+                : [['警告温度累计', quantity(v.warningMinutes, '分钟')] as [string, string]]),
+              ...(v.criticalMinutes == null
+                ? []
+                : [['临界温度累计', quantity(v.criticalMinutes, '分钟')] as [string, string]]),
             ]}
           />
           <p className="instrument-note">
             读写量来自控制器的主机数据计数。非安全关机代表设备断电前未收到关机通知。错误日志条数和介质错误次数分别统计。
+            {!!drive.thermometers?.length && '探头按控制器原始编号列出，具体测点由厂商定义。'}
           </p>
         </details>
       ) : null}
@@ -397,8 +437,12 @@ function Interface({ adapter }: { adapter: Adapter }) {
           ['累计发送', quantity(v.txTotal, 'GiB', 2)],
           ['接收链路', quantity(v.rxLink, 'Mb/s')],
           ['发送链路', quantity(v.txLink, 'Mb/s')],
+          ['接收包速率', quantity(v.rxPackets, '包/秒', 1)],
+          ['发送包速率', quantity(v.txPackets, '包/秒', 1)],
           ['下行占用', usage(v.rx, v.rxLink)],
           ['上行占用', usage(v.tx, v.txLink)],
+          ['收发错误', quantity(v.netErrors, '包/秒', 2)],
+          ['收发丢弃', quantity(v.netDiscards, '包/秒', 2)],
           ['累计接收错误', quantity(v.rxErrors, '包')],
           ['累计发送错误', quantity(v.txErrors, '包')],
           ['累计接收丢弃', quantity(v.rxDiscards, '包')],
@@ -487,6 +531,7 @@ export function Hardware(view: View) {
   return (
     <>
       <BoardExplorer {...view} />
+      {sys.health && <HealthPanel health={sys.health} />}
       <SensorWatch key={sys.name} sys={sys} now={data.live.time} browsing={browsing} browse={browse} />
       <div className={'instruments' + (!gpu ? ' single' : '')}>
         <section id="part-cpu" tabIndex={-1} className="panel instrument">
@@ -499,6 +544,14 @@ export function Hardware(view: View) {
             labels={{ cpu: 'CPU 负载', cpuMHz: '频率', cpuUtility: '性能利用率' }}
           />
           <ProcessorMap sys={sys} />
+          {(sys.values.cpuActualMHz != null || sys.values.cpuPerformanceLimit != null) && (
+            <Facts
+              rows={[
+                ['实际频率 · Windows', quantity(sys.values.cpuActualMHz, 'MHz')],
+                ['性能上限 · Windows', percent(sys.values.cpuPerformanceLimit)],
+              ]}
+            />
+          )}
           {!!measured('pLoad', 'eLoad').length && (
             <MetricStrip
               view={view}
@@ -563,6 +616,25 @@ export function Hardware(view: View) {
         <section id="part-net" tabIndex={-1} className="panel instrument">
           <SectionTitle icon={Network}>网络接口</SectionTitle>
           <MetricStrip view={view} ids={['rx', 'tx', ...measured('netErrors', 'netDiscards')]} />
+          {(sys.values.tcp4Retransmits != null ||
+            sys.values.tcp6Retransmits != null ||
+            sys.values.tcp4Connections != null ||
+            sys.values.tcp6Connections != null) && (
+            <details className="readout">
+              <summary>主机 TCP 连接与重传</summary>
+              <Facts
+                rows={[
+                  ['IPv4 已连接', quantity(sys.values.tcp4Connections, '条')],
+                  ['IPv6 已连接', quantity(sys.values.tcp6Connections, '条')],
+                  ['IPv4 重传', quantity(sys.values.tcp4Retransmits, '段/秒', 2)],
+                  ['IPv6 重传', quantity(sys.values.tcp6Retransmits, '段/秒', 2)],
+                ]}
+              />
+              <p className="instrument-note">
+                Windows 按协议统计整台主机的 TCP 活动，包含本机连接。重传速率无法直接换算为端到端丢包率。
+              </p>
+            </details>
+          )}
           {sys.adapters?.map((a) => (
             <Interface key={a.name} adapter={a} />
           ))}

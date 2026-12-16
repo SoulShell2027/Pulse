@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { ArrowUpRight, Expand, RotateCcw, Shrink, Pause, Play } from 'lucide-react'
+import { ArrowUpRight, Expand, RotateCcw, Shrink, Pause, Play, CircuitBoard, Gpu } from 'lucide-react'
+import { SystemScene } from './SystemScene'
 import { metrics, value, shortName, type Metric } from '../model'
 import { GpuArt } from '../GpuArt'
 import type { View } from '../Trends'
@@ -75,6 +76,7 @@ function Canvas({
 
 export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Props) {
   const [expanded, expand] = useState(false)
+  const [whole, showWhole] = useState(false)
   const [reset, resetView] = useState(0)
   const [fallback, setFallback] = useState(false)
   const root = useRef<HTMLElement>(null)
@@ -82,9 +84,14 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Pro
   const start = useRef<number | undefined>(undefined)
   const native = useRef(false)
   const freeze = paused || error
-  const stats: Metric[] = gpu ? ['gpu', 'vram', 'temp', 'power'] : ['cpu', 'ram', 'rx', 'tx']
+  const systemView = whole || !gpu
+  const cardName = gpu ? shortName(gpu.name) : ''
+  const prefix = cardName.match(/^(?:NVIDIA )?(?:GeForce )?/)?.[0] ?? ''
+  const stats: Metric[] = systemView ? ['cpu', 'ram', 'read', 'rx'] : ['gpu', 'vram', 'temp', 'power']
   const unit = gpu ?? data.live.system
-  const utilization = gpu ? gpu.values.gpu : unit.values.cpu
+  const utilization = systemView
+    ? Math.max(data.live.system.values.cpu ?? -1, gpu?.values.gpu ?? -1)
+    : gpu?.values.gpu
   const load = Math.min(1, Math.max(0, (utilization ?? 0) / 100))
   const { heat, energy } = useContext(Rhythm)
   const signal: Signal = {
@@ -97,15 +104,19 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Pro
     ? '已暂停'
     : error
       ? '正在重连'
-      : utilization == null
+      : utilization == null || utilization < 0
         ? '等待读数'
-        : load < 0.1
-          ? '轻载运行'
-          : load < 0.55
-            ? '正在工作'
-            : load < 0.9
-              ? '负载较高'
-              : '全速运转'
+        : (gpu?.values.thermal ?? 0) > 0
+          ? '温度限制中'
+          : (gpu?.values.temp ?? 0) >= 85
+            ? '显卡温度较高'
+            : load < 0.1
+              ? '轻载运行'
+              : load < 0.55
+                ? '正在工作'
+                : load < 0.9
+                  ? '负载较高'
+                  : '全速运转'
   const tint = heat > 0.6 ? '#ff9654' : load >= 0.85 ? 'var(--key)' : ''
   function wake() {
     root.current?.classList.remove('quiet')
@@ -178,7 +189,9 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Pro
       onFocus={wake}
     >
       <div className="stage-aura" aria-hidden />
-      {gpu || edition === 'energy' ? (
+      {systemView ? (
+        <SystemScene data={data} gpu={gpu} quiet={freeze} expanded={expanded} />
+      ) : gpu || edition === 'energy' ? (
         <Canvas
           pro={!!gpu?.name.includes('PRO')}
           signal={signal}
@@ -198,8 +211,17 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Pro
           disabled={expanded}
           aria-label="查看设备信息"
         >
-          <span>{gpu ? 'GPU ' + gpu.index : 'CPU'}</span>
-          <strong>{gpu ? shortName(gpu.name) : data.live.system.cpu || '系统处理器'}</strong>
+          <span>{systemView ? '整机' : 'GPU ' + gpu?.index}</span>
+          <strong>
+            {systemView ? (
+              data.live.system.name
+            ) : (
+              <>
+                <span className="gpu-prefix">{prefix}</span>
+                {cardName.slice(prefix.length)}
+              </>
+            )}
+          </strong>
           {!expanded && <ArrowUpRight size={16} />}
         </button>
         <div className="stage-controls">
@@ -208,7 +230,18 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Pro
               {paused ? <Play size={17} /> : <Pause size={17} />}
             </button>
           )}
-          {!fallback && (gpu || edition === 'energy') && (
+          {gpu && (
+            <button
+              className="scene-switch"
+              aria-label={whole ? '查看显卡场景' : '查看整机场景'}
+              title={whole ? '查看显卡场景' : '查看整机场景'}
+              onClick={() => showWhole(!whole)}
+            >
+              {whole ? <Gpu size={17} /> : <CircuitBoard size={17} />}
+              <span>{whole ? '显卡' : '整机'}</span>
+            </button>
+          )}
+          {!systemView && !fallback && (gpu || edition === 'energy') && (
             <button aria-label="复位视角" title="复位视角" onClick={() => resetView((x) => x + 1)}>
               <RotateCcw size={17} />
             </button>
@@ -227,7 +260,7 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Pro
       <div className="vitals">
         {stats.map((k) => {
           const m = metrics[k],
-            reading = unit.values[k]
+            reading = (systemView ? data.live.system : unit).values[k]
           return (
             <button
               key={k}

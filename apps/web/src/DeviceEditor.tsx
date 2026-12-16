@@ -24,6 +24,12 @@ export function DeviceEditor({
   const [ip, setIP] = useState(host)
   const [service, setPort] = useState(port)
   const [alias, setAlias] = useState(peer?.alias ?? '')
+  const [group, setGroup] = useState(peer?.group ?? '')
+  const [scopes, authorize] = useState({
+    address: peer?.address ?? '',
+    apps: !!peer?.apps,
+    history: !!peer?.history,
+  })
   const [removing, remove] = useState(false)
   const [saving, save] = useState(false)
   const [error, fail] = useState('')
@@ -33,7 +39,15 @@ export function DeviceEditor({
   const cancel = useRef<HTMLButtonElement>(null)
   const address = ip.trim() + ':' + service.trim()
   const verify = !removing && address !== peer?.address
-  const unchanged = !removing && !verify && alias.trim() === (peer?.alias ?? '')
+  const apps = scopes.address === address && scopes.apps
+  const history = scopes.address === address && scopes.history
+  const unchanged =
+    !removing &&
+    !verify &&
+    alias.trim() === (peer?.alias ?? '') &&
+    group.trim() === (peer?.group ?? '') &&
+    apps === !!peer?.apps &&
+    history === !!peer?.history
   function submitLabel() {
     if (saving) return verify ? '正在验证' : '正在保存'
     if (removing) return '确认移除'
@@ -50,7 +64,9 @@ export function DeviceEditor({
 
   async function submit(dismiss: () => void) {
     if (saving || unchanged) return
-    const next = removing ? undefined : { address, alias: alias.trim() || undefined }
+    const next = removing
+      ? undefined
+      : { address, alias: alias.trim() || undefined, group: group.trim() || undefined, apps, history }
     if (next) {
       const issue = validateDevice(
         next,
@@ -151,9 +167,44 @@ export function DeviceEditor({
                   onChange={(e) => setAlias(e.target.value)}
                 />
               </label>
+              <label>
+                设备分组（可选）
+                <input
+                  list="pulse-groups"
+                  placeholder="例如 渲染工作站"
+                  value={group}
+                  onChange={(e) => setGroup(e.target.value)}
+                  disabled={saving}
+                />
+                <datalist id="pulse-groups">
+                  {[...new Set(fleet.devices.map((d) => d.group).filter(Boolean))].map((g) => (
+                    <option value={g} key={g} />
+                  ))}
+                </datalist>
+              </label>
+              <fieldset className="hub-grant" disabled={saving}>
+                <legend>仅在本机汇总</legend>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={apps}
+                    onChange={(e) => authorize({ address, apps: e.target.checked, history })}
+                  />
+                  Web 应用和检查状态
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={history}
+                    onChange={(e) => authorize({ address, apps, history: e.target.checked })}
+                  />
+                  显卡历史与磁盘健康
+                </label>
+                <p>请先确认对方允许读取。取消勾选并保存即可停止汇总，远程访客看不到这些详情。</p>
+              </fieldset>
               <div className="fleet-sharing">
                 <Share2 size={17} aria-hidden />
-                <p>所有看板访客都能看到地址、备注名和硬件摘要。请只添加已获授权的设备。</p>
+                <p>所有看板访客都能看到地址、备注名、分组和硬件摘要。请只添加已获授权的设备。</p>
               </div>
             </>
           )}

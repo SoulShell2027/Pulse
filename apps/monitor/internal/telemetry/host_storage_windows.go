@@ -102,6 +102,22 @@ func parseNVMeHealth(data []byte, d *Drive) {
 		d.Values["temp"] = float64(kelvin) - 273
 	}
 	d.Values["wear"] = float64(log[5])
+	d.Values["criticalWarning"] = float64(log[0])
+	if log[4] > 0 && log[4] <= 100 {
+		d.Values["spareThreshold"] = float64(log[4])
+	}
+	// NVME_HEALTH_INFO_LOG specifies eight optional temperature slots
+	// in Kelvin. The controller determines the location of each probe.
+	for i := range 8 {
+		if k := le.Uint16(log[200+i*2:]); k >= 223 && k < 473 {
+			d.Thermometers = append(d.Thermometers, DriveTemperature{Number: i + 1, Degrees: int(k) - 273})
+		}
+	}
+	for i, key := range []string{"warningMinutes", "criticalMinutes"} {
+		if n := le.Uint32(log[192+i*4:]); n > 0 && n != ^uint32(0) {
+			d.Values[key] = float64(n)
+		}
+	}
 	if log[3] <= 100 && (log[3] > 0 || log[4] > 0 || log[0]&1 != 0) {
 		d.Values["spare"] = float64(log[3])
 	}

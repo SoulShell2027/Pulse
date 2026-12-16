@@ -87,7 +87,7 @@ func fillClockReasons(m Metrics, supported, active uint64) {
 	}
 }
 
-func (n *nvidia) readDetails(h uintptr, m Metrics) {
+func (n *nvidia) readDetails(h uintptr, m Metrics) []GPUFan {
 	var minLimit, maxLimit, defaultLimit, memoryBus, memClockMax, replays uint32
 	if n.call("DeviceGetPowerManagementLimitConstraints", h, uintptr(unsafe.Pointer(&minLimit)), uintptr(unsafe.Pointer(&maxLimit))) && minLimit > 0 && maxLimit >= minLimit {
 		m["powerMin"], m["powerMax"] = float64(minLimit)/1000, float64(maxLimit)/1000
@@ -161,10 +161,29 @@ func (n *nvidia) readDetails(h uintptr, m Metrics) {
 			m["encoderLatency"] = float64(latency) / 1000
 		}
 	}
-	var rpm struct{ version, fan, speed uint32 }
-	rpm.version = uint32(unsafe.Sizeof(rpm)) | 1<<24 // nvmlFanSpeedInfo_v1, fan 0
-	if n.call("DeviceGetFanSpeedRPM", h, uintptr(unsafe.Pointer(&rpm))) {
-		m["fanRPM"] = float64(rpm.speed)
+	var fans []GPUFan
+	var count uint32
+	if !n.call("DeviceGetNumFans", h, uintptr(unsafe.Pointer(&count))) || count > 16 {
+		count = 1
+	}
+	for i := range count {
+		var rpm struct{ version, fan, speed uint32 }
+		rpm.version = uint32(unsafe.Sizeof(rpm)) | 1<<24 // nvmlFanSpeedInfo_v1
+		rpm.fan = i
+		if n.call("DeviceGetFanSpeedRPM", h, uintptr(unsafe.Pointer(&rpm))) && rpm.speed < 100000 {
+			fans = append(fans, GPUFan{Index: int(i), RPM: rpm.speed})
+			if i == 0 {
+				m["fanRPM"] = float64(rpm.speed)
+			}
+		}
+	}
+	// Optional nvmlTemperatureThresholds_t values describe the device's
+	// thermal policy. Only current clock reasons indicate active throttling.
+	for index, key := range []string{"shutdownTemp", "slowdownTemp", "maxMemoryTemp", "maxOperatingTemp"} {
+		var degrees uint32
+		if n.call("DeviceGetTemperatureThreshold", h, uintptr(index), uintptr(unsafe.Pointer(&degrees))) && degrees > 0 && degrees <= 200 {
+			m[key] = float64(degrees)
+		}
 	}
 	var active, supported uint64
 	if n.call("DeviceGetCurrentClocksEventReasons", h, uintptr(unsafe.Pointer(&active))) ||
@@ -187,6 +206,7 @@ func (n *nvidia) readDetails(h uintptr, m Metrics) {
 			}
 		}
 	}
+	return fans
 }
 
 func deriveLinkAndPower(g *GPU) {

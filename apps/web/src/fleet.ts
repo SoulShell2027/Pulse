@@ -29,7 +29,7 @@ export function hostRow(peer: Peer, local: boolean, stale: boolean) {
     cpu: host?.values.cpu,
     free: largest?.values.free,
     largest,
-    search: [peer.alias, peer.address, host?.name, host?.cpu, ...cards.map((g) => g.name)]
+    search: [peer.alias, peer.group, peer.address, host?.name, host?.cpu, ...cards.map((g) => g.name)]
       .join(' ')
       .toLowerCase(),
   }
@@ -61,4 +61,43 @@ export function leadingHost(rows: HostRow[], key: 'free' | 'gpu') {
     (best, r) => (r.online && r[key] != null && (r[key] ?? -1) > (best?.[key] ?? -1) ? r : best),
     undefined,
   )
+}
+
+// The load and the available memory must be observations of the SAME card.
+// Return stable keys so two hosts with the same display name cannot merge.
+export function fittingCards(rows: HostRow[], minimum: number) {
+  return rows
+    .flatMap((row) =>
+      row.online
+        ? (row.peer.live?.gpus ?? []).flatMap((card) => {
+            const { free, gpu, temp } = card.values
+            if (
+              free == null ||
+              !Number.isFinite(free) ||
+              free < minimum ||
+              gpu == null ||
+              !Number.isFinite(gpu) ||
+              gpu < 0 ||
+              gpu > 100 ||
+              (temp != null && temp >= 85)
+            )
+              return []
+            return [{ row, card, free, gpu }]
+          })
+        : [],
+    )
+    .sort((a, b) => a.gpu - b.gpu || b.free - a.free)
+}
+
+export function fleetStats(rows: HostRow[]) {
+  const cards = rows.flatMap((row) => (row.online ? (row.peer.live?.gpus ?? []) : []))
+  const measured = cards.flatMap((c) => c.values.power ?? [])
+  const used = cards.flatMap((c) => c.values.vram ?? [])
+  return {
+    cards: cards.length,
+    watts: measured.length ? measured.reduce((a, b) => a + b, 0) : undefined,
+    powerCount: measured.length,
+    used: used.length ? used.reduce((a, b) => a + b, 0) : undefined,
+    usedCount: used.length,
+  }
 }

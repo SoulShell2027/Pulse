@@ -60,7 +60,7 @@ const coreKey = (s: Sensor) => s.id?.split('/').slice(0, 3).join('/') + '/' + s.
 
 // Firmware core numbers and Windows logical processor IDs are independent.
 export function ProcessorMap({ sys }: { sys: Sys }) {
-  type Mode = 'load' | 'temp' | 'clock'
+  type Mode = 'load' | 'temp' | 'clock' | 'actual'
   const [mode, setMode] = useState<Mode>('load')
   const [pinned, pin] = useState<string>()
   const sensors = sys.sensors?.filter(regularSensor) ?? []
@@ -74,9 +74,11 @@ export function ProcessorMap({ sys }: { sys: Sys }) {
   if (threads.length) options.push(['load', '线程负载'])
   if (temps.length) options.push(['temp', '核心温度'])
   if (clocks.length) options.push(['clock', '核心频率'])
+  if (threads.some((c) => c.actualMHz != null)) options.push(['actual', '线程频率'])
   if (!options.length) return <p className="instrument-note">正在等待分线程性能计数器</p>
   const active = options.some(([key]) => key === mode) ? mode : options[0][0]
   const thermal = active === 'temp'
+  const frequency = active === 'clock' || active === 'actual'
   const readings = new Map<string, string[]>()
   for (const sensor of physical) {
     const key = coreKey(sensor)
@@ -84,7 +86,7 @@ export function ProcessorMap({ sys }: { sys: Sys }) {
     readings.get(key)!.push(reading(sensor))
   }
   const cells =
-    active !== 'load'
+    active === 'clock' || thermal
       ? (thermal ? temps : clocks).map((s) => ({
           key: sensorKey(s),
           name: s.name.replace(/^(?:CPU )?([PE])?-?Core #?/i, '$1'),
@@ -95,16 +97,25 @@ export function ProcessorMap({ sys }: { sys: Sys }) {
       : threads.map((c) => ({
           key: c.id,
           name: c.class ? c.id + ' · ' + c.class : c.id,
-          text: percent(c.load, 0),
+          text:
+            active === 'load'
+              ? percent(c.load, 0)
+              : c.actualMHz == null
+                ? '—'
+                : fmt(c.actualMHz / 1000, 2),
           detail:
             '线程 ' +
             c.id +
             (c.class ? ' · ' + c.class + ' 组' : '') +
             ' · ' +
             percent(c.load) +
-            ' · ' +
-            (c.mhz == null ? '—' : fmt(c.mhz, 0) + ' MHz'),
-          n: c.load,
+            (c.actualMHz != null
+              ? ' · 实际 ' + fmt(c.actualMHz, 0) + ' MHz'
+              : c.mhz != null
+                ? ' · 参考 ' + fmt(c.mhz, 0) + ' MHz'
+                : '') +
+            (c.performanceLimit != null ? ' · 性能上限 ' + percent(c.performanceLimit, 0) : ''),
+          n: active === 'actual' ? c.actualMHz : c.load,
         }))
   const selected = cells.find((c) => c.key === pinned)
   const current = selected ?? cells.filter((c) => c.n != null).sort((a, b) => b.n! - a.n!)[0]
@@ -126,12 +137,23 @@ export function ProcessorMap({ sys }: { sys: Sys }) {
       {active === 'clock' && (
         <p className="clock-source">GHz · 采集库报告值，部分平台可能回退到参考频率</p>
       )}
+      {active === 'actual' && (
+        <p className="clock-source">
+          GHz · Windows 实际频率计数器，按逻辑处理器编号。性能上限由系统报告，不能单独判断限频原因。
+        </p>
+      )}
       <div className="processor-die" data-thermal={thermal || undefined} data-mode={active}>
         <div
           className="core-matrix"
           role="group"
           aria-label={
-            thermal ? '物理核心温度' : active === 'clock' ? '物理核心频率，单位 GHz' : '各逻辑处理器负载'
+            thermal
+              ? '物理核心温度'
+              : active === 'clock'
+                ? '物理核心频率，单位 GHz'
+                : active === 'actual'
+                  ? '各逻辑处理器实际频率，单位 GHz'
+                  : '各逻辑处理器负载'
           }
         >
           {cells.map((c, i) => (
@@ -143,7 +165,7 @@ export function ProcessorMap({ sys }: { sys: Sys }) {
               onClick={() => pin(c === selected ? undefined : c.key)}
               style={
                 {
-                  '--util': clamp((c.n ?? 0) / (active === 'clock' ? 6500 : 100)),
+                  '--util': clamp((c.n ?? 0) / (frequency ? 6500 : 100)),
                   '--heat': heat(c.n ?? 0),
                   '--phase': -i * 1.11 + 's',
                 } as CSSProperties
@@ -158,8 +180,7 @@ export function ProcessorMap({ sys }: { sys: Sys }) {
       </div>
       {current && (
         <p className="instrument-note">
-          {selected ? '已选' : thermal ? '最高温' : active === 'clock' ? '最高频' : '最忙'}{' '}
-          {current.detail}
+          {selected ? '已选' : thermal ? '最高温' : frequency ? '最高频' : '最忙'} {current.detail}
           {selected && (
             <button className="link" onClick={() => pin(undefined)}>
               恢复跟随

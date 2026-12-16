@@ -11,6 +11,8 @@ import {
   outcome,
   protocolFor,
   readSettings,
+  responseStats,
+  runtimeHint,
   resourceLeader,
   socket,
   toggleFavorite,
@@ -33,6 +35,41 @@ function row(overrides = {}) {
   }
 }
 const card = (overrides) => groupListeners([row(overrides)])[0]
+
+test('Identify runtimes from exact image names only, without guessing a hosted app', () => {
+  assert.equal(runtimeHint('python3.13t.exe'), 'Python')
+  assert.equal(runtimeHint('PYTHONW.EXE'), 'Python')
+  assert.equal(runtimeHint('node.exe'), 'Node.js')
+  assert.equal(runtimeHint('javaw'), 'Java')
+  assert.equal(runtimeHint('custom-python.exe'), undefined)
+  assert.equal(runtimeHint('notnode.exe'), undefined)
+  assert.equal(runtimeHint(''), undefined)
+})
+
+test('Application response statistics include HTTP errors in latency but not failed connections', () => {
+  assert.deepEqual(
+    responseStats([{ code: 200, latencyMs: 0 }, { code: 502, latencyMs: 200 }, { latencyMs: 2200 }]),
+    { passed: 1, received: 2, mean: 100, p95: 200 },
+  )
+  assert.equal(responseStats([{ latencyMs: 2200 }]).mean, undefined)
+  assert.equal(
+    responseStats(Array.from({ length: 20 }, (_, i) => ({ code: 200, latencyMs: 20 - i }))).p95,
+    19,
+  )
+})
+
+test('Low GPU activity opens measured process data and yields to actual check failures', () => {
+  const entry = { ...card({ runtime: { residentSince: 100 } }), rank: -1, protocol: 'http' }
+  const snapshot = { now: 60100, checks: {}, partial: false, stale: false }
+  assert.equal(attentionFor(entry, snapshot).panel, 'process')
+  assert.equal(attentionFor(entry, { ...snapshot, now: 60099 }), undefined)
+  assert.equal(attentionFor(entry, { ...snapshot, partial: true }), undefined)
+  assert.equal(attentionFor(entry, { ...snapshot, stale: true }), undefined)
+  entry.rows.push(
+    row({ app: { name: 'Example', protocol: 'http' }, runtime: { probe: { time: 60050, code: 503 } } }),
+  )
+  assert.equal(attentionFor(entry, snapshot).panel, 'activity')
+})
 
 test('cards group by process instance and port while retaining every binding', () => {
   const v4 = row()

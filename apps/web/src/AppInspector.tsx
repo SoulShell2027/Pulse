@@ -23,6 +23,7 @@ import {
   verifyKey,
   recentCheck,
   hostAppFor,
+  runtimeHint,
   protocolFor,
   type Protocol,
   type Listener,
@@ -435,6 +436,10 @@ export function AppInspector({
                   <dl className="app-facts">
                     <Pair name="进程">{owner}</Pair>
                     <Pair name="PID">{first.pid || '—'}</Pair>
+                    {runtimeHint(first.process) && (
+                      <Pair name="运行环境推测">{runtimeHint(first.process)}</Pair>
+                    )}
+                    {first.fileVersion && <Pair name="进程文件版本">{first.fileVersion}</Pair>}
                     <Pair name="CPU 占用">{percent(first.cpu, 2)}</Pair>
                     <Pair name="内存工作集">{first.ram == null ? '—' : memory(first.ram)}</Pair>
                     {process && (
@@ -451,6 +456,7 @@ export function AppInspector({
                   </dl>
                   <p className="app-note">
                     资源读数覆盖该进程的全部工作。不同端口可能属于同一进程，缺失读数显示为「—」。
+                    {first.fileVersion && '版本来自 Windows 可执行文件，可能与所承载的应用版本不同。'}
                   </p>
                 </>
               )}
@@ -501,7 +507,8 @@ export function AppHelp({ close }: { close: () => void }) {
         <h3>需要关注</h3>
         <p>
           完整采样中未匹配到的收藏、最近一分钟主机检查未收到响应或收到 HTTP 5xx
-          的入口，以及有任务排队的应用。每个入口只计一次，排队不代表故障。点提示可查看对应的绑定或运行记录。
+          的入口，以及有任务排队或低活动显存驻留的应用。每个入口只计一次，排队和模型缓存都可能是正常现象。
+          点提示可查看对应绑定、进程树或运行记录。
         </p>
         <h3>资源占用</h3>
         <p>

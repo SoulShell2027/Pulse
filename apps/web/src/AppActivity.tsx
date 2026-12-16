@@ -2,13 +2,21 @@ import { useState } from 'react'
 import { Activity, ChevronRight, History, Radio } from 'lucide-react'
 import { Chart, Dialog } from '@pulse/ui'
 import { duration, fmt, memory, percent, time } from './model'
-import { socket, type Listener, type Probe, type Stopped } from './appCatalog'
+import {
+  responseStats,
+  socket,
+  type Listener,
+  type Probe,
+  type Stopped,
+  type AppStorage,
+} from './appCatalog'
 import { useFeed } from './useFeed'
 import './app-activity.css'
 
 type Reading = {
   t: number
   listening: number
+  restarts?: number
   samples: number
   cpu?: number
   ram?: number
@@ -25,6 +33,7 @@ const labels = {
   response: '恢复响应',
 }
 type ActivityLog = {
+  storage?: AppStorage
   time: number
   events?: { kind: keyof typeof labels; time: number }[]
   points: Reading[]
@@ -37,9 +46,13 @@ const charts = {
   connections: ['连接', '个'],
   latency: ['响应', 'ms'],
   queued: ['排队', '项'],
+  listeningRate: ['监听占比', '%'],
+  restartCount: ['重启', '次'],
 } as const
 type Field = keyof typeof charts
 function measure(point: Reading, k: Field) {
+  if (k === 'listeningRate') return point.samples ? (100 * point.listening) / point.samples : undefined
+  if (k === 'restartCount') return point.restarts ?? 0
   if (k === 'latency') return point.probe?.code ? point.probe.latencyMs : undefined
   if (k === 'queued') return point.probe?.work?.queued
   return point[k]
@@ -67,11 +80,21 @@ export function Timeline({ id, paused }: { id: string; paused: boolean }) {
   const samples = points.reduce((n, p) => n + p.samples, 0)
   const up = points.reduce((n, p) => n + p.listening, 0)
   const probes = points.flatMap((p) => (p.probe ? [p.probe] : []))
-  const ok = probes.filter((p) => p.code && p.code >= 200 && p.code < 400).length
+  const { passed, received, mean, p95 } = responseStats(probes)
   const series = field ? points.map((p) => ({ t: p.t, y: measure(p, field) })) : []
   const peak = Math.max(...series.map((p) => p.y ?? -1))
-  const aggregate = field === 'latency' || field === 'queued' ? '实测' : '峰值'
-  const count = events.filter((e) => e.kind === 'restart').length
+  const aggregate =
+    field === 'latency' || field === 'queued'
+      ? '实测'
+      : field === 'listeningRate'
+        ? '占比'
+        : field === 'restartCount'
+          ? '次数'
+          : '峰值'
+  const count = data.storage
+    ? points.reduce((n, p) => n + (p.restarts ?? 0), 0)
+    : events.filter((e) => e.kind === 'restart').length
+  const decimals = ['connections', 'queued', 'restartCount'].includes(field) ? 0 : 2
   return (
     <section className="app-history">
       <h3>
@@ -99,9 +122,22 @@ export function Timeline({ id, paused }: { id: string; paused: boolean }) {
         </div>
         <div>
           {probes.length ? 'HTTP 2xx / 3xx' : '有效采样'}
-          <strong>{probes.length ? percent((100 * ok) / probes.length) : fmt(samples, 0) + ' 次'}</strong>
+          <strong>
+            {probes.length ? percent((100 * passed) / probes.length) : fmt(samples, 0) + ' 次'}
+          </strong>
         </div>
       </div>
+      {probes.length > 0 && (
+        <p className="app-note">
+          主机检查 {probes.length} 次，收到 {received} 次响应。
+          {mean != null && p95 != null && (
+            <>
+              平均 {fmt(mean, 1)} ms，P95 {fmt(p95, 1)} ms。
+            </>
+          )}
+          {probes.length > received && '无响应样本不计入耗时。'}
+        </p>
+      )}
       {field && (
         <>
           <div className="activity-pick" role="group" aria-label="选择应用趋势">
@@ -121,13 +157,13 @@ export function Timeline({ id, paused }: { id: string; paused: boolean }) {
               step={30000}
               aggregateLabel={aggregate}
               unit={charts[field][1]}
-              format={(v) => fmt(v, ['connections', 'queued'].includes(field) ? 0 : 2)}
+              format={(v) => fmt(v, decimals)}
               color="var(--aqua)"
+              breakOnMissing
             />
           </div>
           <p className="app-note">
-            最高 {fmt(peak, ['connections', 'queued'].includes(field) ? 0 : 2)} {charts[field][1]} · 每 30
-            秒一组，显示{aggregate}
+            最高 {fmt(peak, decimals)} {charts[field][1]} · 每 30 秒一组，显示{aggregate}
             {aggregate === '实测' ? '值' : ''}
           </p>
         </>
@@ -149,9 +185,10 @@ export function Timeline({ id, paused }: { id: string; paused: boolean }) {
         </button>
       )}
       <p className="app-note">
-        记录仅在本次看板运行期间保留，最长 24 小时、最近 64
-        条事件。监听占比按有效采样计算，未采集时段不计入。
-        {probes.length > 0 && 'HTTP 统计基于 ' + probes.length + ' 次主机检查。'}
+        {data.storage?.enabled ? '已启用本机保存。' : '记录仅在本次看板运行期间保留。'}
+        {data.storage?.warning && '本机保存异常，记录可能不完整。'}
+        可回看最近 24 小时和最近 64
+        条事件。按有效采样统计，缺测时段不计入。重启仅统计观测到的监听进程更换。
       </p>
     </section>
   )
@@ -281,6 +318,12 @@ export function AppActivity({
           <p className="app-note">
             含监听进程及仍在运行的子进程。工作集可能重复计算共享内存。显存汇总已匹配的进程，连接数含进程树主动发起的连接。
           </p>
+          {runtime?.residentSince && !offline && (
+            <p className="app-note app-resident">
+              自 {time(runtime.residentSince)} 起，已匹配进程的专用显存持续至少 256 MiB，最忙 GPU 引擎低于
+              1%。这也可能是模型缓存。
+            </p>
+          )}
         </>
       ) : (
         <>

@@ -15,12 +15,12 @@ import (
 var memoryInfo = windows.NewLazySystemDLL("kernel32.dll").NewProc("K32GetProcessMemoryInfo")
 
 type process struct {
-	name, product    string
-	parent           int
-	threads, handles int
-	started          int64
-	cpu, ram         *float64
-	clock            usage
+	name, product, fileVersion string
+	parent                     int
+	threads, handles           int
+	started                    int64
+	cpu, ram                   *float64
+	clock                      usage
 }
 
 type usage struct {
@@ -124,7 +124,7 @@ func sampleProcess(pid int, previous process, at time.Time) (process, bool) {
 		p.started = created.Nanoseconds() / 1e6
 		p.clock = usage{created: ticks(created), used: ticks(kernel) + ticks(user), at: time.Now()}
 		if p.clock.created == previous.clock.created {
-			p.name, p.product = previous.name, previous.product
+			p.name, p.product, p.fileVersion = previous.name, previous.product, previous.fileVersion
 			p.updateCPU(previous)
 		}
 	}
@@ -135,7 +135,7 @@ func sampleProcess(pid int, previous process, at time.Time) (process, bool) {
 		if windows.QueryFullProcessImageName(h, 0, &path[0], &size) == nil && int(size) <= len(path) {
 			image := windows.UTF16ToString(path[:size])
 			p.name = baseName(image)
-			p.product = productName(image)
+			p.product, p.fileVersion = imageMetadata(image)
 		}
 	}
 	return p, p.name == ""
@@ -150,22 +150,28 @@ func baseName(path string) string {
 
 // The image path never leaves this stack. Skip UNC and non-local drives
 // instead of accessing version resources over a network share.
-func productName(path string) string {
+func imageMetadata(path string) (string, string) {
 	drive := filepath.VolumeName(path)
 	if len(drive) != 2 || drive[1] != ':' || !filepath.IsAbs(path) {
-		return ""
+		return "", ""
 	}
 	root, err := windows.UTF16PtrFromString(drive + "\\")
 	if err != nil || windows.GetDriveType(root) != windows.DRIVE_FIXED {
-		return ""
+		return "", ""
 	}
 	size, err := windows.GetFileVersionInfoSize(path, nil)
 	if err != nil || size == 0 || size > 4<<20 {
-		return ""
+		return "", ""
 	}
 	buf := make([]byte, size)
 	if windows.GetFileVersionInfo(path, 0, size, unsafe.Pointer(&buf[0])) != nil {
-		return ""
+		return "", ""
+	}
+	// Use only the four numeric parts of VS_FIXEDFILEINFO.dwFileVersion.
+	// The free-form version string can contain paths or build metadata.
+	var version string
+	if w := versionWords(buf, "\\", true); len(w) >= 8 && w[0] == 0x04bd && w[1] == 0xfeef && w[4]|w[5]|w[6]|w[7] != 0 {
+		version = fmt.Sprintf("%d.%d.%d.%d", w[5], w[4], w[7], w[6])
 	}
 	// VarFileInfo uses byte lengths, StringFileInfo uses UTF-16 characters.
 	pairs := versionWords(buf, "\\VarFileInfo\\Translation", true)
@@ -173,10 +179,10 @@ func productName(path string) string {
 		key := fmt.Sprintf("\\StringFileInfo\\%04x%04x\\ProductName", pairs[i], pairs[i+1])
 		value := strings.TrimSpace(windows.UTF16ToString(versionWords(buf, key, false)))
 		if value != "" && len(value) <= 256 && !strings.ContainsAny(value, "\\/\r\n") {
-			return value
+			return value, version
 		}
 	}
-	return ""
+	return "", version
 }
 
 func versionWords(data []byte, key string, byteCount bool) []uint16 {

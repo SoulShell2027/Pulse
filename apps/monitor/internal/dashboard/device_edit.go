@@ -60,7 +60,7 @@ type deviceChange struct {
 // existing entries (including fully escaped 32-rune aliases) plus new data.
 // Bound oversized individual requests without capping the stored device count.
 func deviceRequestLimit(existing int) int64 {
-	return (64 << 10) + 512*int64(existing)
+	return (64 << 10) + 1024*int64(existing)
 }
 
 func (d *deviceList) update(w http.ResponseWriter, r *http.Request) {

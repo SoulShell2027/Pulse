@@ -138,7 +138,7 @@ func (n *nvidia) read() []GPU {
 			g.Values["pstate"] = float64(x)
 		}
 		g.adapterLUID = n.adapterLUID(handle)
-		n.readDetails(handle, g.Values)
+		g.Fans = n.readDetails(handle, g.Values)
 		deriveLinkAndPower(&g)
 		result = append(result, g)
 	}

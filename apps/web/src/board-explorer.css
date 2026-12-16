@@ -107,6 +107,63 @@
   color: var(--muted);
   font-size: 0.82rem;
 }
+.board-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  min-height: 36px;
+  color: var(--aqua);
+  background: var(--well);
+  border-radius: 18px;
+  font-size: 0.84rem;
+}
+.board-mode[aria-pressed='true'] {
+  color: var(--orange);
+}
+.board-scale {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--secondary);
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+  font-size: 0.76rem;
+}
+.board-scale i {
+  height: 5px;
+  min-width: 52px;
+  flex: 1;
+  border-radius: 5px;
+  background: linear-gradient(90deg in oklab, #52ead9, #ffdb82, #ff7557);
+}
+.board-scale span {
+  margin-left: 4px;
+}
+.board-explorer[data-thermal] .board-piece:not([data-selected]) .board-glow {
+  opacity: 0.34;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .board-piece,
+  .board-piece rect,
+  .board-mode {
+    transition:
+      color 0.56s var(--ease),
+      opacity 0.56s var(--ease);
+  }
+  .board-explorer[data-thermal] .board-piece[data-selected] .board-glow {
+    animation: flow-board-warmth 5s ease-in-out infinite;
+  }
+  @keyframes flow-board-warmth {
+    50% {
+      opacity: 0.56;
+    }
+  }
+}
+.board-explorer[data-offscreen][data-thermal] .board-piece[data-selected] .board-glow,
+body:has(dialog[open]) .board-explorer[data-thermal] .board-piece[data-selected] .board-glow {
+  animation-play-state: paused;
+}
 .board-select {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

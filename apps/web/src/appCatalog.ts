@@ -22,6 +22,7 @@ export type Listener = {
   pid: number
   process: string
   product?: string
+  fileVersion?: string
   scope: Scope
   adapter?: string
   cpu?: number
@@ -34,11 +35,17 @@ export type Listener = {
   treeCpu?: number
   treeRam?: number
   treeConnections?: number
-  runtime?: { id: string; gpu?: number; vram?: number; probe?: Probe }
+  runtime?: { id: string; gpu?: number; vram?: number; probe?: Probe; residentSince?: number }
   target?: string
   current?: boolean
   check?: string
   app?: HostApp
+}
+export type AppStorage = {
+  enabled: boolean
+  canManage: boolean
+  savedAt?: number
+  warning?: 'cleanup' | 'load' | 'write'
 }
 export type AppSample = {
   time: number
@@ -46,8 +53,24 @@ export type AppSample = {
   partial: boolean
   listeners: Listener[]
   stopped?: Stopped[]
+  storage?: AppStorage
 }
 export type Options = { name?: string; icon?: AppIconKey; protocol?: Protocol }
+
+// An executable name is a runtime hint only. A Python listener does not
+// establish which script, model or Web application it is serving.
+export function runtimeHint(process: string) {
+  const image = process.toLowerCase().replace(/\.exe$/, '')
+  if (/^pythonw?(?:[23](?:\.?\d{1,2})?)?(?:w|t)?$/.test(image)) return 'Python'
+  if (/^(node|nodejs)$/.test(image)) return 'Node.js'
+  if (/^javaw?$/.test(image)) return 'Java'
+  if (/^php(?:-cgi)?$/.test(image)) return 'PHP'
+  if (/^(powershell|pwsh)$/.test(image)) return 'PowerShell'
+  if (image === 'dotnet') return '.NET'
+  if (image === 'ruby') return 'Ruby'
+  if (image === 'bun') return 'Bun'
+  if (image === 'deno') return 'Deno'
+}
 export type Favorite = { key: string; process: string; product?: string; port: number }
 export type Settings = {
   favorites: Favorite[]
@@ -227,6 +250,8 @@ export function appSearch(query: string) {
       hostAppFor(e)?.name,
       e.process,
       e.product,
+      r?.fileVersion,
+      runtimeHint(e.process),
       e.port,
       e.protocol,
       r?.pid,
@@ -292,7 +317,7 @@ function recentProbe(row: Listener, protocol: Protocol, now: number) {
   if (p && row.app?.protocol === protocol && Math.abs(p.time - now) < 60000) return p
 }
 
-type Attention = { text: string; panel: 'access' | 'activity'; row?: Listener }
+type Attention = { text: string; panel: 'access' | 'activity' | 'process'; row?: Listener }
 type Observation = {
   now: number
   checks: Record<string, Verification>
@@ -310,8 +335,12 @@ export function attentionFor(
   if (!entry.rows.length && entry.rank >= 0 && !sample.partial)
     return { text: '本次未匹配到收藏入口', panel: 'activity' }
   let queue: Attention | undefined
+  let resident: Attention | undefined
   for (const row of entry.rows) {
     if (row.current) continue
+    const since = row.runtime?.residentSince
+    if (!sample.partial && since && sample.now - since >= 60000)
+      resident ??= { row, text: '低活动显存驻留', panel: 'process' }
     const probe = recentProbe(row, entry.protocol, sample.now)
     const manual = recentCheck(row, entry.protocol, sample.checks, sample.now)
     const check = manual ?? probe
@@ -323,7 +352,24 @@ export function attentionFor(
     if (probe?.code === 200 && waiting && waiting > 0)
       queue ??= { row, text: waiting + ' 项任务排队', panel: 'activity' }
   }
-  return queue
+  return queue ?? resident
+}
+
+export function responseStats(probes: Probe[]) {
+  const passed = probes.filter((p) => p.code && p.code >= 200 && p.code < 400).length
+  const responses = probes
+    .flatMap((p) =>
+      p.code && p.latencyMs != null && Number.isFinite(p.latencyMs) && p.latencyMs >= 0
+        ? [p.latencyMs]
+        : [],
+    )
+    .sort((a, b) => a - b)
+  return {
+    passed,
+    received: responses.length,
+    mean: responses.length ? responses.reduce((s, n) => s + n, 0) / responses.length : undefined,
+    p95: responses[Math.ceil(responses.length * 0.95) - 1] as number | undefined,
+  }
 }
 
 // Compare measured values without adding shared processes across ports.

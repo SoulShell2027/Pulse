@@ -20,8 +20,8 @@ import (
 	"pulse.local/monitor/internal/telemetry"
 )
 
-// This store is intentionally ephemeral. Host history must never contain
-// process identities, listener addresses or samples of an individual service.
+// Application records never enter the host telemetry store. Disk storage
+// is opt-in and independent of the system/GPU archive.
 const (
 	appInterval = 4 * time.Second
 	bucketMS    = 30_000
@@ -30,6 +30,7 @@ const (
 )
 
 type Monitor struct {
+	archive appArchive
 	source  appSource
 	rules   appRules
 	devices deviceList
@@ -41,16 +42,19 @@ type Monitor struct {
 }
 
 func NewMonitor(access Access, data string) *Monitor {
-	return &Monitor{source: applications.New(), rules: hostAppRules(), devices: hostDevices(access, data), tracks: make(map[string]*track)}
+	m := &Monitor{source: applications.New(), rules: hostAppRules(), devices: hostDevices(access, data), tracks: make(map[string]*track)}
+	m.loadApps(data, time.Now().UnixMilli())
+	return m
 }
 
 func (m *Monitor) ObserveGPU(s telemetry.Snapshot) { m.gpu.Store(&s) }
 
 type appRuntime struct {
-	ID    string    `json:"id"`
-	GPU   *float64  `json:"gpu,omitempty"`
-	VRAM  *float64  `json:"vram,omitempty"`
-	Probe *webCheck `json:"probe,omitempty"`
+	ID            string    `json:"id"`
+	GPU           *float64  `json:"gpu,omitempty"`
+	VRAM          *float64  `json:"vram,omitempty"`
+	Probe         *webCheck `json:"probe,omitempty"`
+	ResidentSince int64     `json:"residentSince,omitempty"`
 }
 type stoppedApp struct {
 	ID      string `json:"id"`
@@ -69,6 +73,7 @@ type appBin struct {
 	At          int64     `json:"t"`
 	Samples     int       `json:"samples"`
 	Listening   int       `json:"listening"`
+	Restarts    int       `json:"restarts,omitempty"`
 	CPU         *float64  `json:"cpu,omitempty"`
 	RAM         *float64  `json:"ram,omitempty"`
 	GPU         *float64  `json:"gpu,omitempty"`
@@ -84,6 +89,7 @@ type track struct {
 	started     int64
 	lastSeen    int64
 	lastAttempt int64
+	quietSince  int64
 	configured  bool
 	online      bool
 	points      []appBin
@@ -159,15 +165,21 @@ func (tr *track) record(at int64, l *applications.Listener, procs map[int]teleme
 		}
 		return
 	}
-	changed := tr.pid != l.PID || tr.started != 0 && l.Started != 0 && tr.started != l.Started
+	// Restored history contains no PID. Do not invent a process restart
+	// solely because the dashboard was restarted.
+	changed := tr.pid != 0 && tr.pid != l.PID || tr.started != 0 && l.Started != 0 && tr.started != l.Started
 	if !tr.online || changed {
 		kind := "start"
 		if tr.pid != 0 && changed {
 			kind = "restart"
+			b.Restarts++
 		}
 		tr.event(at, kind)
 		tr.live.Probe = nil
 		tr.lastAttempt = 0
+	}
+	if !tr.online || changed || at-tr.lastSeen > appInterval.Milliseconds()*3/2 {
+		tr.quietSince = 0
 	}
 	tr.online = true
 	tr.pid = l.PID
@@ -176,6 +188,14 @@ func (tr *track) record(at int64, l *applications.Listener, procs map[int]teleme
 	}
 	tr.lastSeen = at
 	tr.live.GPU, tr.live.VRAM = measuredGPU(*l, procs)
+	tr.live.ResidentSince = 0
+	if tr.live.GPU == nil || *tr.live.GPU >= 1 || tr.live.VRAM == nil || *tr.live.VRAM < 256 {
+		tr.quietSince = 0
+	} else if tr.quietSince == 0 {
+		tr.quietSince = at
+	} else if at-tr.quietSince >= 60000 {
+		tr.live.ResidentSince = tr.quietSince
+	}
 	b.Listening++
 	if l.TreeSize == 0 {
 		b.CPU = peak(b.CPU, l.CPU)
@@ -277,11 +297,21 @@ func (m *Monitor) update(s applications.Sample) []probeJob {
 			}
 			tr = &track{live: appRuntime{ID: id}, endpoint: stoppedApp{id, name, l.Address, l.Port, 0}, configured: rule != nil}
 			m.tracks[id] = tr
+		} else if tr.pid == 0 {
+			// A label from an archived binding is historical, never a live rule.
+			tr.configured = rule != nil
+			tr.endpoint.Name = l.Process
+			if rule != nil {
+				tr.endpoint.Name = rule.Name
+			}
 		}
 		if l.Started > gpuTime {
 			tr.record(s.Time, l, nil)
 		} else {
 			tr.record(s.Time, l, procs)
+		}
+		if s.Partial {
+			tr.quietSince, tr.live.ResidentSince = 0, 0
 		}
 		if !s.Partial && rule != nil && rule.Monitor != "" && (tr.lastAttempt == 0 || s.Time-tr.lastAttempt >= 30000) && l.PID != os.Getpid() && l.Started > 0 && len(jobs) < 4 {
 			if addr, ok := probeTarget(*l, s.Listeners); ok {
@@ -296,11 +326,13 @@ func (m *Monitor) update(s applications.Sample) []probeJob {
 func (m *Monitor) Run(ctx context.Context) {
 	ticker := time.NewTicker(appInterval)
 	defer ticker.Stop()
+	defer m.flushApps(true)
 	for {
 		if sample, err := m.source.Refresh(); err == nil {
 			for _, job := range m.update(sample) {
 				go m.probe(ctx, job)
 			}
+			m.flushApps(false)
 		}
 		select {
 		case <-ctx.Done():
@@ -356,8 +388,9 @@ func (m *Monitor) history(w http.ResponseWriter, r *http.Request) {
 	m.mu.RUnlock()
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(struct {
-		Time   int64      `json:"time"`
-		Events []appEvent `json:"events"`
-		Points []appBin   `json:"points"`
-	}{at, events, points})
+		Time    int64          `json:"time"`
+		Events  []appEvent     `json:"events"`
+		Points  []appBin       `json:"points"`
+		Storage appStorageView `json:"storage"`
+	}{at, events, points, m.archive.view(r)})
 }

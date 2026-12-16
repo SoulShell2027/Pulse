@@ -21,6 +21,21 @@ var systemTimes = kernel.NewProc("GetSystemTimes")
 type cpuTimes struct{ idle, kernel, user uint64 }
 type network struct {
 	luid, rx, tx, rxErr, txErr, rxDrop, txDrop uint64
+	rxUni, rxOther, txUni, txOther             uint64
+}
+
+// MIB_IF_ROW2 counts unicast and non-unicast packets separately. Keep
+// receive and transmit directions independent on reset or link changes.
+func (n network) packetRates(old network, elapsed float64, m Metrics) {
+	if !(elapsed > 0) || n.luid != old.luid {
+		return
+	}
+	if n.rxUni >= old.rxUni && n.rxOther >= old.rxOther && n.rxUni != ^uint64(0) && n.rxOther != ^uint64(0) {
+		m["rxPackets"] = (float64(n.rxUni-old.rxUni) + float64(n.rxOther-old.rxOther)) / elapsed
+	}
+	if n.txUni >= old.txUni && n.txOther >= old.txOther && n.txUni != ^uint64(0) && n.txOther != ^uint64(0) {
+		m["txPackets"] = (float64(n.txUni-old.txUni) + float64(n.txOther-old.txOther)) / elapsed
+	}
 }
 
 // Skip a first sample, interface reuse and counter resets. Interface
@@ -48,6 +63,7 @@ type Reader struct {
 	diskRead      time.Time
 	perf          hostCounters
 	aux           hostSensors
+	health        healthArchive
 }
 
 func New() *Reader {
@@ -69,6 +85,7 @@ func NewWithSensors(enabled, requestAdmin bool) *Reader {
 	return c
 }
 func (r *Reader) Close() {
+	r.health.close()
 	r.aux.helper.close()
 	r.nv.close()
 	r.pdh.close()
@@ -173,7 +190,7 @@ func (r *Reader) readNetwork(now time.Time, m Metrics) []Adapter {
 				}
 			}
 		}
-		current := network{row.InterfaceLuid, row.InOctets, row.OutOctets, row.InErrors, row.OutErrors, row.InDiscards, row.OutDiscards}
+		current := network{luid: row.InterfaceLuid, rx: row.InOctets, tx: row.OutOctets, rxErr: row.InErrors, txErr: row.OutErrors, rxDrop: row.InDiscards, txDrop: row.OutDiscards, rxUni: row.InUcastPkts, rxOther: row.InNUcastPkts, txUni: row.OutUcastPkts, txOther: row.OutNUcastPkts}
 		latest[iface.Index] = current
 		stats := Metrics{
 			"rxTotal": float64(row.InOctets) / GiB, "txTotal": float64(row.OutOctets) / GiB,
@@ -192,6 +209,8 @@ func (r *Reader) readNetwork(now time.Time, m Metrics) []Adapter {
 			continue
 		}
 		current.rates(old, elapsed, m)
+		current.packetRates(old, elapsed, stats)
+		current.rates(old, elapsed, stats)
 		stats["rx"] = float64(row.InOctets-old.rx) / elapsed / MiB
 		stats["tx"] = float64(row.OutOctets-old.tx) / elapsed / MiB
 		rx += row.InOctets - old.rx
@@ -212,5 +231,6 @@ func (r *Reader) Read() Snapshot {
 	processes, ok := r.pdh.read(gpus)
 	sys := r.system(now)
 	fillMemoryTemperature(gpus, sys.Sensors)
+	r.health.observe(&sys, gpus, now)
 	return Snapshot{Time: now.UnixMilli(), System: sys, GPUs: gpus, Processes: processes, Counters: ok}
 }

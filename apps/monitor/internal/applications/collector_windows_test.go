@@ -97,15 +97,19 @@ func TestCPUIsMachineNormalized(t *testing.T) {
 }
 
 func TestImageMetadata(t *testing.T) {
-	if baseName("C:\\Users\\profile\\app\\example.exe") != "example.exe" ||
-		productName("\\\\not-a-host\\shared\\example.exe") != "" || productName("relative.exe") != "" {
+	if baseName("C:\\Users\\profile\\app\\example.exe") != "example.exe" {
 		t.Fatal("invalid name or non-local version source")
+	}
+	for _, path := range []string{"\\\\not-a-host\\shared\\example.exe", "relative.exe"} {
+		if name, v := imageMetadata(path); name != "" || v != "" {
+			t.Fatal("metadata for non-local file")
+		}
 	}
 	system, err := windows.GetSystemDirectory()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if product := productName(filepath.Join(system, "kernel32.dll")); product == "" || strings.ContainsAny(product, "\\/") {
+	if product, v := imageMetadata(filepath.Join(system, "kernel32.dll")); product == "" || strings.ContainsAny(product, "\\/") || strings.Count(v, ".") != 3 || strings.Trim(v, "0123456789.") != "" {
 		t.Fatal("system product resource missing")
 	}
 }

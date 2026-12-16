@@ -29,11 +29,12 @@ type appBinding struct {
 	Runtime *appRuntime  `json:"runtime,omitempty"`
 }
 type appList struct {
-	Time      int64        `json:"time"`
-	Local     bool         `json:"local"`
-	Partial   bool         `json:"partial"`
-	Listeners []appBinding `json:"listeners"`
-	Stopped   []stoppedApp `json:"stopped,omitempty"`
+	Time      int64          `json:"time"`
+	Local     bool           `json:"local"`
+	Partial   bool           `json:"partial"`
+	Listeners []appBinding   `json:"listeners"`
+	Stopped   []stoppedApp   `json:"stopped,omitempty"`
+	Storage   appStorageView `json:"storage"`
 }
 
 // Use the actual transport addresses. Host and forwarding headers may refer to
@@ -53,7 +54,11 @@ func appView(r *http.Request, access Access, sample applications.Sample) appList
 	local := from.Addr().IsLoopback() && ip.IsLoopback() &&
 		(h.IsLoopback() || strings.EqualFold(host, "localhost"))
 	out := appList{Time: sample.Time, Partial: sample.Partial, Local: local, Listeners: make([]appBinding, 0, len(sample.Listeners))}
+	showVersion := localDeviceRequest(r)
 	for _, l := range sample.Listeners {
+		if !showVersion {
+			l.FileVersion = ""
+		}
 		b := appBinding{Listener: l}
 		a, err := netip.ParseAddr(l.Address)
 		if err != nil || l.Port < 1 || l.Port > 65535 {
@@ -121,6 +126,8 @@ func checkBinding(ctx context.Context, b appBinding, scheme string) webCheck {
 
 func (m *Monitor) appRoutes(mux *http.ServeMux, access Access, source appSource, rules appRules) {
 	mux.HandleFunc("GET /api/apps/history", m.history)
+	mux.HandleFunc("GET /api/apps/at", m.appsAt)
+	mux.HandleFunc("PUT /api/apps/storage", m.setAppStorage)
 	mux.HandleFunc("GET /api/apps", func(w http.ResponseWriter, r *http.Request) {
 		sample, err := m.snapshot(source)
 		if err != nil {
@@ -129,6 +136,7 @@ func (m *Monitor) appRoutes(mux *http.ServeMux, access Access, source appSource,
 		}
 		w.Header().Set("Content-Type", "application/json")
 		view := appView(r, access, sample)
+		view.Storage = m.archive.view(r)
 		rules.annotate(view.Listeners)
 		m.annotate(&view)
 		json.NewEncoder(w).Encode(view)
