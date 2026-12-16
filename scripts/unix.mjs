@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { root, goDir, run, version, edition } from './common.mjs'
+import { root, goDir, run, release } from './common.mjs'
 
 const digest = (path) => createHash('sha256').update(readFileSync(path)).digest('hex')
 const read = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n')
@@ -13,20 +13,12 @@ export function buildUnix({ all, archive, targets = all ? targetList : [native] 
   for (const target of targets) {
     if (!targetList.includes(target)) throw Error('Unsupported target ' + target)
     const [GOOS, GOARCH] = target.split('-')
-    const label = 'Pulse-' + version + '-' + edition + '-' + target
+    const label = 'Pulse-' + release + '-' + target
     const dir = archive ? dist + label + '/' : dist
     mkdirSync(dir, { recursive: true })
     run(
       'go',
-      [
-        'build',
-        '-trimpath',
-        '-ldflags',
-        '-s -w -X main.version=' + version + '-' + edition,
-        '-o',
-        dir + 'pulse',
-        '.',
-      ],
+      ['build', '-trimpath', '-ldflags', '-s -w -X main.version=' + release, '-o', dir + 'pulse', '.'],
       goDir,
       { GOOS, GOARCH },
     )

@@ -1,6 +1,6 @@
 import { mkdirSync, copyFileSync, writeFileSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { root, run, goDir, pnpm, version, edition } from './common.mjs'
+import { root, run, goDir, pnpm, version, edition, release } from './common.mjs'
 import { buildSensors } from './sensors.mjs'
 import { icon } from './icon.mjs'
 import { buildUnix } from './unix.mjs'
@@ -34,7 +34,7 @@ function buildWindows() {
       'build',
       '-trimpath',
       '-ldflags',
-      '-s -w -H=windowsgui -X main.version=' + version + '-' + edition + ' ' + sensors.flags,
+      '-s -w -H=windowsgui -X main.version=' + release + ' ' + sensors.flags,
       '-o',
       dist + 'Pulse.exe',
       '.',
@@ -43,7 +43,7 @@ function buildWindows() {
     { GOOS: 'windows', GOARCH: 'amd64' },
   )
   if (process.argv.includes('--zip')) {
-    const label = 'Pulse-' + version + '-' + edition + '-windows-x64'
+    const label = 'Pulse-' + release + '-windows-x64'
     const dir = dist + label + '/'
     mkdirSync(dir, { recursive: true })
     const scripts = [

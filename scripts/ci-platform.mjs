@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { edition, pnpm, root, version } from './common.mjs'
+import { edition, pnpm, root, version, release } from './common.mjs'
 import { dmgRelease, verifyArtifact } from './dmg.mjs'
 import { extractVerified } from './ci-archive.mjs'
 import { smokeDashboard } from './ci-smoke.mjs'
@@ -10,14 +10,12 @@ import { smokeDashboard } from './ci-smoke.mjs'
 const windows = process.platform === 'win32'
 const arch = process.arch === 'x64' ? 'amd64' : process.arch
 const target = windows ? 'windows-' + process.arch : process.platform + '-' + arch
-const release = version + '-' + edition
 const label = 'Pulse-' + release + '-' + target
 const dist = join(root, 'dist')
 
 assert(/^(windows-x64|(darwin|linux)-(arm64|amd64))$/.test(target), 'Unsupported native CI platform')
 if (process.env.PULSE_CI_TARGET)
   assert.equal(target, process.env.PULSE_CI_TARGET, 'Wrong runner architecture')
-assert(/^\d+\.\d+\.\d+-[\w-]+$/.test(release), 'Invalid release name')
 for (const workspace of ['apps/web', 'packages/ui']) {
   assert.equal(
     JSON.parse(readFileSync(join(root, workspace, 'package.json'), 'utf8')).version,

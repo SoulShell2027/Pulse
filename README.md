@@ -1,6 +1,6 @@
-# Pulse 7.0.0 · 共生
+# Pulse 7.0.1 RC1 · 共生
 
-> **B · 全宽连续浏览**　保留七页导航，设备和应用可连续浏览全部匹配结果。[查看本分支布局说明](docs/layout-b.md)。
+> 首个 7.0.1 发布候选版。安装包使用 `7.0.1-rc.1`，看板健康接口返回 `7.0.1-rc.1-organic`。[升级与回退说明](docs/platforms.md#701-rc1-升级与回退)
 
 Windows、macOS 和 Linux 原生算力看板。每台主机独立采集并保存历史，网页随程序一起分发。可独立使用，也能在算力中心汇总已授权的主机。
 
@@ -34,7 +34,7 @@ Windows、macOS 和 Linux 原生算力看板。每台主机独立采集并保存
 curl.exe --noproxy "*" -fsS "http://127.0.0.1:9610/api/snapshot?range=5m&gpu=0" | node apps/web/preview.mjs
 ```
 
-输出的 `dist/Pulse-7.0.0-preview.html` 可离线打开，也能切换场景、旋转和观察部件。文件保留平台、机型标识、部件型号、部分规格、采样值和短趋势，不包含主机名、IP、进程或其他设备列表。预览不会继续采集数据，也不会进入部署包。
+输出的 `dist/Pulse-7.0.1-rc.1-preview.html` 可离线打开，也能切换场景、旋转和观察部件。文件保留平台、机型标识、部件型号、部分规格、采样值和短趋势，不包含主机名、IP、进程或其他设备列表。预览不会继续采集数据，也不会进入部署包。
 
 ## 6.0.0 从整机到算力中心
 
@@ -175,7 +175,7 @@ curl.exe --noproxy "*" -fsS "http://127.0.0.1:9610/api/snapshot?range=5m&gpu=0" 
 | 局域网普通服务 | `Install.cmd` | 看板使用 LocalService，首次安装不添加高权限采集服务 |
 | 局域网增强服务 | 增强包里的 `Install-Enhanced.cmd` | 需管理员确认。添加独立的整机采集服务，仅在缺少 PawnIO 时安装包内驱动 |
 
-[增强版 ZIP](dist/Pulse-7.0.0-organic-windows-x64-enhanced.zip) 含 [PawnIO 2.2.0 官方安装器](https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0) 的原始签名文件，位置为 `drivers/PawnIO_setup.exe`。增强版另附 [SHA-256](dist/Pulse-7.0.0-organic-windows-x64-enhanced.zip.sha256)。普通版不含驱动。本机预览如需单独安装，请选官方签名版。安装器若要求重启，请自行安排时间重启后再运行增强安装。
+[增强版 ZIP](dist/Pulse-7.0.1-rc.1-organic-windows-x64-enhanced.zip) 含 [PawnIO 2.2.0 官方安装器](https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0) 的原始签名文件，位置为 `drivers/PawnIO_setup.exe`。增强版另附 [SHA-256](dist/Pulse-7.0.1-rc.1-organic-windows-x64-enhanced.zip.sha256)。普通版不含驱动。本机预览如需单独安装，请选官方签名版。安装器若要求重启，请自行安排时间重启后再运行增强安装。
 
 ### 局域网服务的权限与升级
 
@@ -226,12 +226,12 @@ curl.exe --noproxy "*" -fsS "http://127.0.0.1:9610/api/snapshot?range=5m&gpu=0" 
 
 ## Windows 独立预览
 
-`main` 采用「共生」设计，沿用有机生命主题与 `organic` 包名。在 Windows 上进入仓库根目录执行 `pnpm package` 会生成 [Windows x64 部署包](dist/Pulse-7.0.0-organic-windows-x64.zip) 和 [SHA-256 文件](dist/Pulse-7.0.0-organic-windows-x64.zip.sha256)。包中不含采样数据、访问凭据或项目源码。
+`main` 采用「共生」设计，沿用有机生命主题与 `organic` 包名。在 Windows 上进入仓库根目录执行 `pnpm package` 会生成 [Windows x64 部署包](dist/Pulse-7.0.1-rc.1-organic-windows-x64.zip) 和 [SHA-256 文件](dist/Pulse-7.0.1-rc.1-organic-windows-x64.zip.sha256)。包中不含采样数据、访问凭据或项目源码。
 
 在解压目录双击 Pulse.exe，或在仓库根目录启动本机预览，然后打开 [本机看板](http://127.0.0.1:9610/)。
 
 ```powershell
-.\dist\Pulse-7.0.0-organic-windows-x64\Pulse.exe -no-open
+.\dist\Pulse-7.0.1-rc.1-organic-windows-x64\Pulse.exe -no-open
 ```
 
 关闭浏览器后程序仍在采集。运行同目录的 Stop-Preview.cmd 可以停止它。升级预览前先停止旧版本，沿用数据目录即可保留历史和从页面保存的设备列表。更换解压目录时，请复制仍在使用的 `apps.json` 和旧版 `devices.json`。重打包前也需关闭正在运行的同一版本预览。

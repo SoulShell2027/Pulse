@@ -1,9 +1,11 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { readFileSync } from 'node:fs'
+import { releaseName } from './release.mjs'
 export const root = fileURLToPath(new URL('../', import.meta.url))
 export const goDir = root + 'apps/monitor'
 export const { version, edition } = JSON.parse(readFileSync(root + 'package.json', 'utf8'))
+export const release = releaseName(version, edition)
 export const pkg = process.env.npm_execpath
 if (!pkg) throw new Error('Use pnpm')
 export function run(cmd, args, cwd = root, target = {}) {

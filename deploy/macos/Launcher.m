@@ -81,7 +81,7 @@ static BOOL portAvailable(void) {
     if (mark) self.item.button.image = mark;
     else self.item.button.title = @"Pulse";
     NSMenu *menu = [NSMenu new];
-    NSString *version = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
+    NSString *version = [NSBundle.mainBundle objectForInfoDictionaryKey:@"PulseReleaseVersion"];
     NSString *title = version.length ? [@"Pulse  " stringByAppendingString:version] : @"Pulse";
     [menu addItemWithTitle:title action:NULL keyEquivalent:@""];
     [menu addItem:NSMenuItem.separatorItem];

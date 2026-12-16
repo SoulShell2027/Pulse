@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { dmgRelease, dmgTargets, verifyArtifact } from './dmg.mjs'
+import { numericVersion, releaseName } from './release.mjs'
 
 const mac = { platform: 'darwin', archive: true, arch: 'arm64' }
 const full = { platform: 'win32', archive: true, all: true }
@@ -46,6 +47,20 @@ test('DMG labels follow the release and reject unsupported architectures or inva
   assert.throws(() => dmgRelease('7.0/1', 'organic', 'amd64'))
   assert.throws(() => dmgRelease('7.0.0', 'two words', 'amd64'))
   assert.throws(() => dmgRelease('7.0.0', 'organic', 'x86'))
+})
+
+test('RC builds retain their own health and artifact identifiers but have numeric OS versions', () => {
+  const rc = '7.0.1-rc.1'
+  assert.equal(numericVersion(rc), '7.0.1')
+  assert.equal(numericVersion('7.0.1'), '7.0.1')
+  assert.equal(releaseName(rc, 'organic'), '7.0.1-rc.1-organic')
+  assert.equal(releaseName('7.0.1', 'organic'), '7.0.1-organic')
+  const image = dmgRelease(rc, 'organic', 'arm64')
+  assert.equal(image.image, 'Pulse-7.0.1-rc.1-Apple-Silicon.dmg')
+  assert.equal(image.archive, 'Pulse-7.0.1-rc.1-organic-darwin-arm64.tar.gz')
+  for (const suffix of ['-rc', '-rc.0', '-rc.01', '-rc.1/2', '-rc.1;echo', '-rc.1 extra', '-rc.1\n']) {
+    assert.throws(() => dmgRelease('7.0.1' + suffix, 'organic', 'arm64'))
+  }
 })
 
 test('A partial transfer or swapped checksum manifest cannot be published', (t) => {

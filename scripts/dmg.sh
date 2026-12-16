@@ -5,7 +5,8 @@ export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 die() { echo "Pulse DMG: $*" >&2; exit 1; }
 [[ $# == 3 ]] || die "Usage: dmg.sh version edition arm64|amd64"
 version=$1 edition=$2 target=$3
-[[ $version =~ ^[0-9]+[.][0-9]+[.][0-9]+$ && $edition =~ ^[A-Za-z0-9_-]+$ ]] || die "Invalid release label"
+version_pattern='^[0-9]+[.][0-9]+[.][0-9]+(-rc[.][1-9][0-9]*)?$'
+[[ $version =~ $version_pattern && $edition =~ ^[A-Za-z0-9_-]+$ ]] || die "Invalid release label"
 case "$target" in
     arm64) arch=arm64; suffix=Apple-Silicon ;;
     amd64) arch=x86_64; suffix=Intel ;;
@@ -71,7 +72,11 @@ hdiutil attach -quiet -readonly -nobrowse -noautoopen -mountpoint "$mountdir" "$
 mounted=yes
 app="$mountdir/Pulse.app"
 [[ $(readlink "$mountdir/Applications") == /Applications ]] || die "Invalid Applications link"
-[[ $(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist") == "$version" ]] || die "Wrong app version"
+plist="$app/Contents/Info.plist"
+for key in CFBundleShortVersionString CFBundleVersion; do
+    [[ $(plutil -extract "$key" raw "$plist") == "${version%%-*}" ]] || die "Wrong $key"
+done
+[[ $(plutil -extract PulseReleaseVersion raw "$plist") == "$version" ]] || die "Wrong app version"
 codesign --verify --strict --deep "$app"
 for bin in MacOS/Pulse Helpers/pulse; do
     [[ -x "$app/Contents/$bin" && $(lipo -archs "$app/Contents/$bin") == "$arch" ]] || die "Wrong binary $bin"

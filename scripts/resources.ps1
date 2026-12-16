@@ -6,8 +6,10 @@ $rc=Get-ChildItem -Path $sdk -ErrorAction SilentlyContinue | Sort-Object FullNam
 $cvt=(Get-ChildItem -Path "$env:ProgramFiles\Microsoft Visual Studio\*\*\VC\Tools\MSVC\*\bin\Hostx64\x64\cvtres.exe" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1).FullName
 $object=Join-Path $root 'apps\monitor\resource_windows_amd64.syso'
 if(!$rc -or !$cvt){Write-Host 'Optional Windows SDK missing. Skipping icon refresh.';exit 0}
-if($Version -notmatch '^\d+\.\d+\.\d+$'){throw 'Expected a numeric version.'}
-$nums=$Version.Replace('.',',')+',0'
+if($Version -cnotmatch '^([0-9]+\.[0-9]+\.[0-9]+)(-rc\.[1-9][0-9]*)?\z'){throw 'Expected a release or RC version.'}
+# PE fixed fields are numeric. Retain the exact release in both string fields.
+$nums=$Matches[1].Replace('.',',')+',0'
+$flags=if($Matches[2]){'0x2L'}else{'0x0L'}
 # CVTRES writes absolute input, output, working directory and tool paths into
 # CodeView. Keep the C13 signature only. Check the CVTRES x64 layout first so
 # an unexpected compiler format cannot silently damage a resource or leak paths.
@@ -54,6 +56,8 @@ try {
 1 VERSIONINFO
  FILEVERSION $nums
  PRODUCTVERSION $nums
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS $flags
  FILEOS 0x40004L
  FILETYPE 1
 BEGIN

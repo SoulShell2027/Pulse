@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { copyFileSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { iconset } from './icon.mjs'
+import { numericVersion, releaseName } from './release.mjs'
 
 const variants = {
   arm64: ['Apple-Silicon', 'Apple 芯片版'],
@@ -26,13 +27,13 @@ export function dmgTargets({ platform, arch, archive, all, dmgOnly, host }) {
 
 // Version, edition and architecture are also used in filenames and remote commands.
 export function dmgRelease(version, edition, arch) {
-  if (!/^\d+\.\d+\.\d+$/.test(version) || !/^[\w-]+$/.test(edition) || !Object.hasOwn(variants, arch))
-    throw new Error('Invalid DMG release label')
+  if (!Object.hasOwn(variants, arch)) throw new Error('Invalid DMG architecture')
+  const release = releaseName(version, edition)
   const [suffix, platform] = variants[arch]
   return {
     arch,
     platform,
-    archive: `Pulse-${version}-${edition}-darwin-${arch}.tar.gz`,
+    archive: `Pulse-${release}-darwin-${arch}.tar.gz`,
     image: `Pulse-${version}-${suffix}.dmg`,
   }
 }
@@ -55,7 +56,12 @@ function stageInputs(root, work, version, releases) {
   }
   add('dmg.sh', source('scripts/dmg.sh'))
   add('Launcher.m', source('deploy/macos/Launcher.m'))
-  add('Info.plist', source('deploy/macos/Info.plist').replaceAll('@VERSION@', version))
+  add(
+    'Info.plist',
+    source('deploy/macos/Info.plist')
+      .replaceAll('@NUMERIC_VERSION@', numericVersion(version))
+      .replaceAll('@VERSION@', version),
+  )
   const guide = source('deploy/macos/Guide.txt').replaceAll('@VERSION@', version)
   for (const { arch, platform, archive } of releases) {
     add('Guide-' + arch + '.txt', guide.replaceAll('@PLATFORM@', platform))
