@@ -1,9 +1,18 @@
-import { useEffect, useState, useRef, useId, type CSSProperties } from 'react'
+import {
+  memo,
+  useCallback,
+  useMemo,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useRef,
+  useId,
+  type CSSProperties,
+} from 'react'
 import {
   AppWindow,
   ArrowDownWideNarrow,
   Check,
-  ChevronLeft,
   ChevronRight,
   CircleHelp,
   LayoutGrid,
@@ -33,7 +42,8 @@ import {
   type Entry,
 } from './AppInspector'
 import {
-  appSearch,
+  appResults,
+  type AppFilter as Filter,
   attentionFor,
   groupListeners,
   hostAppFor,
@@ -46,7 +56,6 @@ import {
   resourceLeader,
   scopeNames,
   verifyKey,
-  webRank,
   type Scope,
   type AppSample,
   type Favorite,
@@ -57,13 +66,13 @@ import {
   type Order,
 } from './appCatalog'
 import './applications.css'
+import './continuous-results.css'
 import { StoppedApps } from './AppActivity'
 import { AppStorageControl } from './AppStorage'
 import { Rolling } from './Rolling'
 
 type Props = { data: Data; paused: boolean; offline: boolean }
 const scopes: Scope[] = ['loopback', 'interface', 'all']
-type Filter = 'any' | 'web' | 'stars' | 'attention' | Scope
 
 function useInventory(paused: boolean) {
   const [sample, show] = useState<AppSample>()
@@ -110,7 +119,7 @@ function useInventory(paused: boolean) {
   return { sample, error, retry: () => reload((r) => r + 1) }
 }
 
-function makeEntry(f: Favorite, rows: Listener[], settings: Settings): Entry {
+function makeEntry(f: Favorite, rows: Listener[], settings: Settings, rank = -1): Entry {
   const pref = settings.options[f.key] ?? {}
   const group = { ...f, rows }
   const base = identifyApp(f.process, f.product, hostAppFor(group)?.name)
@@ -118,7 +127,7 @@ function makeEntry(f: Favorite, rows: Listener[], settings: Settings): Entry {
     ...group,
     ...protocolFor(group, pref),
     pref,
-    rank: settings.favorites.findIndex((i) => i.key === f.key),
+    rank,
     name: pref.name || base.name,
     icon: pref.icon && Object.hasOwn(appIcons, pref.icon) ? pref.icon : base.icon,
   }
@@ -362,7 +371,17 @@ function Card({ e, a }: { e: Entry; a: Actions }) {
   )
 }
 
-function Bindings({ rows, a }: { rows: { e: Entry; r: Listener }[]; a: Actions }) {
+const Cards = memo(function Cards({ rows, a }: { rows: Entry[]; a: Actions }) {
+  return (
+    <div className="app-grid">
+      {rows.map((e) => (
+        <Card key={e.key} e={e} a={a} />
+      ))}
+    </div>
+  )
+})
+
+const Bindings = memo(function Bindings({ rows, a }: { rows: { e: Entry; r: Listener }[]; a: Actions }) {
   return (
     <div className="panel app-list">
       <div className="app-table-head">
@@ -412,6 +431,32 @@ function Bindings({ rows, a }: { rows: { e: Entry; r: Listener }[]; a: Actions }
       })}
     </div>
   )
+})
+
+// The dialog restores its trigger normally. A favorite can change sections
+// or disappear from the current filter, taking that trigger out of the DOM.
+// Continue at a nearby result instead of jumping to the pinned grid above.
+function focusAfterMove() {
+  const button = document.activeElement
+  const source = button?.closest('.app-line, .app-card')
+  const parent = source?.parentElement
+  if (!source || !parent) return
+  const selector = button?.matches('.app-star') ? '.app-star' : '.app-identity'
+  const index = Array.prototype.indexOf.call(parent.children, source)
+  const top = source.getBoundingClientRect().top
+  return () => {
+    if (source.isConnected || document.activeElement !== document.body) return
+    const item = parent.children[Math.min(index, parent.children.length - 1)]
+    const target = item?.querySelector<HTMLElement>(selector)
+    if (!target?.isConnected) {
+      document.querySelector<HTMLElement>('.app-query input')?.focus()
+      return
+    }
+    target.focus({ preventScroll: true })
+    // The first favorite inserts a panel above the current reading position.
+    window.scrollBy(0, item.getBoundingClientRect().top - top)
+    target.scrollIntoView({ block: 'nearest' })
+  }
 }
 
 function localBrowser() {
@@ -428,10 +473,15 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
   })
   const [unsaved, warn] = useState(false)
   const [query, search] = useState(''),
-    [filter, setFilter] = useState<Filter>('any')
+    [filter, choose] = useState<Filter>('any')
   const [selected, pick] = useState<{ entry: Entry; preferred?: string; panel?: AppPanel; id?: string }>()
+  const restore = useRef<ReturnType<typeof focusAfterMove>>(undefined)
+  useLayoutEffect(() => {
+    if (selected) return
+    restore.current?.()
+    restore.current = undefined
+  }, [selected, settings])
   const [help, explain] = useState(false)
-  const [page, turn] = useState(0)
   const [checks, setChecks] = useState<Record<string, Verification>>({})
   const [pending, checking] = useState('')
   const activeCheck = useRef<AbortController | null>(null)
@@ -446,72 +496,76 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
   }, [])
   const [message, toast] = useState('')
   const timer = useRef(0)
-  const header = useRef<HTMLDivElement>(null)
   useEffect(() => () => window.clearTimeout(timer.current), [])
   const { mode, order } = settings
-  const persist = (next: Settings) => {
-    setSettings(next)
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next))
-      warn(false)
-    } catch {
-      warn(true)
-    }
-  }
-  const flash = (s: string) => {
+  const persist = useCallback(
+    (next: Settings) => {
+      setSettings(next)
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(next))
+        warn(false)
+      } catch {
+        warn(true)
+      }
+    },
+    [storageKey],
+  )
+  const flash = useCallback((s: string) => {
     toast(s)
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => toast(''), 1850)
-  }
-  function choose(f: Filter) {
-    setFilter(f)
-    turn(0)
-  }
+  }, [])
   const stale = error || offline
   const local = !!sample?.local && localBrowser()
-  const actions: Actions = {
-    local,
-    partial: !!sample?.partial,
-    now: sample?.time ?? 0,
-    stale,
-    paused,
-    checks,
-    toggle: (e) => {
-      persist(toggleFavorite(settings, e))
-      flash(e.rank >= 0 ? '已取消收藏' : '已加入常用应用')
-    },
-    inspect: (entry, r, panel) =>
-      pick({
-        entry,
-        preferred: r?.address,
-        panel,
-        id: (r ?? entry.rows.find((l) => l.app?.monitor) ?? entry.rows[0])?.runtime?.id,
-      }),
-    copy: async (text) => {
-      try {
-        if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text)
-        else {
-          const box = document.createElement('textarea')
-          box.value = text
-          box.style.cssText = 'position:fixed;opacity:0;top:0;left:0'
-          const active = document.activeElement
-          ;(document.querySelector('dialog[open]') ?? document.body).appendChild(box)
-          try {
-            box.select()
-            if (!document.execCommand('copy')) throw Error()
-          } finally {
-            box.remove()
-            if (active instanceof HTMLElement) active.focus({ preventScroll: true })
+  const actions = useMemo<Actions>(
+    () => ({
+      local,
+      partial: !!sample?.partial,
+      now: sample?.time ?? 0,
+      stale,
+      paused,
+      checks,
+      toggle: (e) => {
+        restore.current ??= focusAfterMove()
+        persist(toggleFavorite(settings, e))
+        flash(e.rank >= 0 ? '已取消收藏' : '已加入常用应用')
+      },
+      inspect: (entry, r, panel) => {
+        restore.current = focusAfterMove()
+        pick({
+          entry,
+          preferred: r?.address,
+          panel,
+          id: (r ?? entry.rows.find((l) => l.app?.monitor) ?? entry.rows[0])?.runtime?.id,
+        })
+      },
+      copy: async (text) => {
+        try {
+          if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text)
+          else {
+            const box = document.createElement('textarea')
+            box.value = text
+            box.style.cssText = 'position:fixed;opacity:0;top:0;left:0'
+            const active = document.activeElement
+            ;(document.querySelector('dialog[open]') ?? document.body).appendChild(box)
+            try {
+              box.select()
+              if (!document.execCommand('copy')) throw Error()
+            } finally {
+              box.remove()
+              if (active instanceof HTMLElement) active.focus({ preventScroll: true })
+            }
           }
+          flash('地址已复制')
+          return true
+        } catch {
+          window.prompt('请复制此地址', text)
+          return false
         }
-        flash('地址已复制')
-        return true
-      } catch {
-        window.prompt('请复制此地址', text)
-        return false
-      }
-    },
-  }
+      },
+    }),
+    [local, sample, stale, paused, checks, settings, persist, flash],
+  )
   async function verify(r: Listener, protocol: Protocol) {
     if (!r.check || !local || stale || paused || pending || protocol === 'tcp') return ''
     checking(verifyKey(r, protocol))
@@ -555,6 +609,22 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
       checking('')
     }
   }
+  // Live process telemetry can refresh between application snapshots. Keep
+  // the inventory and its DOM stable while the inspector receives fresh data.
+  const { entries, favorite, active, ranks } = useMemo(() => {
+    const ranks = new Map(settings.favorites.map((f, i) => [f.key, i]))
+    const entries = groupListeners(sample?.listeners ?? []).map((g) =>
+      makeEntry(g, g.rows, settings, ranks.get(g.key)),
+    )
+    const active = new Map(entries.map((e) => [e.key, e]))
+    const favorite = settings.favorites.map((f, i) => active.get(f.key) ?? makeEntry(f, [], settings, i))
+    return { entries, favorite, active, ranks }
+  }, [sample, settings])
+  const { all, pinned, bindings, total, attentionCount } = useMemo(
+    () => appResults(entries, favorite, settings, filter, query, actions),
+    [entries, favorite, settings, filter, query, actions],
+  )
+
   if (!sample)
     return (
       <section className="panel app-empty">
@@ -576,62 +646,12 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
       </section>
     )
 
-  const groups = groupListeners(sample.listeners)
-  const entries = groups.map((g) => makeEntry(g, g.rows, settings))
-  const active = new Map(entries.map((e) => [e.key, e]))
-  const favorite = settings.favorites.map((f) => active.get(f.key) ?? makeEntry(f, [], settings))
   const selectedEntry =
-    selected && (active.get(selected.entry.key) ?? makeEntry(selected.entry, [], settings))
-  const term = query.trim().toLowerCase()
-  const matchesSearch = appSearch(term)
-  const needsAttention = (e: Entry, r?: Listener) =>
-    !!attentionFor(r ? { ...e, rows: [r] } : e, actions) && matchesSearch(e, r)
-  const attentionCount = [...entries, ...favorite.filter((e) => !e.rows.length)].filter((e) =>
-    e.rows.length ? e.rows.some((r) => needsAttention(e, r)) : needsAttention(e),
-  ).length
-  const matches = (e: Entry, r?: Listener) => {
-    if (filter === 'attention') return needsAttention(e, r)
-    if ((filter === 'stars' && e.rank < 0) || (filter === 'web' && e.protocol === 'tcp')) return false
-    if (filter !== 'any' && filter !== 'web' && filter !== 'stars' && filter !== r?.scope) return false
-    return matchesSearch(e, r)
-  }
-  const visible = (e: Entry) => {
-    if (!e.rows.length) return matches(e) ? [e] : []
-    const rows = e.rows.filter((r) => matches(e, r))
-    return rows.length ? [{ ...e, rows }] : []
-  }
-  const sort = (x: Entry, y: Entry) => {
-    if (order === 'web') {
-      const delta = webRank(x) - webRank(y)
-      if (delta) return delta
-    }
-    if (order === 'ram' || order === 'cpu') {
-      const delta = (y.rows[0]?.[order] ?? -1) - (x.rows[0]?.[order] ?? -1)
-      if (delta) return delta
-    }
-    if (order === 'title') {
-      const delta = x.name.localeCompare(y.name, 'zh-CN')
-      if (delta) return delta
-    }
-    return x.port - y.port || x.name.localeCompare(y.name, 'zh-CN')
-  }
+    selected &&
+    (active.get(selected.entry.key) ??
+      makeEntry(selected.entry, [], settings, ranks.get(selected.entry.key)))
+  const term = query.trim()
   const list = mode === 'list'
-  const pinned = favorite
-    .flatMap(visible)
-    .filter((e) => !list || (filter === 'attention' && !e.rows.length))
-  const all = entries
-    .filter((e) => list || e.rank < 0)
-    .flatMap(visible)
-    .sort(sort)
-  const bindings = list ? all.flatMap((e) => e.rows.map((r) => ({ e, r }))) : []
-  const total = list ? bindings.length : all.length
-  const size = list ? 30 : 12,
-    last = Math.max(0, Math.ceil(total / size) - 1),
-    current = Math.min(last, page)
-  function go(n: number) {
-    turn(n)
-    header.current?.scrollIntoView({ block: 'start' })
-  }
   return (
     <>
       <Overview
@@ -704,20 +724,10 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
               aria-label="搜索应用、端口或进程"
               placeholder="搜索应用、地址或端口"
               value={query}
-              onChange={(e) => {
-                search(e.target.value)
-                turn(0)
-              }}
+              onChange={(e) => search(e.target.value)}
             />
             {query && (
-              <button
-                type="button"
-                aria-label="清除搜索"
-                onClick={() => {
-                  search('')
-                  turn(0)
-                }}
-              >
+              <button type="button" aria-label="清除搜索" onClick={() => search('')}>
                 <X size={15} />
               </button>
             )}
@@ -733,10 +743,7 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
                 key={k}
                 data-dismiss
                 aria-pressed={order === k}
-                onClick={() => {
-                  persist({ ...settings, order: k })
-                  turn(0)
-                }}
+                onClick={() => persist({ ...settings, order: k })}
               >
                 {orderNames[k]}
                 {k === order && <Check size={15} />}
@@ -749,10 +756,7 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
               aria-label="卡片视图"
               title="卡片视图"
               aria-pressed={!list}
-              onClick={() => {
-                persist({ ...settings, mode: 'cards' })
-                turn(0)
-              }}
+              onClick={() => persist({ ...settings, mode: 'cards' })}
             >
               <LayoutGrid size={17} />
             </button>
@@ -761,10 +765,7 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
               aria-label="列表视图"
               title="列表视图"
               aria-pressed={list}
-              onClick={() => {
-                persist({ ...settings, mode: 'list' })
-                turn(0)
-              }}
+              onClick={() => persist({ ...settings, mode: 'list' })}
             >
               <List size={19} />
             </button>
@@ -779,16 +780,12 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
             </h2>
             {pinned.length > 1 && <span>在详情中调整顺序</span>}
           </div>
-          <div className="app-grid">
-            {pinned.map((e) => (
-              <Card key={e.key} e={e} a={actions} />
-            ))}
-          </div>
+          <Cards rows={pinned} a={actions} />
         </section>
       )}
       {(total > 0 || !pinned.length) && (
         <section className="app-section">
-          <div className="app-section-header" ref={header}>
+          <div className="app-section-header">
             <h2>
               {list
                 ? '监听列表'
@@ -811,13 +808,9 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
           </div>
           {total > 0 ? (
             list ? (
-              <Bindings a={actions} rows={bindings.slice(current * size, (current + 1) * size)} />
+              <Bindings a={actions} rows={bindings} />
             ) : (
-              <div className="app-grid">
-                {all.slice(current * size, (current + 1) * size).map((e) => (
-                  <Card key={e.key} e={e} a={actions} />
-                ))}
-              </div>
+              <Cards rows={all} a={actions} />
             )
           ) : (
             <div className="panel app-empty">
@@ -856,29 +849,6 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
                   显示全部
                 </button>
               )}
-            </div>
-          )}
-          {last > 0 && (
-            <div className="app-pages">
-              <button
-                className="app-tool"
-                aria-label="上一页"
-                disabled={current === 0}
-                onClick={() => go(current - 1)}
-              >
-                <ChevronLeft size={17} />
-              </button>
-              <span>
-                {current + 1} / {last + 1}
-              </span>
-              <button
-                className="app-tool"
-                aria-label="下一页"
-                disabled={current === last}
-                onClick={() => go(current + 1)}
-              >
-                <ChevronRight size={17} />
-              </button>
             </div>
           )}
         </section>

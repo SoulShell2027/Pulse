@@ -84,7 +84,6 @@
 .fleet-sort,
 .fleet-switch,
 .fleet-switch button,
-.fleet-pages,
 .fleet-links {
   display: flex;
   align-items: center;
@@ -228,7 +227,6 @@
 .fleet-links .link {
   white-space: nowrap;
 }
-.fleet-pages,
 .fleet-no-results {
   display: flex;
   align-items: center;

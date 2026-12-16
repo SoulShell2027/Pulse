@@ -124,3 +124,14 @@ test('Preserve order and revision, never send telemetry while adding, editing or
   assert.deepEqual(deviceChange(fleet, b).devices, [a])
   assert.equal(fleet.devices[0].live.time, 12)
 })
+
+test('fleet search, available memory and ranking consider every matching host', () => {
+  const rows = Array.from({ length: 1025 }, (_, i) => row('node-' + i, [{ free: i / 32, gpu: 0 }]))
+  const all = matchingHosts(rows, '', '', 'default', false)
+  assert.equal(all.length, rows.length)
+  const ranked = matchingHosts(rows, 'node', '16', 'free', false)
+  assert.equal(ranked.length, 513)
+  assert.equal(ranked[0], rows.at(-1))
+  assert.equal(ranked.at(-1), rows[512])
+  assert.deepEqual(matchingHosts(rows, 'node-1024', '', 'default', false), [rows.at(-1)])
+})

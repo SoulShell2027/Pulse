@@ -355,6 +355,66 @@ export function attentionFor(
   return queue ?? resident
 }
 
+export type AppFilter = 'any' | 'web' | 'stars' | 'attention' | Scope
+
+// Search each binding before grouping for cards. Every matching address remains
+// individually inspectable in list mode, including those on a pinned service.
+export function appResults<
+  E extends Group & { name: string; rank: number; protocol: Protocol; hint: boolean },
+>(
+  entries: E[],
+  favorite: E[],
+  { mode, order }: Settings,
+  filter: AppFilter,
+  query: string,
+  observation: Observation,
+) {
+  const list = mode === 'list'
+  const matchesSearch = appSearch(query)
+  const needsAttention = (e: E, r?: Listener) =>
+    !!attentionFor(r ? { ...e, rows: [r] } : e, observation) && matchesSearch(e, r)
+  const attentionCount = [...entries, ...favorite.filter((e) => !e.rows.length)].filter((e) =>
+    e.rows.length ? e.rows.some((r) => needsAttention(e, r)) : needsAttention(e),
+  ).length
+  const matches = (e: E, r?: Listener) => {
+    if (filter === 'attention') return needsAttention(e, r)
+    if ((filter === 'stars' && e.rank < 0) || (filter === 'web' && e.protocol === 'tcp')) return false
+    if (filter !== 'any' && filter !== 'web' && filter !== 'stars' && filter !== r?.scope) return false
+    return matchesSearch(e, r)
+  }
+  const visible = (e: E) => {
+    if (!e.rows.length) return matches(e) ? [e] : []
+    const rows = e.rows.filter((r) => matches(e, r))
+    return rows.length ? [{ ...e, rows }] : []
+  }
+  const names = new Intl.Collator('zh-CN')
+  const sort = (x: E, y: E) => {
+    if (order === 'web') {
+      const delta = webRank(x) - webRank(y)
+      if (delta) return delta
+    }
+    if (order === 'ram' || order === 'cpu') {
+      const delta = (y.rows[0]?.[order] ?? -1) - (x.rows[0]?.[order] ?? -1)
+      if (delta) return delta
+    }
+    if (order === 'title') {
+      const delta = names.compare(x.name, y.name)
+      if (delta) return delta
+    }
+    return x.port - y.port || names.compare(x.name, y.name)
+  }
+  const pinned = favorite
+    .filter((e) => !list || (filter === 'attention' && !e.rows.length))
+    .flatMap(visible)
+  const all = entries
+    .filter((e) => list || e.rank < 0)
+    .flatMap(visible)
+    .sort(sort)
+  const bindings = list ? all.flatMap((e) => e.rows.map((r) => ({ e, r }))) : []
+  const total = list ? bindings.length : all.length
+  return { pinned, all, bindings, total, attentionCount }
+}
+
 export function responseStats(probes: Probe[]) {
   const passed = probes.filter((p) => p.code && p.code >= 200 && p.code < 400).length
   const responses = probes

@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowUpRight, Check, CircuitBoard, PencilLine, Plus, Server, Timer } from 'lucide-react'
 import { version } from '../package.json'
 import { duration, fmt, percent, shortName, time, type Data } from './model'
 import { DeviceEditor, type DeviceSelection, type DeviceUpdate } from './DeviceEditor'
 import type { Fleet, Peer } from './deviceConfig'
-import { hostRow, matchingHosts, type DeviceOrder } from './fleet'
+import { hostRow, matchingHosts, type DeviceOrder, type HostRow } from './fleet'
 import { CompareRow, FleetControls } from './FleetView'
 import { quantity } from './Hardware'
 import { Rolling } from './Rolling'
@@ -12,6 +12,7 @@ import { useFeed } from './useFeed'
 import { Hub, HubNav } from './Hub'
 import type { HubTab } from './useHub'
 import './devices.css'
+import './continuous-results.css'
 
 function Ring({ cpu, gpu, quiet }: { cpu?: number; gpu?: number; quiet: boolean }) {
   const load = Math.max(cpu ?? 0, gpu ?? 0)
@@ -183,6 +184,37 @@ function Machine({
   )
 }
 
+const HostResult = memo(function HostResult({
+  row,
+  list,
+  quiet,
+  managed,
+  edit,
+}: {
+  row: HostRow
+  list: boolean
+  quiet: boolean
+  managed?: Fleet
+  edit: (selection: DeviceSelection) => void
+}) {
+  const peer = row.peer
+  const action = managed && (
+    <button
+      className="action"
+      data-manage={peer.address}
+      aria-label={'管理 ' + row.title}
+      onClick={() => edit({ fleet: managed, peer })}
+    >
+      <PencilLine size={15} /> 管理
+    </button>
+  )
+  return list ? (
+    <CompareRow row={row} quiet={quiet} action={action} />
+  ) : (
+    <Machine local={row.local} peer={peer} quiet={quiet} stale={row.stale} action={action} />
+  )
+})
+
 function Pairing() {
   return (
     <svg className="fleet-pair" viewBox="0 0 272 140" fill="none" stroke="currentColor" aria-hidden>
@@ -224,7 +256,6 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
       return false
     }
   })
-  const [offset, move] = useState(0)
   const [section, switchTab] = useState<HubTab>('hosts')
   const [filterGroup, assign] = useState('')
   const [stale, mark] = useState(new Set<string>())
@@ -242,31 +273,33 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
       if (now - record.since >= 18000) late.add(p.address)
     }
     seen.current = next
-    mark(late)
+    mark((last) =>
+      last.size === late.size && Array.from(late).every((key) => last.has(key)) ? last : late,
+    )
   }, [fleet, paused, error, selection])
   const local = hostRow({ address: data.live.system.ip, live: data.live, version }, true, false)
-  const hosts = [local, ...peers.map((p) => hostRow(p, false, error || stale.has(p.address)))]
+  // Local telemetry updates more often than the fleet. Preserve remote rows until their next sample.
+  const remote = useMemo(
+    () => fleet?.devices.map((p) => hostRow(p, false, error || stale.has(p.address))) ?? [],
+    [fleet, error, stale],
+  )
+  const hosts = [local, ...remote]
   const groups = [...new Set(peers.flatMap((p) => (p.group ? [p.group] : [])))]
   const group = groups.includes(filterGroup) ? filterGroup : ''
   const scoped = group ? hosts.filter((r) => r.peer.group === group) : hosts
   const tab = peers.length ? section : 'hosts'
   const matched = peers.length ? matchingHosts(scoped, query, minimum, order, missing) : hosts
   const list = compact && !!peers.length
-  const step = list ? 32 : 12
-  const start = offset >= matched.length ? 0 : offset
-  const visible = matched.slice(start, start + step)
 
   function resetFilters() {
     assign('')
     filter('')
     setMinimum('')
     setMissing(false)
-    move(0)
   }
 
   function changeView(v: boolean) {
     toggle(v)
-    move(0)
     try {
       localStorage.setItem('pulse.devices.layout', v ? 'list' : 'cards')
     } catch {
@@ -286,23 +319,17 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
     replace(update.fleet)
     inform(update.message)
     resetFilters()
-    if (update.address) {
-      const next = matchingHosts(
-        [local, ...update.fleet.devices.map((p) => hostRow(p, false, stale.has(p.address)))],
-        '',
-        '',
-        order,
-        false,
-      )
-      const i = next.findIndex((r) => r.peer.address === update.address)
-      if (i >= 0) move(Math.floor(i / step) * step)
-    }
+    // After removal keep the next visible neighbor within reach, even when
+    // the current order differs from the order in the saved configuration.
+    const managed = matched.filter((row) => !row.local)
+    const index = managed.findIndex((row) => row.peer.address === selection?.peer?.address)
+    const address = update.address ?? (managed[index + 1] ?? managed[index - 1])?.peer.address ?? ''
     requestAnimationFrame(() => {
       // The old trigger can disappear after a first addition, address change or removal.
       const controls = grid.current?.querySelectorAll<HTMLButtonElement>('[data-manage]')
-      const target =
-        controls && Array.from(controls).find((b) => b.dataset.manage === (update.address ?? ''))
-      target?.focus()
+      const target = controls && Array.from(controls).find((b) => b.dataset.manage === address)
+      target?.focus({ preventScroll: true })
+      target?.scrollIntoView({ block: 'nearest' })
     })
   }
 
@@ -366,23 +393,15 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
                 setMissing={(v) => {
                   setMissing(v)
                   if (v) setMinimum('')
-                  move(0)
                 }}
                 query={query}
-                filter={(v) => {
-                  filter(v)
-                  move(0)
-                }}
+                filter={filter}
                 order={order}
-                sort={(v) => {
-                  sort(v)
-                  move(0)
-                }}
+                sort={sort}
                 minimum={minimum}
                 setMinimum={(v) => {
                   setMinimum(v)
                   if (v) setMissing(false)
-                  move(0)
                 }}
                 compact={compact}
                 toggle={changeView}
@@ -390,32 +409,16 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
               />
             )}
             <div className={list ? 'panel fleet-list' : 'fleet'}>
-              {visible.map((row) => {
-                const p = row.peer
-                const action = !row.local && canManage && fleet && (
-                  <button
-                    className="action"
-                    data-manage={p.address}
-                    aria-label={'管理 ' + (p.alias || p.live?.system.name || p.address)}
-                    onClick={() => edit({ fleet, peer: p })}
-                  >
-                    <PencilLine size={15} /> 管理
-                  </button>
-                )
-                const quiet = paused || (!row.local && error)
-                return list ? (
-                  <CompareRow key={p.address} row={row} quiet={quiet} action={action} />
-                ) : (
-                  <Machine
-                    key={p.address}
-                    local={row.local}
-                    peer={p}
-                    quiet={quiet}
-                    stale={row.stale}
-                    action={action}
-                  />
-                )
-              })}
+              {matched.map((row) => (
+                <HostResult
+                  key={row.peer.address}
+                  row={row}
+                  list={list}
+                  quiet={paused || (!row.local && error)}
+                  managed={canManage && !row.local ? fleet : undefined}
+                  edit={edit}
+                />
+              ))}
               {!matched.length && (
                 <div className="fleet-no-results">
                   没有符合条件的设备{' '}
@@ -446,33 +449,6 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
                 </section>
               )}
             </div>
-            {matched.length > step && (
-              <div className="fleet-pages">
-                <button
-                  className="action"
-                  disabled={!start}
-                  onClick={() => {
-                    move(start - step)
-                    grid.current?.scrollIntoView()
-                  }}
-                >
-                  上一页
-                </button>
-                <span>
-                  {start + 1}–{start + visible.length} / {matched.length} 台
-                </span>
-                <button
-                  className="action"
-                  disabled={start + step >= matched.length}
-                  onClick={() => {
-                    move(start + step)
-                    grid.current?.scrollIntoView()
-                  }}
-                >
-                  下一页
-                </button>
-              </div>
-            )}
           </>
         )}
       </div>

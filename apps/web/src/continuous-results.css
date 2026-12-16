@@ -1,0 +1,49 @@
+/* One browser-managed segment per result. Retain text, tab order and link
+   targets even far outside the viewport. The 'auto' prefix remembers each
+   measured content box, including wrapped lines and multi-GPU machines. */
+@media screen {
+  .app-grid > .app-card,
+  .app-list > .app-line,
+  .fleet > .fleet-machine,
+  .fleet-list > .fleet-compare {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto var(--result-height);
+  }
+  .app-grid > .app-card {
+    --result-height: 11.8rem;
+  }
+  .app-grid > .app-card[data-sleep] {
+    --result-height: 7.2rem;
+  }
+  .app-list > .app-line {
+    --result-height: 2.75rem;
+  }
+  .fleet > .fleet-machine {
+    --result-height: 35rem;
+  }
+  .fleet > .fleet-machine:has(.fleet-empty) {
+    --result-height: 18rem;
+  }
+  .fleet-list > .fleet-compare {
+    --result-height: 4.6rem;
+  }
+  .app-list > .app-line,
+  .fleet-list > .fleet-compare {
+    overflow-clip-margin: 6px;
+  }
+  @media (max-width: 970px) {
+    .fleet-list > .fleet-compare {
+      --result-height: 8.5rem;
+    }
+  }
+  @media (max-width: 790px) {
+    .app-list > .app-line {
+      --result-height: 7.75rem;
+    }
+  }
+  @media (max-width: 700px) {
+    .fleet-list > .fleet-compare {
+      --result-height: 12rem;
+    }
+  }
+}

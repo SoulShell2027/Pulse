@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   addressFor,
+  appResults,
   appSearch,
   attentionFor,
   defaults,
@@ -464,4 +465,48 @@ test('invalid hosts, URL components, schemes and ports cannot produce addresses'
     assert.equal(addressFor(row({ port }), 'http', true), undefined)
   for (const scheme of ['', 'file', 'javascript', 'ftp'])
     assert.equal(addressFor(row(), scheme, true), undefined)
+})
+
+test('all matching services, favorites and individual bindings survive a large sorted inventory', () => {
+  const entries = Array.from({ length: 1024 }, (_, i) => {
+    const base = { port: 10000 + i, cpu: i / 20 }
+    const [group] = groupListeners([row(base), row({ ...base, address: '::' })])
+    return { ...group, name: 'Service ' + i, rank: -1, protocol: 'http', hint: false }
+  })
+  const favorites = entries.filter((_, i) => i % 4 === 0).reverse()
+  favorites.forEach((e, i) => (e.rank = i))
+  const snapshot = { now: 1000, checks: {}, stale: false, partial: false }
+  const settings = { ...defaults, order: 'cpu' }
+  const cards = appResults(entries, favorites, settings, 'any', '', snapshot)
+  assert.deepEqual(
+    cards.pinned.map((e) => e.key),
+    favorites.map((e) => e.key),
+  )
+  assert.equal(cards.total, 768)
+  assert.equal(cards.all.at(-1).port, 10001)
+  assert.equal(new Set([...cards.pinned, ...cards.all].map((e) => e.key)).size, entries.length)
+  const list = { ...settings, mode: 'list' }
+  const rows = appResults(entries, favorites, list, 'any', '', snapshot)
+  assert.equal(rows.total, 2048)
+  assert.equal(rows.pinned.length, 0)
+  assert.equal(rows.bindings.at(-1).e.key, entries[0].key)
+  const starred = appResults(entries, favorites, list, 'stars', '', snapshot)
+  assert.equal(starred.bindings.length, 512)
+  const one = appResults(entries, favorites, list, 'web', '[::]:11023', snapshot)
+  assert.equal(one.total, 1)
+  assert.equal(one.bindings[0].r.address, '::')
+  assert.equal(one.bindings[0].e.key, entries.at(-1).key)
+})
+
+test('an offline favorite can be inspected without inventing a live binding', () => {
+  const saved = { ...card(), name: 'Saved', rank: 0, protocol: 'http', hint: false, rows: [] }
+  const snapshot = { now: 1000, checks: {}, stale: false, partial: false }
+  const cards = appResults([], [saved], defaults, 'stars', 'saved', snapshot)
+  assert.deepEqual(cards.pinned, [saved])
+  const list = { ...defaults, mode: 'list' }
+  assert.equal(appResults([], [saved], list, 'stars', '', snapshot).total, 0)
+  const alerts = appResults([], [saved], list, 'attention', '', snapshot)
+  assert.equal(alerts.attentionCount, 1)
+  assert.deepEqual(alerts.pinned, [saved])
+  assert.equal(alerts.bindings.length, 0)
 })

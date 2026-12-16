@@ -184,7 +184,6 @@
 .app-editor-actions,
 .app-validation,
 .app-endpoint-line,
-.app-pages,
 .app-inspector h3 {
   display: flex;
   align-items: center;
@@ -566,15 +565,6 @@
 .app-table-head span:last-child {
   text-align: right;
   padding-right: 8px;
-}
-.app-pages {
-  justify-content: center;
-  gap: 16px;
-  font-size: 0.9rem;
-  color: var(--secondary);
-}
-.app-pages button {
-  background: var(--switch);
 }
 .app-empty {
   display: grid;
