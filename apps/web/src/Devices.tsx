@@ -236,16 +236,9 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
       className={peers.length ? 'action' : 'fleet-primary'}
       onClick={() => edit({ fleet })}
       data-manage=""
-      disabled={peers.length >= 8}
     >
-      {peers.length >= 8 ? (
-        '已添加 8 台'
-      ) : (
-        <>
-          <Plus size={17} />
-          添加设备
-        </>
-      )}
+      <Plus size={17} />
+      添加设备
     </button>
   )
   const guide = error

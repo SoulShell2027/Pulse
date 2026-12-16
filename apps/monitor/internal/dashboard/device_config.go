@@ -15,8 +15,6 @@ import (
 	"unicode/utf8"
 )
 
-const deviceConfigLimit = 8 << 10
-
 type deviceTarget struct {
 	Address netip.AddrPort `json:"address"`
 	Alias   string         `json:"alias,omitempty"`
@@ -57,10 +55,7 @@ func validateDevices(targets []deviceTarget, prefix netip.Prefix) string {
 	if targets == nil {
 		return "invalid"
 	}
-	if len(targets) > 8 {
-		return "limit"
-	}
-	seen := map[netip.AddrPort]bool{}
+	seen := make(map[netip.AddrPort]bool, len(targets))
 	for i, target := range targets {
 		addr := target.Address
 		ip := addr.Addr()
@@ -82,22 +77,24 @@ func validateDevices(targets []deviceTarget, prefix netip.Prefix) string {
 	return ""
 }
 
-func readDeviceFile(path string, limit int64, out any) error {
+func readDeviceFile(path string, out any) error {
 	info, err := os.Lstat(path)
 	if err != nil {
 		return err
 	}
-	if info.Mode().IsRegular() && info.Size() <= limit {
+	if info.Mode().IsRegular() {
 		f, err := os.Open(path)
 		if err != nil {
 			return err
 		}
 		defer f.Close()
-		raw, err := io.ReadAll(io.LimitReader(f, limit+1))
+		// Accept a saved list of any size. A concurrent rewrite must not
+		// let us consume an unbounded stream or import a truncated list.
+		raw, err := io.ReadAll(io.LimitReader(f, info.Size()+1))
 		if err != nil {
 			return err
 		}
-		if int64(len(raw)) <= limit && decodeDeviceJSON(bytes.TrimPrefix(raw, []byte("\ufeff")), out) {
+		if int64(len(raw)) == info.Size() && decodeDeviceJSON(bytes.TrimPrefix(raw, []byte("\ufeff")), out) {
 			return nil
 		}
 	}
@@ -108,10 +105,10 @@ func readDeviceFile(path string, limit int64, out any) error {
 // until the first successful save, including an explicitly saved empty list.
 func (c deviceConfig) read() ([]deviceTarget, error) {
 	var targets []deviceTarget
-	err := readDeviceFile(c.path, deviceConfigLimit, &targets)
+	err := readDeviceFile(c.path, &targets)
 	if errors.Is(err, os.ErrNotExist) {
 		var legacy []netip.AddrPort
-		err = readDeviceFile(c.legacy, 2048, &legacy)
+		err = readDeviceFile(c.legacy, &legacy)
 		if errors.Is(err, os.ErrNotExist) {
 			return []deviceTarget{}, nil
 		}

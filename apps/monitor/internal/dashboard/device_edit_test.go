@@ -129,7 +129,7 @@ func TestDeviceAccess(t *testing.T) {
 	r = putDevices(d.revision, "[]")
 	r.URL.RawQuery = "addr=host"
 	deviceRequest(t, h, r, 400, "invalid")
-	deviceRequest(t, h, putDevices(d.revision, strings.Repeat(" ", deviceConfigLimit)+"[]"), 413, "invalid")
+	deviceRequest(t, h, putDevices(d.revision, strings.Repeat(" ", int(deviceRequestLimit(0)))+"[]"), 413, "invalid")
 	for _, test := range []struct{ method, path string }{
 		{"POST", "/api/devices"}, {"DELETE", "/api/devices"}, {"PUT", "/api/snapshot"}, {"PUT", "/api/devices/"}, {"PUT", "/api/other"},
 	} {
@@ -163,7 +163,6 @@ func TestDeviceValidation(t *testing.T) {
 		{`[{"address":"192.168.234.42:9610","alias":"line\nbreak"}]`, "invalid"},
 		{`[{"address":"192.168.234.42:9610","alias":"` + strings.Repeat("云", 33) + `"}]`, "invalid"},
 		{"[" + row + "," + row + "]", "duplicate"},
-		{"[" + strings.Repeat(row+",", 8) + row + "]", "limit"},
 	} {
 		deviceRequest(t, h, putDevices(d.revision, tc.rows), 400, tc.reason)
 	}

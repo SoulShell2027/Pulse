@@ -53,7 +53,6 @@ const failures: Record<string, string> = {
   duplicate: '该地址已在设备列表中。',
   self: '这台主机已在看板中，请填写另一台设备的地址。',
   subnet: '设备地址超出了当前看板允许的局域网范围。',
-  limit: '最多可添加 8 台设备。请先移除一台再添加。',
   conflict: '设备列表已在其他窗口更新。请关闭此窗口，查看最新列表后再操作。',
   external: '设备配置文件已变化或无法读取，请检查文件后重启看板。',
   forbidden: '仅支持在运行 Pulse 的主机上直接管理设备。',

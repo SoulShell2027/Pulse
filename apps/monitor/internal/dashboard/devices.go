@@ -18,6 +18,7 @@ type deviceList struct {
 	revision string
 	at       time.Time
 	cached   []deviceReport
+	nextPoll int
 }
 
 type briefGPU struct {
@@ -85,22 +86,46 @@ func fetchPeer(ctx context.Context, addr netip.AddrPort) deviceReport {
 	return d
 }
 
-// A save checks only new addresses. Reuse previous reports by address, never
-// by row number, so offline devices can still be renamed, reordered or removed.
+// Limit simultaneous connections, not the number of configured devices.
+const peerConcurrency = 16
+
+// Called under d.mu. Polls resume at the first unvisited device if a round
+// runs out of time. Saves check only new addresses, even if others are offline.
 func (d *deviceList) reports(parent context.Context, targets []deviceTarget, previous map[netip.AddrPort]deviceReport) []deviceReport {
 	ctx, cancel := context.WithTimeout(parent, 2500*time.Millisecond)
 	defer cancel()
 	results := make([]deviceReport, len(targets))
+	start := 0
+	if previous == nil && len(targets) > 0 {
+		// d.cached and d.targets are replaced together on edits. Preserve
+		// the original timestamps for devices not reached in this round.
+		copy(results, d.cached)
+		start = d.nextPoll % len(targets)
+	}
+	slots := make(chan struct{}, peerConcurrency)
 	var group sync.WaitGroup
-	for i, t := range targets {
+	for offset := range targets {
+		i := (start + offset) % len(targets)
+		t := targets[i]
 		if old, ok := previous[t.Address]; ok {
 			results[i] = old
 			continue
 		}
-		group.Go(func() { results[i] = d.fetch(ctx, t.Address) })
+		slots <- struct{}{}
+		if ctx.Err() != nil {
+			if previous == nil {
+				d.nextPoll = i
+			}
+			break
+		}
+		group.Go(func() {
+			defer func() { <-slots }()
+			results[i] = d.fetch(ctx, t.Address)
+		})
 	}
 	group.Wait()
 	for i, t := range targets {
+		results[i].Address = t.Address.String()
 		results[i].Alias = t.Alias
 	}
 	return results

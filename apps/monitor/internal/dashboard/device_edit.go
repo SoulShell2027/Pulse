@@ -56,6 +56,13 @@ type deviceChange struct {
 	Devices  []deviceTarget `json:"devices"`
 }
 
+// The browser sends the entire list on every edit. Reserve space for all
+// existing entries (including fully escaped 32-rune aliases) plus new data.
+// Bound oversized individual requests without capping the stored device count.
+func deviceRequestLimit(existing int) int64 {
+	return (64 << 10) + 512*int64(existing)
+}
+
 func (d *deviceList) update(w http.ResponseWriter, r *http.Request) {
 	origin := r.Header.Values("Origin")
 	if !localDeviceRequest(r) || len(origin) != 1 || origin[0] != "http://"+r.Host || r.Header.Get("X-Pulse-Devices") != "1" {
@@ -67,8 +74,11 @@ func (d *deviceList) update(w http.ResponseWriter, r *http.Request) {
 		deviceError(w, 415, "invalid")
 		return
 	}
-	raw, err := io.ReadAll(io.LimitReader(r.Body, deviceConfigLimit+1))
-	if len(raw) > deviceConfigLimit {
+	d.mu.Lock()
+	limit := deviceRequestLimit(len(d.targets))
+	d.mu.Unlock()
+	raw, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
+	if int64(len(raw)) > limit {
 		deviceError(w, 413, "invalid")
 		return
 	}
@@ -109,12 +119,16 @@ func (d *deviceList) apply(r *http.Request, change deviceChange) (deviceView, in
 		}
 		previous[target.Address] = report
 	}
-	here := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr).AddrPort().Addr().Unmap()
+	var local map[netip.Addr]bool
 	for _, target := range change.Devices {
 		if _, known := previous[target.Address]; known {
 			continue
 		}
-		if isLocalPeer(target.Address.Addr(), here) {
+		if local == nil {
+			here := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr).AddrPort().Addr().Unmap()
+			local = localDeviceAddresses(here)
+		}
+		if local == nil || local[target.Address.Addr()] {
 			return deviceView{}, 400, "self"
 		}
 	}
@@ -139,18 +153,18 @@ func (d *deviceList) apply(r *http.Request, change deviceChange) (deviceView, in
 	return d.view(r), 200, ""
 }
 
-func isLocalPeer(ip, here netip.Addr) bool {
-	if ip == here {
-		return true
-	}
+func localDeviceAddresses(here netip.Addr) map[netip.Addr]bool {
 	addresses, err := net.InterfaceAddrs()
 	if err != nil {
-		return true
+		return nil
 	}
+	local := map[netip.Addr]bool{here: true}
 	for _, a := range addresses {
-		if network, ok := a.(*net.IPNet); ok && network.IP.Equal(ip.AsSlice()) {
-			return true
+		if network, ok := a.(*net.IPNet); ok {
+			if ip, ok := netip.AddrFromSlice(network.IP); ok {
+				local[ip.Unmap()] = true
+			}
 		}
 	}
-	return false
+	return local
 }
