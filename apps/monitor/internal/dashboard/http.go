@@ -56,6 +56,8 @@ func (m *Monitor) Handler(st *history.Store, assets fs.FS, access Access, versio
 	m.appRoutes(mux, access, m.source, m.rules)
 	registerReviews(mux, st)
 	mux.HandleFunc("GET /api/devices", m.devices.serve)
+	mux.HandleFunc("GET /api/devices/events", m.devices.serveEvents)
+	mux.HandleFunc("GET /api/devices/discovery", m.devices.serveDiscovery)
 	mux.HandleFunc("PUT /api/devices", m.devices.update)
 	mux.HandleFunc("GET /api/fleet/{kind}", m.devices.detail)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {

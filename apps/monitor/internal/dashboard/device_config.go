@@ -42,10 +42,13 @@ func hostDevices(access Access, data string) deviceList {
 
 func (c deviceConfig) open() deviceList {
 	targets, err := c.read()
+	var events *deviceTimeline
 	if err != nil {
 		log.Printf("Pulse: cannot load device list: %v", err)
+	} else if c.path != "" {
+		events = loadDeviceTimeline(filepath.Dir(c.path), targets)
 	}
-	return deviceList{config: c, targets: targets, invalid: err != nil, revision: rand.Text(), fetch: fetchPeer}
+	return deviceList{config: c, targets: targets, invalid: err != nil, revision: rand.Text(), fetch: fetchPeer, events: events}
 }
 
 func decodeDeviceJSON(raw []byte, out any) bool {
@@ -82,11 +85,15 @@ func validateDevices(targets []deviceTarget, prefix netip.Prefix) string {
 }
 
 func readDeviceFile(path string, out any) error {
+	return readBoundedDeviceFile(path, out, 0)
+}
+
+func readBoundedDeviceFile(path string, out any, maximum int64) error {
 	info, err := os.Lstat(path)
 	if err != nil {
 		return err
 	}
-	if info.Mode().IsRegular() {
+	if info.Mode().IsRegular() && (maximum == 0 || info.Size() <= maximum) {
 		f, err := os.Open(path)
 		if err != nil {
 			return err
@@ -133,12 +140,16 @@ func (c deviceConfig) read() ([]deviceTarget, error) {
 }
 
 func (c deviceConfig) save(targets []deviceTarget) error {
-	tmp, err := os.CreateTemp(filepath.Dir(c.path), ".pulse-devices-*.tmp")
+	return writeDeviceJSON(c.path, targets)
+}
+
+func writeDeviceJSON(path string, value any) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".pulse-devices-*.tmp")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(tmp.Name())
-	err = json.NewEncoder(tmp).Encode(targets)
+	err = json.NewEncoder(tmp).Encode(value)
 	if err == nil {
 		err = tmp.Sync()
 	}
@@ -148,5 +159,5 @@ func (c deviceConfig) save(targets []deviceTarget) error {
 	if err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), c.path)
+	return os.Rename(tmp.Name(), path)
 }

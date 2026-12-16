@@ -10,15 +10,17 @@ import (
 )
 
 type deviceList struct {
-	config   deviceConfig
-	invalid  bool
-	fetch    func(context.Context, netip.AddrPort) deviceReport
-	mu       sync.Mutex
-	targets  []deviceTarget
-	revision string
-	at       time.Time
-	cached   []deviceReport
-	nextPoll int
+	config    deviceConfig
+	invalid   bool
+	fetch     func(context.Context, netip.AddrPort) deviceReport
+	mu        sync.Mutex
+	targets   []deviceTarget
+	revision  string
+	at        time.Time
+	cached    []deviceReport
+	nextPoll  int
+	events    *deviceTimeline
+	discovery deviceDiscovery
 }
 
 type briefGPU struct {
@@ -27,11 +29,13 @@ type briefGPU struct {
 	Name    string  `json:"name"`
 	Total   float64 `json:"total"`
 	Values  struct {
-		Load  *float64 `json:"gpu,omitempty"`
-		Temp  *float64 `json:"temp,omitempty"`
-		Power *float64 `json:"power,omitempty"`
-		Used  *float64 `json:"vram,omitempty"`
-		Free  *float64 `json:"free,omitempty"`
+		Load       *float64 `json:"gpu,omitempty"`
+		Temp       *float64 `json:"temp,omitempty"`
+		Power      *float64 `json:"power,omitempty"`
+		Used       *float64 `json:"vram,omitempty"`
+		Free       *float64 `json:"free,omitempty"`
+		Thermal    *float64 `json:"thermal,omitempty"`
+		PowerBrake *float64 `json:"powerBrake,omitempty"`
 	} `json:"values"`
 }
 
@@ -104,6 +108,8 @@ func (d *deviceList) reports(parent context.Context, targets []deviceTarget, pre
 	ctx, cancel := context.WithTimeout(parent, 2500*time.Millisecond)
 	defer cancel()
 	results := make([]deviceReport, len(targets))
+	observed := make([]bool, len(targets))
+	deadline, _ := ctx.Deadline()
 	start := 0
 	if previous == nil && len(targets) > 0 {
 		// d.cached and d.targets are replaced together on edits. Preserve
@@ -129,14 +135,26 @@ func (d *deviceList) reports(parent context.Context, targets []deviceTarget, pre
 		}
 		group.Go(func() {
 			defer func() { <-slots }()
+			// Don't count a timeout against a device that received only
+			// the last fraction of the shared round's budget.
+			budget := time.Until(deadline)
 			results[i] = d.fetch(ctx, t.Address)
+			observed[i] = budget >= time.Second || results[i].Live != nil || results[i].Version != ""
 		})
 	}
 	group.Wait()
+	now := time.Now().UnixMilli()
+	record := d.events != nil && previous == nil && parent.Err() == nil
 	for i, t := range targets {
 		results[i].Address = t.Address.String()
 		results[i].Alias = t.Alias
 		results[i].Group = t.Group
+		if record && observed[i] {
+			d.events.observe(results[i], now)
+		}
+	}
+	if record {
+		d.events.flush(now)
 	}
 	return results
 }

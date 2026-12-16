@@ -150,6 +150,17 @@ func (d *deviceList) apply(r *http.Request, change deviceChange) (deviceView, in
 		d.at = time.Now()
 	}
 	d.targets, d.cached, d.revision = change.Devices, reports, rand.Text()
+	if d.events != nil {
+		// Don't record a verification from a rejected or cancelled edit.
+		d.events.setTargets(d.targets)
+		now := time.Now().UnixMilli()
+		for i, target := range d.targets {
+			if _, known := previous[target.Address]; !known {
+				d.events.observe(reports[i], now)
+			}
+		}
+		d.events.flush(now)
+	}
 	return d.view(r), 200, ""
 }
 

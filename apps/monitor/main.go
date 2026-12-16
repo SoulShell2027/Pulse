@@ -21,11 +21,12 @@ var ui embed.FS
 var version = "dev"
 
 var (
-	sensors = flag.Bool("sensors", true, "Enable additional hardware sensors")
-	noOpen  = flag.Bool("no-open", false, "Do not open a browser")
-	listen  = flag.String("listen", "127.0.0.1:9610", "HTTP bind address")
-	allow   = flag.String("allow", "", "Private IPv4 subnet allowed in addition to localhost")
-	data    = flag.String("data", "", "History directory")
+	sensors  = flag.Bool("sensors", true, "Enable additional hardware sensors")
+	noOpen   = flag.Bool("no-open", false, "Do not open a browser")
+	listen   = flag.String("listen", "127.0.0.1:9610", "HTTP bind address")
+	allow    = flag.String("allow", "", "Private IPv4 subnet allowed in addition to localhost")
+	discover = flag.Bool("discover", false, "Announce and receive Pulse ports on a matching private IPv4 LAN (requires -allow and LAN HTTP bind)")
+	data     = flag.String("data", "", "History directory")
 )
 
 func run(ctx context.Context, ready func()) error {
@@ -42,6 +43,10 @@ func run(ctx context.Context, ready func()) error {
 		return err
 	}
 	defer ln.Close()
+	if *discover {
+		stop := monitor.StartDiscovery(ctx, ln.Addr().(*net.TCPAddr).AddrPort())
+		defer stop()
+	}
 	failures := make(chan error, 1)
 	go func() { failures <- app.Serve(ln) }()
 	ready()
