@@ -30,6 +30,7 @@ type briefGPU struct {
 		Temp  *float64 `json:"temp,omitempty"`
 		Power *float64 `json:"power,omitempty"`
 		Used  *float64 `json:"vram,omitempty"`
+		Free  *float64 `json:"free,omitempty"`
 	} `json:"values"`
 }
 

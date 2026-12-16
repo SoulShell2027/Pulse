@@ -43,6 +43,7 @@ export type AppPanel = 'activity' | 'process' | 'access'
 export type Actions = {
   local: boolean
   stale: boolean
+  partial: boolean
   paused: boolean
   now: number
   checks: Record<string, Verification>
@@ -338,7 +339,11 @@ export function AppInspector({
           {!first ? (
             <>
               <p className="app-note">
-                {a.stale ? '采集已中断，正在等待更新。' : '本次采样未发现该入口，重新监听后可再次访问。'}
+                {a.stale
+                  ? '采集已中断，正在等待更新。'
+                  : a.partial
+                    ? '本次采集不完整，暂时无法确认监听状态。'
+                    : '本次采样未匹配到原入口。应用可能已停止监听，或更换了绑定地址。'}
               </p>
               {previousID && <Timeline id={previousID} paused={a.paused || a.stale} />}
             </>
@@ -492,6 +497,16 @@ export function AppHelp({ close }: { close: () => void }) {
         <p>
           「当前连接」表示浏览器正在访问此看板。仅在本机查看时，可从详情手动验证部分本机 Web
           入口。主机上的响应不代表其他设备也能访问。未验证的入口会明确标记。
+        </p>
+        <h3>需要关注</h3>
+        <p>
+          完整采样中未匹配到的收藏、最近一分钟主机检查未收到响应或收到 HTTP 5xx
+          的入口，以及有任务排队的应用。每个入口只计一次，排队不代表故障。点提示可查看对应的绑定或运行记录。
+        </p>
+        <h3>资源占用</h3>
+        <p>
+          概况按已采到的进程树读数分别取最高值，GPU
+          显示最忙引擎，显存显示专用显存合计。同一进程监听多个端口时只显示其中一个入口。
         </p>
       </div>
     </Dialog>

@@ -163,29 +163,17 @@ body:has(dialog[open]) .cooling-wheel {
   color: var(--muted);
   font-size: 0.72rem;
 }
-.sensor-pick .menu-item b,
-.sensor-readout dd {
+.sensor-pick .menu-item b {
   white-space: nowrap;
   font-weight: 570;
 }
-.sensor-readout h3 {
-  color: var(--ink);
-  margin: 20px 0 8px;
-  font-size: 0.95rem;
-  font-weight: 600;
-}
-.sensor-readout .categories {
-  margin-top: 14px;
-  gap: 4px;
-}
-.sensor-readout .categories button {
-  flex: 1 0 3.5rem;
-  padding: 8px 5px;
-  font-size: 0.82rem;
-}
-.sensor-readout .hardware-facts {
-  margin: 0;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+.sensor-browse.link {
+  min-height: 42px;
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+  width: 100%;
+  justify-content: space-between;
+  padding-top: 8px;
 }
 .board-readout {
   border-top: 1px solid var(--border);

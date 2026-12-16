@@ -1,6 +1,52 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { deviceChange, pastedAddress, validateDevice } from '../apps/web/src/deviceConfig.ts'
+import { hostRow, leadingHost, matchingHosts } from '../apps/web/src/fleet.ts'
+
+function row(alias, values, stale = false, cpu = 10) {
+  return hostRow(
+    {
+      alias,
+      address: '192.168.0.52:9610',
+      live: {
+        system: { name: 'Compute', cpu: 'Core Ultra', values: { cpu } },
+        gpus: values.map((v, index) => ({ name: 'RTX ' + index, index, values: v })),
+      },
+    },
+    false,
+    stale,
+  )
+}
+
+test('Compare available memory on individual GPUs independently of peak GPU load', () => {
+  const dual = row('渲染', [
+    { free: 10, gpu: 94 },
+    { free: 12, gpu: 18 },
+  ])
+  const more = row('工作站', [{ free: 17, gpu: 0 }])
+  const rows = [dual, more]
+  assert.equal(dual.largest.index, 1)
+  assert.equal(leadingHost(rows, 'free'), more)
+  assert.equal(leadingHost(rows, 'gpu'), dual)
+  assert.deepEqual(matchingHosts(rows, '', '16', 'free', false), [more])
+  assert.deepEqual(matchingHosts(rows, '渲染 RTX ultra .52', '12', 'default', false), [dual])
+  assert.deepEqual(matchingHosts(rows, '', '', 'free', false), [more, dual])
+  assert.deepEqual(rows, [dual, more])
+})
+
+test('Stale or missing readings cannot win a comparison, zero is a valid reading', () => {
+  const stale = row('old', [{ free: 90, gpu: 100 }], true, 96)
+  const absent = hostRow({ address: '192.168.0.53:9610' }, false, false)
+  const unknown = row('unknown', [{ vram: 4 }, { free: -2 }, { free: Infinity }], false, 23)
+  const zero = row('zero', [{ free: 0, gpu: 0 }], false, 0)
+  const rows = [stale, absent, unknown, zero]
+  assert.equal(leadingHost(rows, 'free'), zero)
+  assert.equal(leadingHost(rows, 'gpu'), zero)
+  assert.equal(leadingHost([stale, unknown], 'free'), undefined)
+  assert.deepEqual(matchingHosts(rows, '', '0', 'default', false), [zero])
+  assert.deepEqual(matchingHosts(rows, '', '', 'cpu', false), [unknown, zero, stale, absent])
+  assert.deepEqual(matchingHosts(rows, '', '', 'gpu', true), [stale, absent])
+})
 
 test('Paste a dashboard link or a plain address without accepting credentials or arbitrary paths', () => {
   const endpoint = { ip: '192.168.2.31', port: '9650' }

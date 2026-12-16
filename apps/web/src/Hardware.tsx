@@ -1,4 +1,4 @@
-import { useId, type CSSProperties, type ReactNode } from 'react'
+import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -30,6 +30,7 @@ import {
   type Sys,
 } from './model'
 import { Cooling, ProcessorMap, sensorState } from './Cooling'
+import { SensorWatch } from './SensorWatch'
 import { Rolling } from './Rolling'
 import type { View } from './Trends'
 import './hardware-details.css'
@@ -477,6 +478,7 @@ function SystemActivity({ sys }: { sys: Sys }) {
 }
 
 export function Hardware(view: View) {
+  const [browsing, browse] = useState(false)
   const { data, gpu } = view,
     sys = data.live.system
   const used = sys.total > 0 && sys.values.ram != null ? sys.values.ram / sys.total : undefined
@@ -485,6 +487,7 @@ export function Hardware(view: View) {
   return (
     <>
       <BoardExplorer {...view} />
+      <SensorWatch key={sys.name} sys={sys} now={data.live.time} browsing={browsing} browse={browse} />
       <div className={'instruments' + (!gpu ? ' single' : '')}>
         <section id="part-cpu" tabIndex={-1} className="panel instrument">
           <SectionTitle icon={Cpu} aside={<span>{sys.threads} 线程</span>}>
@@ -583,7 +586,7 @@ export function Hardware(view: View) {
             data.history.stats.cpuTemp ||
             data.history.stats.cpuPower) && <MetricStrip view={view} ids={['cpuTemp', 'cpuPower']} />}
           {!!boardTemps.length && <MetricStrip view={view} ids={boardTemps} />}
-          <Cooling view={view} />
+          <Cooling view={view} browse={() => browse(true)} />
         </section>
       </div>
       <SystemActivity sys={sys} />

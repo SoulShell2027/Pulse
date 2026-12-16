@@ -1,0 +1,58 @@
+.vitals .signal-trace {
+  pointer-events: none;
+  width: clamp(85px, 8.6vw, 126px);
+  color: #67efda;
+  opacity: 0.86;
+  transition: opacity 0.2s;
+}
+.vitals button:nth-child(2) .signal-trace {
+  color: #ffb2a0;
+}
+.vitals button:nth-child(3) .signal-trace {
+  color: #ffb975;
+}
+.vitals button:nth-child(4) .signal-trace {
+  color: #83f5b3;
+}
+.stage.is-expanded .signal-trace {
+  width: clamp(95px, 9vw, 162px);
+}
+.vitals button:hover .signal-trace {
+  opacity: 1;
+}
+.signal-bloom {
+  opacity: 0.2;
+  transform-origin: 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage:not(.frozen) .signal-bloom {
+    animation: signal-arrived 1.45s var(--ease);
+  }
+  @keyframes signal-arrived {
+    from {
+      transform: scale(0.65);
+      opacity: 0.75;
+    }
+    60% {
+      transform: scale(1.28);
+      opacity: 0.12;
+    }
+  }
+}
+@media (max-height: 500px) {
+  .stage.is-expanded .signal-trace {
+    display: none;
+  }
+}
+@media (min-width: 441px) and (max-width: 740px) and (min-height: 610px) {
+  .stage:not(.is-expanded) .vitals .signal-trace {
+    display: block;
+    width: min(74px, 90%);
+  }
+  .stage:not(.is-expanded) .vitals {
+    bottom: 4%;
+  }
+  .stage:not(.is-expanded) .vitals button {
+    gap: 5px;
+  }
+}

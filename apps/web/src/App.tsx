@@ -4,6 +4,7 @@ import {
   Sun,
   Moon,
   SlidersHorizontal,
+  Search,
   Pause,
   Play,
   RotateCcw,
@@ -49,6 +50,7 @@ import { HostInfo, Processes, Resources } from './Resources'
 import { Hardware } from './Hardware'
 import { Applications } from './Applications'
 import { Devices } from './Devices'
+import { QuickFind } from './QuickFind'
 import { Insights } from './Insights'
 
 const nav = [
@@ -226,6 +228,7 @@ export function App() {
   const [paused, pause] = useState(false)
   const [id, setID] = useState(0)
   const [detail, openDetail] = useState<Metric | 'host'>()
+  const [finding, find] = useState(false)
   const useRange = !['processes', 'apps', 'devices'].includes(page)
   const { data, error, retry, loading, displayedGPU } = useMonitor(
     useRange ? span : '5m',
@@ -246,11 +249,29 @@ export function App() {
   useEffect(() => {
     const sync = () => {
       setPage(currentPage())
+      find(false)
       openDetail(undefined)
       window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', sync)
     return () => window.removeEventListener('hashchange', sync)
+  }, [])
+  useEffect(() => {
+    const shortcut = (e: KeyboardEvent) => {
+      if (
+        !(e.ctrlKey || e.metaKey) ||
+        e.key.toLowerCase() !== 'k' ||
+        e.isComposing ||
+        e.altKey ||
+        e.shiftKey
+      )
+        return
+      if (document.querySelector('.is-expanded,dialog[open],.menu.glass')) return
+      e.preventDefault()
+      find(true)
+    }
+    document.addEventListener('keydown', shortcut)
+    return () => document.removeEventListener('keydown', shortcut)
   }, [])
   useEffect(() => {
     document.title = titles[page] + ' · Pulse ' + sceneName + (sys ? ' · ' + sys.name : '')
@@ -324,9 +345,18 @@ export function App() {
           <div className="tools">
             <div className={'status ' + (paused ? 'hold' : error || !data ? 'down' : '')} role="status">
               <i key={data?.live.time} />
-              {status}
+              <span>{status}</span>
             </div>
             <div className="tool-group">
+              <button
+                className="icon-button"
+                onClick={() => find(true)}
+                title="快速查找 · Ctrl / ⌘ K"
+                aria-label="快速查找"
+                aria-keyshortcuts="Control+k Meta+k"
+              >
+                <Search size={18} />
+              </button>
               <button
                 className="icon-button"
                 aria-label={paused ? '继续刷新' : '暂停刷新'}
@@ -500,6 +530,15 @@ export function App() {
           </>
         )}
       </main>
+      {finding && (
+        <QuickFind
+          data={data}
+          gpu={gpu}
+          pages={nav.map(([id, label, Icon]) => ({ id, Icon, title: titles[id], label }))}
+          close={() => find(false)}
+          detail={openDetail}
+        />
+      )}
     </Rhythm.Provider>
   )
 }

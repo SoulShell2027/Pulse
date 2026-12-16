@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useState, type CSSProperties } from 'react'
 import { Chart, Dialog, Glyph, Popover } from '@pulse/ui'
-import { Check, ChevronDown, ChevronRight, Maximize2, Minimize2, Info } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Maximize2, Minimize2, Info, ChartLine } from 'lucide-react'
 import { metrics, keys, value, fmt, sampleTime, type Data, type Metric, type GPU } from './model'
 import { HistoryBand } from './Band'
 import { Indicator } from './Indicator'
 import { Rolling } from './Rolling'
+import { HistoryCompare } from './HistoryCompare'
 
 export type View = { data: Data; gpu?: GPU; detail: (k: Metric) => void }
 type ReadProps = { k: Metric; data: Data; gpu?: GPU }
@@ -357,7 +358,8 @@ const groups: Record<string, Metric[]> = {
 export function History({ gpu, data, detail }: View) {
   const [category, filter] = useState('常用')
   const active = Object.keys(groups).filter((name) => groups[name].some((k) => data.history.stats[k]))
-  const currentGroup = active.includes(category) ? category : '常用'
+  const compare = category === '对比'
+  const currentGroup = compare || active.includes(category) ? category : (active[0] ?? '常用')
   const [cursor, select] = useState<{ owner: string; time: number | null }>({ owner: '', time: null })
   const set = useCallback(
     (owner: string, time: number | null) =>
@@ -371,52 +373,68 @@ export function History({ gpu, data, detail }: View) {
   const linked = { time: at, owner: cursor.owner, set }
   return (
     <>
-      <HistoryBand data={data} gpu={gpu} at={at} detail={detail} />
+      <HistoryBand
+        data={data}
+        gpu={gpu}
+        at={compare && data.history.step > 2000 ? (at ?? data.history.points.at(-1)?.t ?? null) : at}
+        detail={detail}
+      />
       <div className="categories" role="group" aria-label="指标分类">
-        {active.map((name) => (
+        {[...active, '对比'].map((name) => (
           <button
             key={name}
+            className={name === '对比' ? 'compare-tab' : undefined}
+            aria-label={name === '对比' ? '指标对比' : undefined}
             aria-pressed={currentGroup === name}
             onClick={() => {
               filter(name)
               select({ owner: '', time: null })
             }}
           >
+            {name === '对比' && <ChartLine size={16} />}
             {name}
           </button>
         ))}
       </div>
-      <section className="history-grid" data-inspecting={at != null}>
-        {groups[currentGroup]
-          .filter((k) => data.history.stats[k])
-          .map((k) => {
-            const { Icon, title, color } = metrics[k]
-            return (
-              <div className="panel history-card" key={k} style={{ '--accent': color } as CSSProperties}>
-                <div className="chart-heading">
-                  <div>
-                    <button className="picker" onClick={() => detail(k)}>
-                      <Glyph color={color}>
-                        <Icon size={18} />
-                      </Glyph>
-                      {title}
-                      <ChevronRight size={15} />
-                    </button>
-                    <Reading k={k} data={data} gpu={gpu} at={at} />
-                    {at != null && (
-                      <span className="sample-stamp">
-                        {sampleTime(at, data)}
-                        {data.history.step > 2000 ? ' 均值' : ''}
-                      </span>
-                    )}
+      {compare ? (
+        <HistoryCompare data={data} at={at} onSelect={(time) => set('compare', time)} />
+      ) : (
+        <section className="history-grid" data-inspecting={at != null}>
+          {groups[currentGroup]
+            .filter((k) => data.history.stats[k])
+            .map((k) => {
+              const { Icon, title, color } = metrics[k]
+              return (
+                <div
+                  className="panel history-card"
+                  key={k}
+                  style={{ '--accent': color } as CSSProperties}
+                >
+                  <div className="chart-heading">
+                    <div>
+                      <button className="picker" onClick={() => detail(k)}>
+                        <Glyph color={color}>
+                          <Icon size={18} />
+                        </Glyph>
+                        {title}
+                        <ChevronRight size={15} />
+                      </button>
+                      <Reading k={k} data={data} gpu={gpu} at={at} />
+                      {at != null && (
+                        <span className="sample-stamp">
+                          {sampleTime(at, data)}
+                          {data.history.step > 2000 ? ' 均值' : ''}
+                        </span>
+                      )}
+                    </div>
+                    <Stats k={k} data={data} />
                   </div>
-                  <Stats k={k} data={data} />
+                  <Trend k={k} data={data} linked={linked} />
                 </div>
-                <Trend k={k} data={data} linked={linked} />
-              </div>
-            )
-          })}
-      </section>
+              )
+            })}
+        </section>
+      )}
     </>
   )
 }

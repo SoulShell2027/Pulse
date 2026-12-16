@@ -287,6 +287,58 @@ export function recentCheck(
   const v = checks[verifyKey(row, protocol)]
   if (v && Math.abs(now - v.time) < 60000) return v
 }
+function recentProbe(row: Listener, protocol: Protocol, now: number) {
+  const p = row.runtime?.probe
+  if (p && row.app?.protocol === protocol && Math.abs(p.time - now) < 60000) return p
+}
+
+type Attention = { text: string; panel: 'access' | 'activity'; row?: Listener }
+type Observation = {
+  now: number
+  checks: Record<string, Verification>
+  stale: boolean
+  partial: boolean
+}
+
+// One reason per entry. Failure to observe is different from an observed
+// failed check. A queue is useful information, not proof of a fault.
+export function attentionFor(
+  entry: Group & { rank: number; protocol: Protocol },
+  sample: Observation,
+): Attention | undefined {
+  if (sample.stale) return
+  if (!entry.rows.length && entry.rank >= 0 && !sample.partial)
+    return { text: '本次未匹配到收藏入口', panel: 'activity' }
+  let queue: Attention | undefined
+  for (const row of entry.rows) {
+    if (row.current) continue
+    const probe = recentProbe(row, entry.protocol, sample.now)
+    const manual = recentCheck(row, entry.protocol, sample.checks, sample.now)
+    const check = manual ?? probe
+    if (!check) continue
+    const panel = manual ? 'access' : 'activity'
+    if (!check.code) return { row, text: '主机未收到响应', panel }
+    if (check.code >= 500 && check.code < 600) return { row, text: '主机收到 HTTP ' + check.code, panel }
+    const waiting = probe?.work?.queued
+    if (probe?.code === 200 && waiting && waiting > 0)
+      queue ??= { row, text: waiting + ' 项任务排队', panel: 'activity' }
+  }
+  return queue
+}
+
+// Compare measured values without adding shared processes across ports.
+export function resourceLeader<T extends Group>(entries: T[], field: 'cpu' | 'gpu' | 'vram') {
+  let leader: { entry: T; row: Listener; value: number } | undefined
+  for (const entry of entries) {
+    for (const row of entry.rows) {
+      const value = field === 'cpu' ? row.treeCpu : row.runtime?.[field]
+      if (value != null && Number.isFinite(value) && (!leader || value > leader.value))
+        leader = { entry, row, value }
+    }
+  }
+  return leader
+}
+
 export function outcome(
   row: Listener,
   protocol: Protocol,
@@ -295,8 +347,8 @@ export function outcome(
 ) {
   if (row.current) return '当前连接 · 本浏览器'
   const v = recentCheck(row, protocol, checks, now)
-  const p = row.runtime?.probe
-  if (!v && p && row.app?.protocol === protocol && Math.abs(p.time - now) < 60000)
+  const p = recentProbe(row, protocol, now)
+  if (!v && p)
     return p.code ? '主机 ' + p.code + ' · ' + Math.round(p.latencyMs) + ' ms' : '主机未收到响应'
   return v ? (v.code ? '主机响应 · ' + v.code : '主机未确认') : '未验证'
 }

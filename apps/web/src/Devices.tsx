@@ -4,6 +4,8 @@ import { version } from '../package.json'
 import { duration, fmt, percent, shortName, time, type Data } from './model'
 import { DeviceEditor, type DeviceSelection, type DeviceUpdate } from './DeviceEditor'
 import type { Fleet, Peer } from './deviceConfig'
+import { hostRow, matchingHosts, type DeviceOrder } from './fleet'
+import { CompareRow, FleetControls } from './FleetView'
 import { quantity } from './Hardware'
 import { Rolling } from './Rolling'
 import { useFeed } from './useFeed'
@@ -55,11 +57,13 @@ function Ring({ cpu, gpu, quiet }: { cpu?: number; gpu?: number; quiet: boolean 
 function Machine({
   peer,
   local = false,
+  stale,
   quiet,
   action,
 }: {
   peer: Peer
   local?: boolean
+  stale: boolean
   quiet: boolean
   action?: ReactNode
 }) {
@@ -67,13 +71,6 @@ function Machine({
   const s = live?.system,
     cpu = s?.values.cpu,
     cards = live?.gpus ?? []
-  const [stale, mark] = useState(false)
-  useEffect(() => {
-    if (!live || local || quiet) return
-    mark(false)
-    const timer = window.setTimeout(() => mark(true), 18000)
-    return () => window.clearTimeout(timer)
-  }, [live?.time, local, quiet])
   const online = !!s && !quiet && !stale
   const label = quiet
     ? '已暂停更新'
@@ -127,6 +124,9 @@ function Machine({
             {cards.map((g, i) => (
               <div key={i}>
                 <strong>{shortName(g.name)}</strong>
+                {g.values.free != null && (
+                  <span className="fleet-free">可用 {fmt(g.values.free, 2)} GiB</span>
+                )}
                 <span>
                   GPU {g.index} · {percent(g.values.gpu)} · {quantity(g.values.temp, '°C')} ·{' '}
                   {quantity(g.values.power, 'W')}
@@ -210,6 +210,59 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
   const peers = fleet?.devices ?? []
   const canManage = fleet?.canManage && !fleet.invalid && !error
   const name = data.live.system.name
+  const [query, filter] = useState('')
+  const [minimum, setMinimum] = useState('')
+  const [order, sort] = useState<DeviceOrder>('default')
+  const [missing, setMissing] = useState(false)
+  const [compact, toggle] = useState(() => {
+    try {
+      return localStorage.getItem('pulse.devices.layout') === 'list'
+    } catch {
+      return false
+    }
+  })
+  const [offset, move] = useState(0)
+  const [stale, mark] = useState(new Set<string>())
+  const seen = useRef(new Map<string, { sample: number; since: number }>())
+  useEffect(() => {
+    if (!fleet || error || paused || selection) return
+    const next = new Map<string, { sample: number; since: number }>()
+    const late = new Set<string>()
+    const now = performance.now()
+    for (const p of fleet.devices) {
+      if (!p.live) continue
+      const last = seen.current.get(p.address)
+      const record = last?.sample === p.live.time ? last : { sample: p.live.time, since: now }
+      next.set(p.address, record)
+      if (now - record.since >= 18000) late.add(p.address)
+    }
+    seen.current = next
+    mark(late)
+  }, [fleet, paused, error, selection])
+  const local = hostRow({ address: data.live.system.ip, live: data.live, version }, true, false)
+  const hosts = [local, ...peers.map((p) => hostRow(p, false, error || stale.has(p.address)))]
+  const matched = peers.length ? matchingHosts(hosts, query, minimum, order, missing) : hosts
+  const list = compact && !!peers.length
+  const step = list ? 32 : 12
+  const start = offset >= matched.length ? 0 : offset
+  const visible = matched.slice(start, start + step)
+
+  function resetFilters() {
+    filter('')
+    setMinimum('')
+    setMissing(false)
+    move(0)
+  }
+
+  function changeView(v: boolean) {
+    toggle(v)
+    move(0)
+    try {
+      localStorage.setItem('pulse.devices.layout', v ? 'list' : 'cards')
+    } catch {
+      /* session only */
+    }
+  }
 
   useEffect(() => {
     if (!message) return
@@ -222,6 +275,18 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
     if (!update) return
     replace(update.fleet)
     inform(update.message)
+    resetFilters()
+    if (update.address) {
+      const next = matchingHosts(
+        [local, ...update.fleet.devices.map((p) => hostRow(p, false, stale.has(p.address)))],
+        '',
+        '',
+        order,
+        false,
+      )
+      const i = next.findIndex((r) => r.peer.address === update.address)
+      if (i >= 0) move(Math.floor(i / step) * step)
+    }
     requestAnimationFrame(() => {
       // The old trigger can disappear after a first addition, address change or removal.
       const controls = grid.current?.querySelectorAll<HTMLButtonElement>('[data-manage]')
@@ -257,58 +322,127 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
           设备列表更新失败。其他主机的读数已暂停。
         </div>
       )}
-      <div className="fleet" ref={grid}>
-        <Machine
-          local
-          peer={{ address: data.live.system.ip, live: data.live, version }}
-          quiet={paused}
-          action={peers.length ? add : undefined}
-        />
-        {peers.map((p) => (
-          <Machine
-            peer={p}
-            key={p.address}
+      <div ref={grid}>
+        {!!peers.length && (
+          <FleetControls
+            rows={hosts}
             quiet={paused || error}
-            action={
-              canManage &&
-              fleet && (
-                <button
-                  className="action"
-                  data-manage={p.address}
-                  aria-label={'管理 ' + (p.alias || p.live?.system.name || p.address)}
-                  onClick={() => edit({ fleet, peer: p })}
-                >
-                  <PencilLine size={15} /> 管理
-                </button>
-              )
-            }
+            missing={missing}
+            setMissing={(v) => {
+              setMissing(v)
+              if (v) setMinimum('')
+              move(0)
+            }}
+            query={query}
+            filter={(v) => {
+              filter(v)
+              move(0)
+            }}
+            order={order}
+            sort={(v) => {
+              sort(v)
+              move(0)
+            }}
+            minimum={minimum}
+            setMinimum={(v) => {
+              setMinimum(v)
+              if (v) setMissing(false)
+              move(0)
+            }}
+            compact={compact}
+            toggle={changeView}
+            add={add}
           />
-        ))}
-        {!peers.length && (
-          <section className="panel instrument fleet-guide">
-            <Pairing />
-            <h2>{guide}</h2>
-            {error ? (
-              <p>连接恢复后会自动更新，请稍候。</p>
-            ) : fleet?.invalid ? (
-              <p>请在 {name} 上检查设备配置文件，修复后重启看板。原有内容已保留。</p>
+        )}
+        <div className={list ? 'panel fleet-list' : 'fleet'}>
+          {visible.map((row) => {
+            const p = row.peer
+            const action = !row.local && canManage && fleet && (
+              <button
+                className="action"
+                data-manage={p.address}
+                aria-label={'管理 ' + (p.alias || p.live?.system.name || p.address)}
+                onClick={() => edit({ fleet, peer: p })}
+              >
+                <PencilLine size={15} /> 管理
+              </button>
+            )
+            const quiet = paused || (!row.local && error)
+            return list ? (
+              <CompareRow key={p.address} row={row} quiet={quiet} action={action} />
             ) : (
-              fleet &&
-              (canManage ? (
-                <>
-                  <p>并排查看多台主机的负载、温度和功耗。</p>
-                  {add}
-                </>
+              <Machine
+                key={p.address}
+                local={row.local}
+                peer={p}
+                quiet={quiet}
+                stale={row.stale}
+                action={action}
+              />
+            )
+          })}
+          {!matched.length && (
+            <div className="fleet-no-results">
+              没有符合条件的设备{' '}
+              <button className="link" onClick={resetFilters}>
+                清除筛选
+              </button>
+            </div>
+          )}
+          {!peers.length && (
+            <section className="panel instrument fleet-guide">
+              <Pairing />
+              <h2>{guide}</h2>
+              {error ? (
+                <p>连接恢复后会自动更新，请稍候。</p>
+              ) : fleet?.invalid ? (
+                <p>请在 {name} 上检查设备配置文件，修复后重启看板。原有内容已保留。</p>
               ) : (
-                <p>当前为只读视图。请在 {name} 上打开本机 Pulse 看板，在「设备」页添加。</p>
-              ))
-            )}
-          </section>
+                fleet &&
+                (canManage ? (
+                  <>
+                    <p>并排查看多台主机的负载、温度和功耗。</p>
+                    {add}
+                  </>
+                ) : (
+                  <p>当前为只读视图。请在 {name} 上打开本机 Pulse 看板，在「设备」页添加。</p>
+                ))
+              )}
+            </section>
+          )}
+        </div>
+        {matched.length > step && (
+          <div className="fleet-pages">
+            <button
+              className="action"
+              disabled={!start}
+              onClick={() => {
+                move(start - step)
+                grid.current?.scrollIntoView()
+              }}
+            >
+              上一页
+            </button>
+            <span>
+              {start + 1}–{start + visible.length} / {matched.length} 台
+            </span>
+            <button
+              className="action"
+              disabled={start + step >= matched.length}
+              onClick={() => {
+                move(start + step)
+                grid.current?.scrollIntoView()
+              }}
+            >
+              下一页
+            </button>
+          </div>
         )}
       </div>
       <p className="instrument-note">
-        外圈显示最忙显卡的利用率，内圈显示 CPU
-        利用率。看板响应从当前主机测量，各设备按自己的采样时间显示。
+        {!list && '外圈显示最忙显卡的利用率，内圈显示 CPU 利用率。'}
+        {peers.length ? '可用显存按单张显卡比较，未更新的设备不参与排名。' : '看板响应从当前主机测量。'}
+        各设备按自己的采样时间显示。
         {!!peers.length && fleet && !canManage && !error && '请在 ' + name + ' 上打开本机看板管理设备。'}
       </p>
       {message && (

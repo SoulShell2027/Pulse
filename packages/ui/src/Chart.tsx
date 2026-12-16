@@ -16,6 +16,8 @@ type Props = {
   minScale?: number
   cap?: number
   fixed?: boolean
+  fitValues?: boolean
+  breakOnMissing?: boolean
   annotate?: boolean
   peak?: { t: number; y: number }
   format: (v: number) => string
@@ -63,6 +65,8 @@ export function Chart({
   minScale = 1,
   cap,
   fixed = false,
+  fitValues = false,
+  breakOnMissing = false,
   annotate = false,
   peak,
   format,
@@ -115,13 +119,24 @@ export function Chart({
     // Reserve the space above the curve for the peak label even at full load.
     top = mini ? 3 : annotate ? 2 * font + 14 : font
   const view = useMemo(() => {
-    const samples = data.filter((p): p is { t: number; y: number } => p.y != null && Number.isFinite(p.y))
+    const afterGap = new Set<number>()
+    const samples = data.filter((p, i): p is { t: number; y: number } => {
+      if (p.y == null || !Number.isFinite(p.y)) return false
+      if (breakOnMissing && i && !Number.isFinite(data[i - 1].y)) afterGap.add(p.t)
+      return true
+    })
     const ys = samples.map((d) => d.y),
-      mx = Math.max(peak?.y ?? 0, ...ys),
+      mx = Math.max(peak?.y ?? (fitValues ? (ys[0] ?? 0) : 0), ...ys),
       mn = Math.min(mx, ...ys)
     let bottom = 0,
       limit = Math.min(cap || Infinity, Math.max(minScale, nice(mx * 1.06)))
-    if (mini) {
+    if (fitValues) {
+      // Sensor channels can be signed and small changes are often meaningful.
+      const span = nice(Math.max(minScale, (mx - mn) * 1.35))
+      bottom = Math.round((mn + mx - span) / 2 / (span / 4)) * (span / 4)
+      if (mn >= 0) bottom = Math.max(0, bottom)
+      limit = bottom + span
+    } else if (mini) {
       const pad = Math.max((mx - mn) * 0.18, mx * 0.012, minScale * 0.075)
       bottom = Math.max(0, mn - pad * 1.75)
       limit = Math.max(bottom + pad * 3, mx + pad)
@@ -139,7 +154,7 @@ export function Chart({
     let gap: { start: number; end: number; x: number; width: number } | undefined
     let last = -1
     for (const p of pts) {
-      if (last === -1 || p.t - last > step * 2.3) {
+      if (last === -1 || p.t - last > step * 2.3 || afterGap.has(p.t)) {
         paths.push([])
         if (last !== -1 && (!gap || p.t - last > gap.end - gap.start)) {
           gap = { start: last, end: p.t, x: xAt(last), width: p.x - xAt(last) }
@@ -165,9 +180,27 @@ export function Chart({
         }
       }),
     }
-  }, [data, start, end, mini, step, width, base, left, top, minScale, cap, fixed, peak?.t, peak?.y])
+  }, [
+    data,
+    start,
+    end,
+    mini,
+    step,
+    width,
+    base,
+    left,
+    top,
+    minScale,
+    cap,
+    fixed,
+    fitValues,
+    breakOnMissing,
+    peak?.t,
+    peak?.y,
+  ])
   const { pts, paths, limit, bottom, gap, high } = view,
-    last = pts.at(-1)
+    last = pts.at(-1),
+    showLatest = !breakOnMissing || last?.t === data.at(-1)?.t
   // Anchor the scrubber to a sample time, even as the live window moves.
   const index =
     cursor == null
@@ -345,7 +378,7 @@ export function Chart({
               strokeLinejoin="round"
               strokeLinecap="round"
             />
-            {!d.single && i === paths.length - 1 && !selected && (
+            {showLatest && !d.single && i === paths.length - 1 && !selected && (
               <path
                 className="chart-current"
                 d={d.line}
@@ -359,7 +392,7 @@ export function Chart({
             {d.single && <circle cx={d.single.x} cy={d.single.top} r={2.5} fill={color} />}
           </g>
         ))}
-        {last && pts.length > 1 && !selected && pts[pts.length - 2].t >= last.t - step * 2.3 && (
+        {showLatest && last && !paths.at(-1)?.single && !selected && (
           <path
             className="chart-tip"
             key={last.t}
@@ -371,7 +404,7 @@ export function Chart({
             strokeWidth={mini ? 2.2 : 3.1}
           />
         )}
-        {last && cursor == null && !mini && (
+        {showLatest && last && cursor == null && !mini && (
           <g>
             <circle
               className="live-echo"

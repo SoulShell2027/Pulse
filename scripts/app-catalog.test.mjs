@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   addressFor,
   appSearch,
+  attentionFor,
   defaults,
   groupListeners,
   hostAppFor,
@@ -10,6 +11,7 @@ import {
   outcome,
   protocolFor,
   readSettings,
+  resourceLeader,
   socket,
   toggleFavorite,
   verifyKey,
@@ -314,6 +316,68 @@ test('host results expire and cannot verify a different protocol or override a m
   )
   delete probe.code
   assert.equal(outcome(r, 'http', {}, 2000), '主机未收到响应')
+})
+
+const observation = { now: 120000, checks: {}, stale: false, partial: false }
+const entry = (...rows) => ({ ...card(), rows, rank: 0, protocol: 'http' })
+const monitored = (probe, address = '0.0.0.0') =>
+  row({
+    address,
+    app: { name: 'Renderer', protocol: 'http', monitor: 'metrics' },
+    runtime: { id: 'binding', probe: { time: observation.now, ...probe } },
+  })
+
+test('only a complete, fresh inventory can flag an unmatched favorite', () => {
+  assert.equal(attentionFor(entry(), observation).text, '本次未匹配到收藏入口')
+  assert.equal(attentionFor(entry(), { ...observation, partial: true }), undefined)
+  assert.equal(attentionFor(entry(), { ...observation, stale: true }), undefined)
+  assert.equal(attentionFor({ ...entry(), rank: -1 }, observation), undefined)
+})
+
+test('attention distinguishes an actual failed check from missing or outdated data', () => {
+  for (const listener of [
+    row(),
+    monitored({ time: 60000 }),
+    monitored({ code: 405 }),
+    monitored({ code: 200, work: { queued: 0 } }),
+  ])
+    assert.equal(attentionFor(entry(listener), observation), undefined)
+  const r = monitored({ code: 503 })
+  assert.equal(attentionFor(entry(r), observation).text, '主机收到 HTTP 503')
+  assert.equal(attentionFor(entry(r), { ...observation, stale: true }), undefined)
+  assert.equal(attentionFor({ ...entry(r), protocol: 'https' }, observation), undefined)
+  const manual = { ...r, check: 'local' }
+  const again = (code) =>
+    attentionFor(entry(manual), {
+      ...observation,
+      checks: { [verifyKey(manual, 'http')]: { time: observation.now, code } },
+    })
+  assert.equal(again(200), undefined)
+  assert.equal(again(502).panel, 'access')
+  assert.equal(again().text, '主机未收到响应')
+})
+
+test('one affected binding per entry, prioritizing failed probes over queued work', () => {
+  const queued = monitored({ code: 200, work: { queued: 2 } })
+  const r = monitored({}, '::')
+  assert.equal(attentionFor(entry(queued), observation).text, '2 项任务排队')
+  for (const e of [entry(queued, r), entry(r, queued)]) {
+    const signal = attentionFor(e, observation)
+    assert.equal(signal.row, r)
+    assert.equal(signal.panel, 'activity')
+    assert.equal(signal.text, '主机未收到响应')
+  }
+})
+
+test('resource leaders use measured tree values without adding shared bindings', () => {
+  const shared = row({ treeCpu: 4, cpu: 3, runtime: { gpu: 60, vram: 0 } })
+  const child = row({ treeCpu: 7, cpu: 1, runtime: { gpu: 33 } })
+  const a = entry(shared, { ...shared, address: '::' })
+  const b = entry(child)
+  assert.equal(resourceLeader([a, b], 'cpu').entry, b)
+  assert.equal(resourceLeader([a, b], 'gpu').entry, a)
+  assert.equal(resourceLeader([a, b], 'vram').value, 0)
+  assert.equal(resourceLeader([b], 'vram'), undefined)
 })
 
 test('format numeric launch targets including IPv6 and preserve raw TCP socket syntax', () => {

@@ -7,6 +7,7 @@ import { Rolling } from '../Rolling'
 import type { mountScene, Signal } from './engine'
 import { Rhythm } from '../Rhythm'
 import { edition, sceneName } from './edition'
+import { SignalTrace } from './SignalTrace'
 
 type Props = View & { paused: boolean; error: boolean; onPause: () => void; onHost: () => void }
 
@@ -242,6 +243,7 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Pro
                 <Rolling text={value(k, reading)} />
                 {reading != null && <small>{m.unit}</small>}
               </strong>
+              <SignalTrace data={data} metric={k} />
             </button>
           )
         })}

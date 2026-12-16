@@ -16,6 +16,7 @@ import {
   RefreshCw,
   Globe,
   Activity,
+  CircleAlert,
 } from 'lucide-react'
 import { Popover } from '@pulse/ui'
 import { memory, percent, time, type Data } from './model'
@@ -33,6 +34,7 @@ import {
 } from './AppInspector'
 import {
   appSearch,
+  attentionFor,
   groupListeners,
   hostAppFor,
   toggleFavorite,
@@ -41,6 +43,7 @@ import {
   defaults,
   orderNames,
   protocolFor,
+  resourceLeader,
   scopeNames,
   verifyKey,
   webRank,
@@ -55,10 +58,11 @@ import {
 } from './appCatalog'
 import './applications.css'
 import { StoppedApps } from './AppActivity'
+import { Rolling } from './Rolling'
 
 type Props = { data: Data; paused: boolean; offline: boolean }
 const scopes: Scope[] = ['loopback', 'interface', 'all']
-type Filter = 'any' | 'web' | 'stars' | Scope
+type Filter = 'any' | 'web' | 'stars' | 'attention' | Scope
 
 function useInventory(paused: boolean) {
   const [sample, show] = useState<AppSample>()
@@ -119,21 +123,66 @@ function makeEntry(f: Favorite, rows: Listener[], settings: Settings): Entry {
   }
 }
 
+const resources = { cpu: 'CPU', gpu: 'GPU', vram: '显存' } as const
+function ResourceLeaders({ entries, a }: { entries: Entry[]; a: Actions }) {
+  const stats = (Object.keys(resources) as (keyof typeof resources)[]).map((field) => ({
+    field,
+    leader: resourceLeader(entries, field),
+  }))
+  if (!stats.some((s) => s.leader)) return null
+  return (
+    <div className="app-leaders" role="group" aria-label="应用进程树最高占用">
+      {stats.map(({ field, leader }) => {
+        const active = leader && leader.value > 0 ? leader : undefined
+        const title = resources[field] + ' 最高'
+        const reading = !leader
+          ? '—'
+          : field === 'vram'
+            ? memory(leader.value)
+            : active && active.value < 0.1
+              ? '<0.1%'
+              : percent(leader.value)
+        const text = active
+          ? active.entry.name + ' · ' + active.entry.port
+          : leader
+            ? '未见占用'
+            : '暂无读数'
+        return (
+          <button
+            key={field}
+            title={title + ' · ' + text}
+            disabled={!active}
+            onClick={() => active && a.inspect(active.entry, active.row, 'process')}
+          >
+            <span>{title}</span>
+            <strong>{a.stale || a.paused ? reading : <Rolling text={reading} />}</strong>
+            <small>
+              {text}
+              {active && <ChevronRight size={13} />}
+            </small>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 function Overview({
   sample,
-  total,
+  entries,
   filter,
   choose,
   help,
-  stale,
+  a,
 }: {
   sample: AppSample
-  total: number
+  entries: Entry[]
   filter: Filter
   choose: (f: Filter) => void
   help: () => void
-  stale: boolean
+  a: Actions
 }) {
+  const stale = a.stale || a.paused
   const uid = useId(),
     count = sample.listeners.length
   const pids = new Set(sample.listeners.map((r) => r.pid).filter(Boolean)).size
@@ -197,7 +246,7 @@ function Overview({
         <AppWindow className="app-orbit-icon" size={25} aria-hidden />
         <div>
           <span className="app-kicker">应用入口</span>
-          <strong>{total}</strong>
+          <strong>{entries.length}</strong>
           <p>
             {pids} 个进程 · {count} 条 TCP 绑定
           </p>
@@ -229,10 +278,12 @@ function Overview({
           ))}
         </div>
       </div>
+      <ResourceLeaders entries={entries} a={a} />
     </section>
   )
 }
 function Card({ e, a }: { e: Entry; a: Actions }) {
+  const notice = attentionFor(e, a)
   const row = e.rows[0],
     online = !!row
   const color = appIcons[e.icon].top
@@ -251,7 +302,7 @@ function Card({ e, a }: { e: Entry; a: Actions }) {
           <span>
             <strong>{e.name}</strong>
             <small>
-              {online ? protocolName(e, row, a) : '未监听'} <i /> {e.port}
+              {online ? protocolName(e, row, a) : notice ? '未匹配' : '待确认'} <i /> {e.port}
             </small>
           </span>
         </button>
@@ -283,18 +334,24 @@ function Card({ e, a }: { e: Entry; a: Actions }) {
             </button>
           )}
           <div className="app-card-footer">
-            <button className="app-routing" onClick={() => a.inspect(e, undefined, 'access')}>
+            <button
+              className="app-routing"
+              title={notice?.row && notice.row.address + ' · ' + notice.text}
+              onClick={() => a.inspect(e, notice?.row, notice?.panel ?? 'access')}
+            >
               <span className="app-scope" data-scope={row.scope}>
                 {scopeNames[row.scope]} {e.rows.length > 1 ? ' · ' + e.rows.length + ' 绑定' : ''}
               </span>
-              <span>{webStatus(e, row, a)}</span>
+              <span className={notice && 'app-notice'}>{notice?.text ?? webStatus(e, row, a)}</span>
             </button>
             <Launch row={row} e={e} a={a} />
           </div>
         </>
       ) : (
         <div className="app-card-footer">
-          <span className="app-note">{a.stale ? '等待刷新' : '本次采样未发现该入口'}</span>
+          <span className={notice ? 'app-notice' : 'app-note'}>
+            {notice?.text ?? (a.stale ? '等待刷新' : '采样不完整')}
+          </span>
           <button className="app-more" onClick={() => a.inspect(e)}>
             详情
           </button>
@@ -311,38 +368,47 @@ function Bindings({ rows, a }: { rows: { e: Entry; r: Listener }[]; a: Actions }
         <span>应用 / 进程</span>
         <span>端口 / 协议</span>
         <span>绑定地址 / 范围</span>
-        <span>访问状态</span>
+        <span>检查与任务</span>
         <span>操作</span>
       </div>
-      {rows.map(({ e, r }) => (
-        <div className="app-line" key={e.key + r.address}>
-          <button className="app-identity" onClick={() => a.inspect(e, r)}>
-            <AppIcon name={e.icon} size={36} />
-            <span>
-              <strong>{e.name}</strong>
-              <small>
-                {e.process || '未知进程'} · {r.pid || '—'}
+      {rows.map(({ e, r }) => {
+        const notice = attentionFor({ ...e, rows: [r] }, a)
+        return (
+          <div className="app-line" key={e.key + r.address}>
+            <button className="app-identity" onClick={() => a.inspect(e, r)}>
+              <AppIcon name={e.icon} size={36} />
+              <span>
+                <strong>{e.name}</strong>
+                <small>
+                  {e.process || '未知进程'} · {r.pid || '—'}
+                </small>
+              </span>
+            </button>
+            <button className="app-port" onClick={() => a.inspect(e, r, 'access')}>
+              <strong>{r.port}</strong>
+              <small>{protocolName(e, r, a)}</small>
+            </button>
+            <button className="app-bind" onClick={() => a.inspect(e, r, 'access')}>
+              <span>{r.address}</span>
+              <small className="app-scope" data-scope={r.scope}>
+                {scopeNames[r.scope]}
+                {r.adapter ? ' · ' + r.adapter : ''}
               </small>
-            </span>
-          </button>
-          <button className="app-port" onClick={() => a.inspect(e, r, 'access')}>
-            <strong>{r.port}</strong>
-            <small>{protocolName(e, r, a)}</small>
-          </button>
-          <button className="app-bind" onClick={() => a.inspect(e, r, 'access')}>
-            <span>{r.address}</span>
-            <small className="app-scope" data-scope={r.scope}>
-              {scopeNames[r.scope]}
-              {r.adapter ? ' · ' + r.adapter : ''}
-            </small>
-          </button>
-          <span className="app-row-state">{webStatus(e, r, a)}</span>
-          <div className="app-line-actions">
-            <FavoriteButton e={e} a={a} />
-            <Launch small row={r} e={e} a={a} />
+            </button>
+            {notice ? (
+              <button className="app-row-state app-notice" onClick={() => a.inspect(e, r, notice.panel)}>
+                {notice.text} <ChevronRight size={14} />
+              </button>
+            ) : (
+              <span className="app-row-state">{webStatus(e, r, a)}</span>
+            )}
+            <div className="app-line-actions">
+              <FavoriteButton e={e} a={a} />
+              <Launch small row={r} e={e} a={a} />
+            </div>
           </div>
-        </div>
-      ))}
+        )
+      })}
     </div>
   )
 }
@@ -404,6 +470,7 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
   const local = !!sample?.local && localBrowser()
   const actions: Actions = {
     local,
+    partial: !!sample?.partial,
     now: sample?.time ?? 0,
     stale,
     paused,
@@ -516,7 +583,13 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
     selected && (active.get(selected.entry.key) ?? makeEntry(selected.entry, [], settings))
   const term = query.trim().toLowerCase()
   const matchesSearch = appSearch(term)
+  const needsAttention = (e: Entry, r?: Listener) =>
+    !!attentionFor(r ? { ...e, rows: [r] } : e, actions) && matchesSearch(e, r)
+  const attentionCount = [...entries, ...favorite.filter((e) => !e.rows.length)].filter((e) =>
+    e.rows.length ? e.rows.some((r) => needsAttention(e, r)) : needsAttention(e),
+  ).length
   const matches = (e: Entry, r?: Listener) => {
+    if (filter === 'attention') return needsAttention(e, r)
     if ((filter === 'stars' && e.rank < 0) || (filter === 'web' && e.protocol === 'tcp')) return false
     if (filter !== 'any' && filter !== 'web' && filter !== 'stars' && filter !== r?.scope) return false
     return matchesSearch(e, r)
@@ -541,8 +614,10 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
     }
     return x.port - y.port || x.name.localeCompare(y.name, 'zh-CN')
   }
-  const pinned = favorite.flatMap(visible)
   const list = mode === 'list'
+  const pinned = favorite
+    .flatMap(visible)
+    .filter((e) => !list || (filter === 'attention' && !e.rows.length))
   const all = entries
     .filter((e) => list || e.rank < 0)
     .flatMap(visible)
@@ -560,11 +635,11 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
     <>
       <Overview
         sample={sample}
-        total={entries.length}
+        entries={entries}
         filter={filter}
         choose={choose}
         help={() => explain(true)}
-        stale={stale || paused}
+        a={actions}
       />
       {!!sample.stopped?.length && <StoppedApps rows={sample.stopped} paused={paused || stale} />}
       {error && (
@@ -588,6 +663,14 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
           </button>
           <button aria-pressed={filter === 'stars'} onClick={() => choose('stars')}>
             <Star size={15} /> 收藏
+          </button>
+          <button
+            className="app-attention"
+            aria-pressed={filter === 'attention'}
+            data-active={attentionCount > 0 || undefined}
+            onClick={() => choose(filter === 'attention' ? 'any' : 'attention')}
+          >
+            <CircleAlert size={15} /> 需关注 <b>{stale ? '—' : attentionCount}</b>
           </button>
           {scopes.map(
             (k) =>
@@ -674,7 +757,7 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
           </div>
         </div>
       </div>
-      {!list && pinned.length > 0 && (
+      {pinned.length > 0 && (
         <section className="app-section">
           <div className="app-section-header">
             <h2>
@@ -689,11 +772,18 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
           </div>
         </section>
       )}
-      {(total > 0 || list || !pinned.length) && (
+      {(total > 0 || !pinned.length) && (
         <section className="app-section">
           <div className="app-section-header" ref={header}>
             <h2>
-              {list ? '监听列表' : pinned.length ? '其他运行中应用' : '正在运行'} <small>{total}</small>
+              {list
+                ? '监听列表'
+                : filter === 'attention'
+                  ? '需关注的应用'
+                  : pinned.length
+                    ? '其他运行中应用'
+                    : '正在运行'}{' '}
+              <small>{total}</small>
             </h2>
             <button
               disabled={paused || offline}
@@ -719,14 +809,21 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
             <div className="panel app-empty">
               <FolderSearch size={34} />
               <h2>
-                {term
-                  ? '没有匹配的应用'
-                  : filter === 'stars'
-                    ? '暂无匹配的收藏'
-                    : !entries.length
-                      ? '未发现 TCP 监听'
-                      : '当前筛选下没有应用'}
+                {filter === 'attention' && !term
+                  ? stale
+                    ? '等待应用清单恢复'
+                    : '本次采样没有需关注的入口'
+                  : term
+                    ? '没有匹配的应用'
+                    : filter === 'stars'
+                      ? '暂无匹配的收藏'
+                      : !entries.length
+                        ? '未发现 TCP 监听'
+                        : '当前筛选下没有应用'}
               </h2>
+              {filter === 'attention' && !term && !stale && (
+                <p>仅提示未匹配的收藏、主机检查无响应或返回 HTTP 5xx，以及有任务排队的入口。</p>
+              )}
               {filter === 'stars' && (
                 <p>
                   {list

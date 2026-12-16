@@ -45,7 +45,7 @@ func TestPeerSummary(t *testing.T) {
 		case "/api/health":
 			w.Write([]byte(`{"app":"pulse","version":"4.2.4"}`))
 		case "/api/snapshot?range=5m&gpu=0":
-			w.Write([]byte(`{"live":{"time":100,"system":{"name":"peer","values":{"cpu":0},"adapters":["private"]},"gpus":[{"index":1,"name":"GPU","values":{"gpu":25,"vram":3}}],"processes":[{"name":"private.exe"}]},"history":{"points":["private"]}}`))
+			w.Write([]byte(`{"live":{"time":100,"system":{"name":"peer","values":{"cpu":0},"adapters":["private"]},"gpus":[{"index":1,"name":"GPU","values":{"gpu":25,"vram":3,"free":4}}],"processes":[{"name":"private.exe"}]},"history":{"points":["private"]}}`))
 		default:
 			t.Errorf("unexpected path %s", r.URL)
 		}
@@ -62,6 +62,9 @@ func TestPeerSummary(t *testing.T) {
 		var res struct{ Devices []deviceReport }
 		if w.Code != 200 || strings.Contains(w.Body.String(), "private") || json.Unmarshal(w.Body.Bytes(), &res) != nil || len(res.Devices) != 1 || res.Devices[0].Live == nil || *res.Devices[0].Live.System.Values.CPU != 0 || *res.Devices[0].Live.GPUs[0].Values.Load != 25 {
 			t.Fatal(w.Body)
+		}
+		if free := res.Devices[0].Live.GPUs[0].Values.Free; free == nil || *free != 4 {
+			t.Fatalf("incorrect available VRAM in peer summary: %s", w.Body)
 		}
 	}
 	w := httptest.NewRecorder()

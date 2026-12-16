@@ -10,8 +10,8 @@ import './cooling.css'
 const clamp = (x: number) => Math.max(0, Math.min(1, x))
 const byName = new Intl.Collator('zh-CN', { numeric: true }).compare
 const sensorKey = (s: Sensor) => s.id || [s.device, s.name, s.unit].join('/')
-const digits = (unit: string) => (unit === 'V' ? 3 : unit === 'RPM' ? 0 : 1)
-const reading = (s: Sensor) => fmt(s.value, digits(s.unit)) + ' ' + s.unit
+export const digits = (unit: string) => (unit === 'V' ? 3 : unit === 'RPM' ? 0 : 1)
+export const reading = (s: Sensor) => fmt(s.value, digits(s.unit)) + ' ' + s.unit
 const heat = (celsius: number) => clamp((celsius - 70) / 16)
 const sensorTitles: Record<string, string> = {
   'GPU Memory Junction': '显存结温',
@@ -29,7 +29,7 @@ const sensorTitles: Record<string, string> = {
   'CPU Fan': 'CPU 风扇',
   'AIO Pump': '水冷泵',
 }
-const unitTitles: Record<string, string> = {
+export const unitTitles: Record<string, string> = {
   '°C': '温度',
   MHz: '频率',
   RPM: '转速',
@@ -37,7 +37,7 @@ const unitTitles: Record<string, string> = {
   W: '功耗',
   'L/h': '流量',
 }
-function title(s: Sensor) {
+export function title(s: Sensor) {
   return sensorCaption(s, translatedName(s))
 }
 function translatedName(s: Sensor) {
@@ -171,8 +171,13 @@ export function ProcessorMap({ sys }: { sys: Sys }) {
   )
 }
 
+export function sensorSource(sys: Sys) {
+  if (sys.sensorSource === 'wmi') return 'WMI'
+  if (sys.sensorSource === 'integrated') return sys.sensorWMI ? '内置采集 + WMI' : '内置采集'
+}
+
 export function sensorState(sys: Sys) {
-  const source = sys.sensorSource === 'wmi' ? 'WMI' : sys.sensorWMI ? '内置采集 + WMI' : '内置采集'
+  const source = sensorSource(sys) ?? '扩展传感器'
   switch (sys.sensorStatus) {
     case 'ok': {
       const total = sys.sensors?.length ?? 0
@@ -362,56 +367,6 @@ function SensorPicker({
   )
 }
 
-function SensorGroups({ sensors }: { sensors: Sensor[] }) {
-  const [selected, setUnit] = useState('°C')
-  const units = Object.keys(unitTitles).filter((unit) => sensors.some((s) => s.unit === unit))
-  const filter = sensors.length > 8 && units.length > 1
-  const active = units.includes(selected) ? selected : units[0]
-  const groups = new Map<string, Sensor[]>()
-  for (const s of sensors) {
-    if (filter && s.unit !== active) continue
-    const device = s.device || s.id?.split('/').slice(1, 3).join(' ') || '其他传感器'
-    if (!groups.has(device)) groups.set(device, [])
-    groups.get(device)!.push(s)
-  }
-  const list = (
-    <div className="sensor-readout">
-      {filter && (
-        <div className="categories" role="group" aria-label="传感器类型">
-          {units.map((unit) => (
-            <button key={unit} aria-pressed={active === unit} onClick={() => setUnit(unit)}>
-              {unitTitles[unit]}
-            </button>
-          ))}
-        </div>
-      )}
-      {Array.from(groups, ([device, items]) => (
-        <div key={device}>
-          <h3>{device}</h3>
-          <dl className="hardware-facts">
-            {items
-              .sort((a, b) => byName(a.unit, b.unit) || byName(a.name, b.name))
-              .map((s) => (
-                <div key={sensorKey(s)}>
-                  <dt title={s.name}>{title(s)}</dt>
-                  <dd>{reading(s)}</dd>
-                </div>
-              ))}
-          </dl>
-        </div>
-      ))}
-    </div>
-  )
-  return sensors.length <= 8 ? (
-    list
-  ) : (
-    <details className="readout">
-      <summary>扩展传感器 · {sensors.length} 项</summary>
-      {list}
-    </details>
-  )
-}
-
 function BoardReadout({ sys }: { sys: Sys }) {
   const [open, setOpen] = useState(false)
   const [unit, setUnit] = useState('°C')
@@ -505,7 +460,7 @@ function PowerShare({ cpu, gpu, index }: { cpu: number; gpu: number; index: numb
   )
 }
 
-export function Cooling({ view }: { view: View }) {
+export function Cooling({ view, browse }: { view: View; browse: () => void }) {
   const {
     gpu,
     data: {
@@ -581,7 +536,11 @@ export function Cooling({ view }: { view: View }) {
         <PowerShare cpu={sys.values.cpuPower} gpu={gpu.values.power} index={gpu.index} />
       )}
       <BoardReadout sys={sys} />
-      {sensors.length > 0 && <SensorGroups sensors={sensors} />}
+      {sensors.length > 0 && (
+        <button className="link sensor-browse" aria-haspopup="dialog" onClick={browse}>
+          扩展传感器 · {sensors.length} 项 <ChevronRight size={15} aria-hidden />
+        </button>
+      )}
       {sys.sensorStatus === 'limited' || sys.sensorStatus === 'unavailable' ? (
         <p className="instrument-note">
           CPU 和主板读数取决于硬件支持、驱动和采集权限。本机预览可用 Start-Enhanced.cmd 启动增强采集。

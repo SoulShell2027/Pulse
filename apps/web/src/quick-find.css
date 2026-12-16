@@ -1,0 +1,78 @@
+.quick-find {
+  color: var(--ink);
+}
+.quick-find label,
+.quick-find [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 0 14px;
+  min-height: 44px;
+  border-radius: 14px;
+  text-align: left;
+}
+.quick-find label {
+  color: var(--aqua);
+  background: var(--well);
+  margin: 2px 0 12px;
+  min-height: 48px;
+}
+.quick-find label:focus-within {
+  outline: 2px solid var(--aqua);
+}
+.quick-find input {
+  color: var(--ink);
+  min-width: 0;
+  flex: 1;
+  outline: none;
+  font-size: 1rem;
+}
+.quick-find [role='listbox'] {
+  max-height: min(44dvh, 396px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.quick-find [role='option'][aria-selected='true'] {
+  background: color-mix(in srgb, var(--aqua) 11%, transparent);
+}
+.quick-find [role='option']:hover {
+  background: var(--switch);
+}
+.quick-find small {
+  color: var(--secondary);
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 0.83rem;
+}
+.quick-find [role='option'] svg:last-child {
+  color: var(--muted);
+}
+.quick-find p {
+  padding: 28px 4px;
+  text-align: center;
+  color: var(--secondary);
+}
+@media (max-width: 900px) and (min-width: 741px), (max-width: 470px) {
+  .tools .status span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (max-width: 385px) {
+  .bar .tools {
+    gap: 6px;
+  }
+  .bar .brand .logo > span:last-child:not(:first-child) {
+    display: none;
+  }
+  .bar .brand .menu {
+    left: -40px;
+  }
+}

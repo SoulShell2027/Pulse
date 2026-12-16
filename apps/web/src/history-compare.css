@@ -1,0 +1,210 @@
+.categories .compare-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--aqua);
+  background: color-mix(in srgb, var(--aqua) 8%, transparent);
+}
+@media (min-width: 501px) {
+  .categories .compare-tab {
+    margin-left: auto;
+  }
+}
+.history-compare,
+.compare-empty {
+  padding: var(--inset);
+}
+.history-compare[data-inspecting='true']::before {
+  animation-play-state: paused;
+}
+.compare-head {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.compare-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  justify-items: start;
+  align-content: start;
+}
+.compare-slot:last-child {
+  text-align: right;
+  justify-items: end;
+}
+.compare-slot .picker,
+.compare-slot .pop {
+  max-width: 100%;
+  min-width: 0;
+}
+.compare-slot .picker {
+  gap: 6px;
+  padding-block: 4px;
+}
+.compare-slot .picker span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.compare-slot .picker i {
+  flex: none;
+  width: 20px;
+  border-top: 3px solid var(--series);
+}
+.compare-slot:last-child .picker i {
+  border-top-style: dashed;
+}
+.compare-slot strong {
+  font-size: clamp(1.5rem, 3vw, 2.2rem);
+  font-weight: 640;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.compare-peak,
+.compare-time button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 0.83rem;
+  color: var(--secondary);
+  min-height: 32px;
+}
+.compare-peak {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.compare-peak svg {
+  flex: none;
+  color: var(--series);
+}
+.compare-peak:hover {
+  color: var(--link);
+}
+.compare-stage {
+  margin: 21px 0 16px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  height: clamp(180px, 23vw, 252px);
+  gap: 12px;
+}
+.compare-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 0.77rem;
+  margin-block: -0.7em;
+  color: color-mix(in srgb, var(--series) 58%, var(--ink));
+}
+.compare-stage[data-shared='true'] .compare-scale {
+  color: var(--secondary);
+}
+.compare-scale:nth-child(2) {
+  text-align: right;
+  grid-column: 3;
+}
+.compare-plot {
+  position: relative;
+  grid-area: 1/2;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y pinch-zoom;
+}
+.compare-plot svg {
+  display: block;
+  overflow: visible;
+  position: absolute;
+  inset: 0;
+}
+.compare-cursor {
+  position: absolute;
+  height: 100%;
+  top: 0;
+  border-left: 1px dashed color-mix(in srgb, var(--ink) 40%, transparent);
+  pointer-events: none;
+}
+.compare-cursor i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  position: absolute;
+  border: 2px solid var(--panel);
+  transform: translate(-50%, -50%);
+}
+.compare-cursor i + i {
+  border-radius: 3px;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.compare-time {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.compare-time span:last-child {
+  text-align: right;
+}
+.compare-time button {
+  background: var(--switch);
+  border-radius: 99px;
+  padding: 4px 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.compare-time button:disabled {
+  opacity: 1;
+  color: var(--secondary);
+}
+.compare-note {
+  font-size: 0.85rem;
+  color: var(--secondary);
+  margin-top: 12px;
+  text-align: center;
+  text-wrap: balance;
+}
+@container (max-width:36rem) {
+  .compare-slot .picker {
+    font-size: 0.89rem;
+    gap: 4px;
+  }
+  .compare-slot .picker i {
+    width: 14px;
+  }
+  .compare-slot strong {
+    font-size: 1.17rem;
+  }
+  .compare-stage {
+    gap: 7px;
+  }
+  .compare-time {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .compare-time button {
+    grid-row: 2;
+    grid-column: span 2;
+    justify-self: center;
+  }
+  .compare-peak,
+  .compare-time {
+    font-size: 0.775rem;
+  }
+}
+@media (forced-colors: active) {
+  .compare-plot polyline {
+    stroke: CanvasText;
+  }
+  .compare-plot line {
+    stroke: GrayText;
+  }
+  .compare-cursor i {
+    border: 2px solid CanvasText;
+  }
+}
