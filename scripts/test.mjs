@@ -18,6 +18,8 @@ run(process.execPath, [
   'scripts/space-order.test.mjs',
   'scripts/history-compare.test.mjs',
   'scripts/scene-plan.test.mjs',
+  'scripts/scene-views.test.mjs',
+  'scripts/hardware-profile.test.mjs',
   'scripts/sensor-display.test.mjs',
   'scripts/tower.test.mjs',
 ])

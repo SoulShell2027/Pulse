@@ -51,7 +51,8 @@ export function createArtwork(scene: T.Scene, renderer: T.WebGLRenderer): Artwor
     bounds: [9.2, 5.18],
     update(f) {
       card.update(f)
-      update(f)
+      orbit.visible = f.flow && f.load > 0
+      if (orbit.visible) update(f)
       orbit.rotation.z = 0.105 * Math.sin(f.beat * 0.47)
     },
   }

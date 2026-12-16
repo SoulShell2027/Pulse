@@ -6,6 +6,7 @@ import { fmt, percent, memory, duration, time, type Proc, type GPU, type Sys, ty
 import type { View } from './Trends'
 import { ProcessBand } from './Band'
 import { Help } from './Help'
+import { Inventory } from './scene/HardwareLens'
 import { GpuArt } from './GpuArt'
 import { EngineBars } from './Hardware'
 import { engines, metrics, type Engine } from './model'
@@ -95,6 +96,8 @@ export function HostInfo({ data, gpu, close }: { data: Data; gpu?: GPU; close: (
           />
         </>
       )}
+      <h3>部件配置</h3>
+      <Inventory data={data} initial="memory" />
       {s.disks?.some((d) => d.total > 0) && (
         <>
           <h3>本地存储</h3>

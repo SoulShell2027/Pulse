@@ -1,0 +1,178 @@
+.stage[data-view] .stage-head {
+  z-index: 2;
+}
+.stage .scene-views {
+  pointer-events: auto;
+}
+.stage .scene-views button {
+  min-width: 48px;
+  padding-inline: 12px;
+}
+.stage[data-view='physical'] .scene-views [aria-pressed='true'] {
+  color: #f6fbff;
+  background: linear-gradient(145deg, #435565, #283a49);
+}
+.stage[data-view='xray'] .scene-views [aria-pressed='true'] {
+  color: #eaf1ff;
+  background: linear-gradient(145deg, #3a597d, #293e62);
+}
+.stage[data-view='physical']::before {
+  background:
+    radial-gradient(ellipse 49% 92% at 50% 25%, #b1ccd433, transparent),
+    linear-gradient(166deg, #26343e44, transparent);
+}
+.stage[data-view='xray']::before {
+  background:
+    radial-gradient(ellipse 62% 92% at 50% 45%, #12606135, #06101d96),
+    repeating-linear-gradient(0deg, #94b6ff0a 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, #94b6ff0a 0 1px, transparent 1px 28px);
+}
+.stage[data-flow='false'] :is(.stage-aura, .spectrum i) {
+  animation: none;
+}
+.stage[data-flow='false'] .stage-aura {
+  opacity: 0.085;
+}
+.stage[data-view='physical'] .stage-aura {
+  opacity: 0;
+}
+.stage[data-view='life'][data-flow='true'] .stage-aura {
+  animation-duration: calc(var(--cycle) * 1.6);
+}
+.stage[data-view='life'][data-flow='true'] .spectrum i {
+  animation-duration: calc(var(--cycle) * 0.31);
+}
+.stage[data-view] .still-art {
+  cursor: default;
+  pointer-events: none;
+}
+.stage[data-view='life'][data-flow='true'] .still-art .gpu-art {
+  filter: drop-shadow(0 0 18px #45ffcb3d);
+}
+.stage .scene-plate {
+  overflow: hidden;
+}
+.stage[data-view] .scene-views button:focus-visible {
+  outline: 2px solid var(--tone);
+  outline-offset: 1px;
+}
+@media (forced-colors: active) {
+  .stage .scene-views [aria-pressed='true'] {
+    outline: 2px solid Highlight;
+  }
+}
+
+/* The enclosure picker owns the centre of the first line. */
+.stage[data-pc] .scene-views {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 9px);
+}
+.stage[data-pc].is-expanded .mood {
+  top: max(124px, calc(env(safe-area-inset-top) + 102px));
+}
+@media (max-width: 850px), (max-aspect-ratio: 11/10) {
+  .stage[data-pc] .scene-views {
+    top: calc(100% + 61px);
+  }
+  .stage[data-pc].is-expanded .mood {
+    top: auto;
+  }
+}
+@media (max-width: 740px), (max-aspect-ratio: 4/5) {
+  .stage .stage-controls .scene-views {
+    position: absolute;
+    left: 0;
+    top: calc(100% + 5px);
+  }
+  .stage[data-pc] .stage-controls .scene-views {
+    top: calc(100% + 61px);
+  }
+  .stage .stage-controls .scene-views button {
+    min-width: 44px;
+    height: 36px;
+  }
+  .stage[data-view] .scene-label,
+  .stage[data-view] .scene-fallback {
+    top: calc(104px + env(safe-area-inset-top));
+    max-width: 90%;
+    font-size: 0.67rem;
+    text-shadow: 0 1px 3px #031319;
+  }
+  .stage[data-view].is-expanded .scene-label,
+  .stage[data-view].is-expanded .scene-fallback {
+    top: calc(115px + env(safe-area-inset-top));
+  }
+  .stage.fusion[data-view][data-model] .artwork,
+  .stage.fusion[data-view][data-scene='tower']:not(.is-expanded) .artwork {
+    top: 104px;
+    height: calc(100% - var(--tray, 113px) - 181px);
+  }
+  .stage.fusion[data-view][data-model].is-expanded .artwork {
+    top: calc(116px + env(safe-area-inset-top));
+    height: calc(100% - var(--tray) - 223px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  .stage[data-view]:not(.is-expanded) :is(.system-scene, .still-art),
+  .stage[data-view][data-scene='card']:not(.is-expanded) .artwork {
+    top: 104px;
+    height: calc(100% - 278px);
+  }
+  .stage[data-view].is-expanded :is(.system-scene, .still-art),
+  .stage[data-view][data-scene='card'].is-expanded .artwork {
+    top: calc(117px + env(safe-area-inset-top));
+    height: calc(63% - 117px - env(safe-area-inset-top));
+  }
+}
+@media (max-width: 440px) {
+  .stage[data-view] .stage-controls .scene-views button {
+    min-width: 42px;
+    height: 35px;
+  }
+  .stage[data-view]:not(.is-expanded) {
+    height: 530px;
+    --tray: 184px;
+  }
+  .stage[data-view]:not(.is-expanded) :is(.system-scene, .still-art),
+  .stage[data-view][data-scene='card']:not(.is-expanded) .artwork {
+    height: 191px;
+    top: 115px;
+  }
+  .stage[data-view]:not(.is-expanded):is([data-fallback], [data-scene='card'], [data-scene='diagram'])
+    .mood {
+    bottom: 37%;
+  }
+  .stage[data-view][data-model].is-expanded {
+    --tray: 192px;
+  }
+}
+@media (max-height: 610px) and (orientation: landscape) {
+  .stage[data-pc] .stage-controls .scene-views {
+    top: calc(100% + 3px);
+  }
+  .stage.is-expanded[data-view] .stage-controls .scene-views button {
+    min-width: 35px;
+    height: 28px;
+    min-height: 28px;
+    padding-inline: 7px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .stage[data-view].is-expanded .stage-controls .scene-views {
+    top: calc(100% + 3px);
+  }
+  .stage[data-view].is-expanded :is(.system-scene, .still-art),
+  .stage[data-view][data-scene='card'].is-expanded .artwork {
+    top: 14%;
+    height: 72%;
+    width: 64%;
+    left: 18%;
+    transform: none;
+  }
+  .stage.fusion[data-view][data-model].is-expanded .artwork {
+    top: 46px;
+    height: calc(100% - 112px);
+  }
+  .stage[data-view].is-expanded .scene-fallback {
+    inset: auto auto 9px 4%;
+  }
+}

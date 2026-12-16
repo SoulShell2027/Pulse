@@ -55,8 +55,15 @@ type Snapshot struct {
 	Live       struct {
 		Time   int64
 		System struct {
-			Platform, Architecture string
-			Values                 map[string]float64
+			Platform, Architecture       string
+			Values                       map[string]float64
+			Model, Manufacturer, Chassis string
+			Modules                      []struct{ Type, FormFactor string }
+			Drives                       []struct {
+				Bus      string
+				Capacity float64
+			}
+			UnifiedMemory bool
 		}
 		GPUs []struct{ Index int }
 	}
@@ -125,6 +132,39 @@ func history(dir string) int {
 	return n
 }
 func audit(addr, gpu string, s Snapshot, restarted bool) {
+	sys := s.Live.System
+	withCapacity, withType := 0, 0
+	for _, d := range sys.Drives {
+		check(d.Capacity >= 0, "invalid drive capacity")
+		if d.Capacity > 0 {
+			withCapacity++
+		}
+	}
+	for _, m := range sys.Modules {
+		if m.Type != "" || m.FormFactor != "" {
+			withType++
+		}
+	}
+	fmt.Printf("Inventory: model=%v, chassis=%v, unified=%v, DIMM info=%d/%d, drive capacities=%d/%d; ", sys.Model != "", sys.Chassis != "", sys.UnifiedMemory, withType, len(sys.Modules), withCapacity, len(sys.Drives))
+	// Exercise the same range/card cache as the local request. A forwarded
+	// request must not inherit local-only fields from a previous response.
+	req, err := http.NewRequest("GET", "http://"+addr+"/api/snapshot?range=5m", nil)
+	must(err)
+	req.Header.Set("Via", "1.1 local-test")
+	res, err := client.Do(req)
+	must(err)
+	defer res.Body.Close()
+	check(res.StatusCode == 200, "missing visitor snapshot")
+	var remote Snapshot
+	must(json.NewDecoder(io.LimitReader(res.Body, 32<<20)).Decode(&remote))
+	r := remote.Live.System
+	check(r.Platform == sys.Platform && r.Manufacturer == "" && (r.Platform != "windows" || (r.Model == "" && r.Chassis == "")), "unexpected shared inventory")
+	for _, d := range r.Drives {
+		check(d.Capacity == 0 && d.Bus == "", "shared drive inventory")
+	}
+	for _, m := range r.Modules {
+		check(m.Type == "" && m.FormFactor == "", "shared module inventory")
+	}
 	var day struct{ Days []json.RawMessage }
 	get(addr, "review?gpu="+gpu, &day)
 	check(len(day.Days) == 14, "missing daily history")

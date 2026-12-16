@@ -38,7 +38,7 @@ Windows 的真实硬件读取测试需显式设置环境变量 `PULSE_HARDWARE_T
 
 ### 发布前核对
 
-1. 同步更新根目录、`apps/web` 和 `packages/ui` 的 `package.json` 及说明文件。[版本规则](../scripts/release.mjs)接受正式版和候选版。当前版本为 `7.2.0`，完整看板版本为 `7.2.0-organic`。
+1. 同步更新根目录、`apps/web` 和 `packages/ui` 的 `package.json` 及说明文件。[版本规则](../scripts/release.mjs)接受正式版和候选版。当前版本为 `7.3.0`，完整看板版本为 `7.3.0-organic`。
 2. 停止从同一输出目录启动的预览，再构建。核对 `Ready` 清单、同名 `.sha256` 与包内说明。旧文件可能仍在 `dist/`。
 3. [检查当前验证范围](platforms.md)。编译通过、实机启动、硬件读取和浏览器交互要分别记录。[旧版验证摘要](legacy-validation.md)仅作历史参考。
 
@@ -52,7 +52,7 @@ curl.exe --noproxy "*" -fsS "http://127.0.0.1:9610/api/snapshot?range=5m&gpu=0" 
 
 在 macOS 或 Linux 上将 `curl.exe` 换为 `curl`。若使用 `pnpm dev`，将端口改为 `9611`。
 
-用浏览器打开 `dist/Pulse-7.2.0-preview.html`。可切换场景、旋转和观察部件。预览只含采样快照和短趋势，不继续采集。导出脚本省略主机名、IP、进程和设备列表，保留平台、部分机型标识、部件型号与读数。分享前请核对画面内容。文件不会进入安装包。
+用浏览器打开 `dist/Pulse-7.3.0-preview.html`。可切换场景、旋转和观察部件。预览只含采样快照和短趋势，不继续采集。导出脚本省略主机名、IP、进程和设备列表，保留平台、部分机型标识、部件型号与读数。分享前请核对画面内容。文件不会进入安装包。
 
 ## 在哪里改代码
 

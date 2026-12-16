@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import {
   ArrowUpRight,
   Expand,
@@ -13,19 +13,27 @@ import {
   Box,
 } from 'lucide-react'
 import { sceneActivity, sceneSpec, machineFor, parts, type SceneSpec } from './scenePlan'
+import { HardwareLens } from './HardwareLens'
 import { SceneInspector, sceneTitle } from './SceneInspector'
 import { SystemScene } from './SystemScene'
 import { metrics, value, time, shortName, type Metric } from '../model'
 import { hostModel, platformName } from '../hostNames'
-import { GpuArt } from '../GpuArt'
 import type { View } from '../Trends'
 import { Rolling } from '../Rolling'
 import type { mountScene, Signal } from './engine'
-import { Rhythm } from '../Rhythm'
 import { edition, sceneName } from './edition'
 import { SignalTrace } from './SignalTrace'
 import type { Rig } from './pcArtwork'
 import { looks, preference, preferredLook, cooling } from './tower'
+import {
+  hasFlow,
+  measuredLoad,
+  preferredView,
+  viewModes,
+  viewPreference,
+  type SceneView,
+} from './sceneViews'
+import './scene-views.css'
 
 type Props = View & {
   paused: boolean
@@ -128,7 +136,9 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
   const [whole, showWhole] = useState(
     showcase || machine === 'virtual' || machine === 'rack' || (!gpu && !sys.unifiedMemory),
   )
-  const [diagram, setDiagram] = useState(windows)
+  const [inventory, showInventory] = useState(false)
+  const [diagram, setDiagram] = useState(false)
+  const [view, chooseView] = useState(preferredView)
   const [selection, selectPart] = useState('all')
   const engine = useRef<Engine>(undefined)
   const [enclosure, choose] = useState(preferredLook)
@@ -180,27 +190,29 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
         ? ['cpu', 'ram', 'read', 'rx']
         : ['gpu', 'vram', 'temp', 'power']
   const activeCards = array ? gpus : gpu ? [gpu] : []
-  const utilization = card
-    ? gpu?.values.gpu
-    : Math.max(sys.values.cpu ?? -1, ...activeCards.map((g) => g.values.gpu ?? -1))
-  const load = Math.min(1, Math.max(0, (utilization ?? 0) / 100))
-  const { heat, energy } = useContext(Rhythm)
+  const activity = sceneActivity(sys, gpus, gpu)
+  const utilization = measuredLoad(spec.kind, activity)
+  const load = utilization ?? 0
+  const flow = hasFlow(spec.kind, view, activity)
+  const speed = tower || card ? cooling(sys, gpu) : undefined
+  const temp = card ? gpu?.values.temp : (gpu?.values.temp ?? sys.values.cpuTemp)
+  const heat = Math.min(1, Math.max(0, ((temp ?? 0) - 70) / 16))
   const signal: Signal = {
-    load: custom ? load : energy,
-    ...(custom ? { part, activity: sceneActivity(sys, gpus, gpu) } : {}),
-    heat:
-      custom && gpu?.values.temp == null
-        ? Math.min(1, Math.max(0, ((sys.values.cpuTemp ?? 0) - 70) / 16))
-        : heat,
-    fan: Math.max(0, (gpu?.values.fan ?? 0) / 100),
+    view,
+    flow,
+    load,
+    heat,
+    activity,
+    ...(custom ? { part } : {}),
+    fan: speed?.fan ?? 0,
     frozen: freeze,
-    ...(tower ? { ...cooling(sys, gpu), enclosure, inspection: focus } : {}),
+    ...(tower ? { ...speed, enclosure, inspection: focus } : {}),
   }
   const state = paused
     ? '已暂停'
     : error
       ? '正在重连'
-      : utilization == null || utilization < 0
+      : utilization == null
         ? '等待读数'
         : activeCards.some((g) => (g.values.thermal ?? 0) > 0)
           ? '温度限制中'
@@ -214,6 +226,17 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
                   ? '负载较高'
                   : '全速运转'
   const tint = heat > 0.6 ? '#ff9654' : load >= 0.85 ? 'var(--key)' : ''
+  function changeView(next: SceneView) {
+    if (view === next) return
+    chooseView(next)
+    selectPart('all')
+    inspect('tower')
+    try {
+      localStorage.setItem(viewPreference, next)
+    } catch {
+      /* Keep this session's view. */
+    }
+  }
   function switchScene(next: boolean) {
     if (next === systemView) return
     showWhole(next)
@@ -233,7 +256,7 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
   function wake() {
     root.current?.classList.remove('quiet')
     clearTimeout(start.current)
-    if (expanded && !freeze && !showcase)
+    if (expanded && !freeze && !showcase && !inventory)
       start.current = window.setTimeout(() => root.current?.classList.add('quiet'), 2800)
   }
   function exit() {
@@ -241,6 +264,7 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
     if (document.fullscreenElement === root.current && native.current)
       void document.exitFullscreen().catch(() => {})
     native.current = false
+    showInventory(false)
     inspect('tower')
     expand(false)
   }
@@ -260,7 +284,7 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
   useEffect(() => {
     wake()
     return () => clearTimeout(start.current)
-  }, [expanded, freeze, systemView, part, focus])
+  }, [expanded, freeze, systemView, part, focus, view, inventory])
   useEffect(() => {
     if (!expanded) return
     const section = root.current!
@@ -268,6 +292,7 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
       if (native.current && document.fullscreenElement !== section) {
         native.current = false
         inspect('tower')
+        showInventory(false)
         expand(false)
       }
     }
@@ -298,6 +323,8 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
       className={'stage ' + edition + (expanded ? ' is-expanded' : '') + (freeze ? ' frozen' : '')}
       aria-label={systemView ? '整机沉浸模式' : card ? sceneName : '芯片沉浸模式'}
       data-scene={flat ? 'diagram' : spec.kind}
+      data-view={view}
+      data-flow={flow}
       data-fallback={fallback || undefined}
       data-model={(custom && live3d) || undefined}
       data-part={custom && live3d ? part : undefined}
@@ -313,6 +340,13 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
       onKeyDown={wake}
       onFocus={wake}
     >
+      {expanded && inventory && (
+        <HardwareLens
+          data={data}
+          part={tower ? focus : card ? 'card' : part}
+          close={() => showInventory(false)}
+        />
+      )}
       <div className="stage-aura" aria-hidden />
       {live3d ? (
         <Canvas
@@ -323,20 +357,23 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
           engine={engine}
           fail={() => setFailed(sceneKey)}
         />
-      ) : card ? (
-        <div className="still-art" role="img" aria-label="当前为静态视图">
-          <GpuArt pro={!!gpu?.name.includes('PRO')} />
-        </div>
       ) : (
-        <SystemScene data={data} gpu={gpu} quiet={freeze} expanded={expanded} />
+        <SystemScene
+          data={data}
+          gpu={gpu}
+          quiet={freeze || !flow}
+          expanded={expanded}
+          view={view}
+          spec={spec}
+        />
       )}
       <div className="stage-head">
         <button
           type="button"
           className="identity"
-          onClick={onHost}
-          disabled={expanded}
-          aria-label="查看设备信息"
+          onClick={expanded ? () => showInventory(true) : onHost}
+          disabled={showcase}
+          aria-label={expanded ? '查看部件配置' : '查看设备信息'}
         >
           <span>
             {showcase
@@ -361,9 +398,22 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
               </>
             )}
           </strong>
-          {!expanded && <ArrowUpRight size={16} />}
+          {!showcase && <ArrowUpRight size={16} />}
         </button>
         <div className="stage-controls">
+          <div role="group" aria-label="观察模式" className="scene-modes scene-views">
+            {viewModes.map(([key, label, hint]) => (
+              <button
+                type="button"
+                key={key}
+                title={hint}
+                aria-pressed={view === key}
+                onClick={() => changeView(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           {expanded && (
             <button
               onClick={onPause}
@@ -434,7 +484,8 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
       {custom && live3d && (
         <SceneInspector spec={spec} part={part} select={selectPart} sys={sys} gpu={gpu} gpus={gpus} />
       )}
-      {live3d && (custom || (card && !windows) || (tower && !expanded)) && (
+      {flat && <div className="scene-label">整机二维示意</div>}
+      {live3d && (custom || card || (tower && !expanded)) && (
         <div className="scene-label">{sceneTitle(spec)} · 示意</div>
       )}
       {tower && (
@@ -493,7 +544,7 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
       )}
       {fallback && (
         <div className="scene-fallback" role="status">
-          三维视图不可用 · {card ? '静态插图' : '整机活动示意'}
+          三维视图不可用 · {sceneTitle(spec)}二维示意
           {showcase ? ' · 非实时快照' : ''}
         </div>
       )}
@@ -506,11 +557,11 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
               key={k}
               disabled={expanded}
               onClick={() => detail(k)}
-              aria-label={m.title + '，' + value(k, reading) + m.unit}
+              aria-label={m.title + '，' + (reading == null ? '未采集' : value(k, reading) + m.unit)}
             >
               <span>
                 <m.Icon size={16} />
-                {m.title}
+                {k === 'ram' && spec.unified ? '统一内存' : m.title}
               </span>
               <strong>
                 <Rolling text={value(k, reading)} />

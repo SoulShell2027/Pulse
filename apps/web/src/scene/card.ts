@@ -110,10 +110,14 @@ export function buildCard(scene: T.Scene, renderer: T.WebGLRenderer, fusion: boo
   scene.environment = env.texture
   scene.environmentIntensity = 1.18
   const subject = new T.Group(),
-    body = new T.Group()
+    body = new T.Group(),
+    cooler = new T.Group(),
+    pcb = new T.Group()
   scene.add(subject)
   subject.add(body)
-  function mesh(g: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0, parent: T.Object3D = body) {
+  body.add(cooler, pcb)
+  let assembly = body
+  function mesh(g: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0, parent: T.Object3D = assembly) {
     const o = new T.Mesh(g, m)
     o.position.set(x, y, z)
     parent.add(o)
@@ -166,7 +170,7 @@ export function buildCard(scene: T.Scene, renderer: T.WebGLRenderer, fusion: boo
     g: T.BufferGeometry,
     mat: T.Material,
     at: (i: number, o: T.Object3D) => void,
-    parent: T.Object3D = body,
+    parent: T.Object3D = assembly,
   ) {
     const inst = new T.InstancedMesh(g, mat, count),
       o = new T.Object3D()
@@ -180,22 +184,64 @@ export function buildCard(scene: T.Scene, renderer: T.WebGLRenderer, fusion: boo
   function ring(x: number, r: number, tube: number, z: number, mat: T.Material) {
     return mesh(new T.TorusGeometry(r, tube, 8, 96), mat, x, 0, z)
   }
-  function disk(x: number, r: number, h: number, z: number, mat: T.Material, parent: T.Object3D = body) {
+  function disk(
+    x: number,
+    r: number,
+    h: number,
+    z: number,
+    mat: T.Material,
+    parent: T.Object3D = assembly,
+  ) {
     const o = mesh(new T.CylinderGeometry(r, r, h, 88), mat, x, 0, z, parent)
     o.rotation.x = Math.PI / 2
     return o
   }
+  // Schematic PCB under the removable heatsink. The strips represent
+  // functional regions, not a guessed memory capacity or die count.
+  assembly = pcb
+  box(0, 0, -0.29, 6.19, 2.59, 0.09, metal(0x123c38, 0.54, 0.29), 0.043)
+  const traces = metal(0xb39d6a, 0.42)
+  const die = metal(0x387475, 0.2)
+  for (const side of [-1, 1]) {
+    repeat(46, sharedBox, traces, (i, o) => {
+      o.position.set(side * 1.54, (i - 22.5) * 0.044, -0.241)
+      o.scale.set(2.42, 0.011, 0.003)
+    })
+    box(side * 1.14, 0, -0.173, 0.46, 1.47, 0.14, black, 0.03)
+    box(0, side * 0.988, -0.173, 1.48, 0.376, 0.14, black, 0.03)
+    repeat(13, sharedBox, gun, (i, o) => {
+      o.position.set(side * 2.198, (i - 6) * 0.166, -0.113)
+      o.scale.set(0.48, 0.137, 0.25)
+    })
+    repeat(25, sharedBox, brass, (i, o) => {
+      o.position.set(side * 1.712, (i - 12) * 0.094, -0.19)
+      o.scale.set(0.24, 0.052, 0.11)
+    })
+    repeat(7, sharedBox, black, (i, o) => {
+      o.position.set(side * 2.757, (i - 3) * 0.316, -0.141)
+      o.scale.set(0.35, 0.26, 0.208)
+    })
+  }
+  box(0, 0, -0.16, 1.53, 1.53, 0.145, brushed, 0.034)
+  box(0, 0, -0.05, 1.42, 1.42, 0.094, black, 0.036)
+  box(0, 0, 0.009, 1.085, 1.085, 0.046, brass, 0.016)
+  box(0, 0, 0.048, 1.015, 1.015, 0.05, die, 0.017)
+  for (const x of [-1, 1])
+    for (const y of [-1, 1]) box(x * 0.243, y * 0.243, 0.08, 0.467, 0.467, 0.025, metal(0x21444c), 0.009)
   // Heatsink stack and exposed fins between the two chassis rails.
+  assembly = cooler
   box(0, 0, -0.1, 6.34, 2.46, 0.65, rubber, 0.1)
   repeat(159, sharedBox, fins, (i, o) => {
     o.position.set((i - 79) * 0.039, 0, -0.095)
     o.scale.set(0.014, 2.55, 0.75)
   })
   for (const s of [-1, 1]) {
+    assembly = s === 1 ? cooler : body
     box(0, 0, 0.44 * s, 6.42, 2.65, 0.16, gun, 0.078)
     box(0, 0, 0.535 * s, 6.46, 2.66, 0.09, trim, 0.042)
     box(0, 0, 0.582 * s, 6.37, 2.576, 0.036, black, 0.018)
   }
+  assembly = body
   box(0, 0, -0.614, 6.24, 2.45, 0.055, gun, 0.025)
   repeat(105, sharedBox, black, (i, o) => {
     o.position.set(1.9 - (i % 21) * 0.105, Math.floor(i / 21) * 0.33 - 0.65, -0.653)
@@ -228,6 +274,7 @@ export function buildCard(scene: T.Scene, renderer: T.WebGLRenderer, fusion: boo
     o.scale.set(0.034, 0.124, 0.012)
   })
   // Recessed fan openings in the faceplate.
+  assembly = cooler
   const shell = panel(6.31, 2.51, 0.195)
   const centers = [-1.89, 1.89]
   for (const x of centers) {
@@ -276,7 +323,7 @@ export function buildCard(scene: T.Scene, renderer: T.WebGLRenderer, fusion: boo
     ring(x, 1.066, 0.009, 0.756, fusion ? cyan : gun)
     const wheel = new T.Group()
     wheel.position.set(x, 0, 0.723)
-    body.add(wheel)
+    cooler.add(wheel)
     rotors.push(wheel)
     repeat(
       13,
@@ -324,14 +371,17 @@ export function buildCard(scene: T.Scene, renderer: T.WebGLRenderer, fusion: boo
   return {
     subject,
     bounds: [8.15, 4.94],
-    update({ t, beat, dt, load, heat, fan }) {
+    update({ t, beat, dt, load, heat, fan, view, flow }) {
+      pcb.visible = view === 'xray'
+      cooler.visible = !pcb.visible
+      const drift = flow ? Math.sqrt(load) : 0
       body.rotation.set(
-        0.318 + 0.055 * Math.sin(t * 0.63),
-        -0.46 + 0.095 * Math.sin(t * 0.46),
-        0.13 + 0.027 * Math.sin(t * 0.54),
+        (pcb.visible ? 0.091 : 0.318) + drift * 0.055 * Math.sin(t * 0.63),
+        (pcb.visible ? -0.21 : -0.46) + drift * 0.095 * Math.sin(t * 0.46),
+        (pcb.visible ? 0.035 : 0.13) + drift * 0.027 * Math.sin(t * 0.54),
         'YXZ',
       )
-      body.position.y = 0.06 * Math.sin(beat * 1.35) - 0.024
+      body.position.y = drift * 0.06 * Math.sin(beat * 1.35) - 0.024
       sheen.value = 0.53 + 1.68 * Math.sin(0.89 * beat - 0.95)
       angle = (angle - dt * fan * 4.3) % (Math.PI * 2)
       rotors.forEach((r) => (r.rotation.z = angle))

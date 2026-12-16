@@ -2,10 +2,32 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { Cpu, MemoryStick, HardDrive, Network } from 'lucide-react'
 import { fmt, watts, type Data, type GPU } from '../model'
 import './system-scene.css'
+import { ScenePlate } from './ScenePlate'
+import type { SceneSpec } from './scenePlan'
+import type { SceneView } from './sceneViews'
 
 // The paths represent related activity, not a measured physical route.
 // Only advance a pulse for a component reporting activity in this sample.
 export function SystemScene({
+  data,
+  gpu,
+  quiet,
+  expanded,
+  view,
+  spec,
+}: {
+  data: Data
+  gpu?: GPU
+  quiet: boolean
+  expanded: boolean
+  view: SceneView
+  spec: SceneSpec
+}) {
+  if (view !== 'life' || spec.kind === 'card') return <ScenePlate view={view} spec={spec} />
+  return <ActivityDiagram data={data} gpu={gpu} quiet={quiet} expanded={expanded} />
+}
+
+function ActivityDiagram({
   data,
   gpu,
   quiet,
@@ -101,10 +123,10 @@ export function SystemScene({
         '整机活动示意，' +
         (gpu ? '显卡' : '处理器') +
         '负载 ' +
-        fmt(pct) +
-        '%，功耗 ' +
-        watts(power) +
-        ' W。内存显示占用率，存储和网络为双向速率之和。'
+        (pct == null ? '未采集' : fmt(pct) + '%') +
+        '，功耗 ' +
+        (power == null ? '未采集' : watts(power) + ' W') +
+        '。内存显示占用率，存储和网络为双向速率之和。'
       }
     >
       <defs>

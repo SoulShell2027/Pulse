@@ -42,10 +42,11 @@ export function machineFor(sys: Sys, count: number, unified = !!sys.unifiedMemor
           ? 'notebook'
           : 'generic'
   }
-  if (unified) return 'generic'
+  if (unified || ['mobile', 'mini', 'all-in-one'].includes(sys.chassis ?? '')) return 'generic'
+  if (sys.chassis === 'server') return 'rack'
+  if (sys.chassis === 'workstation') return 'tower'
   if (sys.platform === 'linux') {
     if (
-      sys.chassis === 'server' ||
       /\b(?:poweredge|proliant|thinksystem|server|rackmount|rack server)\b/i.test(model)
     )
       return 'rack'

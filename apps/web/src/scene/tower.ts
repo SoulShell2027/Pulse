@@ -18,7 +18,7 @@ export function preferredLook(): Enclosure {
 }
 
 // Channels on the mainboard are not necessarily labelled, and can include
-// pump tachometers. Use a single representative speed for the illustration.
+// pump tachometers. Exclude recognized pumps from the illustrated case fans.
 export function cooling(sys: Sys, gpu?: GPU) {
   const speeds =
     sys.sensors
@@ -28,7 +28,7 @@ export function cooling(sys: Sys, gpu?: GPU) {
           s.value > 0 &&
           !s.rawOnly &&
           s.confidence !== 'suspect' &&
-          !/gpu|nvidia|radeon/i.test([s.id, s.device, s.name].join(' ')),
+          !/gpu|nvidia|radeon|pump|泵/i.test([s.id, s.device, s.name, s.label].join(' ')),
       )
       .map((s) => s.value) ?? []
   const rpm = gpu?.values.fanRPM ?? gpu?.fans?.[0]?.rpm

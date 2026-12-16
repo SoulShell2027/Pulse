@@ -4,6 +4,15 @@ import { macFamily } from '../apps/web/src/hostNames.ts'
 import { chipInscription, gpuInscription } from '../apps/web/src/scene/inscriptions.ts'
 import { machineFor, sceneSpec, sceneActivity, parts } from '../apps/web/src/scene/scenePlan.ts'
 
+test('recognized mobile cases are not desktops, and system roles are respected', () => {
+  for (const platform of ['windows', 'linux']) {
+    for (const chassis of ['mini', 'mobile', 'all-in-one'])
+      assert.equal(machineFor({ platform, chassis }, 2), 'generic')
+    assert.equal(machineFor({ platform, chassis: 'server' }, 1), 'rack')
+    assert.equal(machineFor({ platform, chassis: 'workstation' }, 1), 'tower')
+  }
+})
+
 const mac = {
   platform: 'darwin',
   model: 'Mac16,10',

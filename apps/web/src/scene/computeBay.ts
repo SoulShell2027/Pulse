@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { studio } from './card'
 import type { Artwork, Frame } from './engine'
 import type { SceneSpec } from './scenePlan'
+import { showCover } from './sceneViews'
 
 type Part = 'cpu' | 'gpu' | 'io' | 'memory'
 type Pose = [x: number, y: number, z: number, zoom: number, pitch: number, yaw: number]
@@ -225,7 +226,7 @@ function fibres(parent: T.Group, tint: number, source: Status, k: Workshop) {
   }
   k.ticks.push((f) => {
     const value = source(f) ?? 0
-    lights.visible = value > 0
+    lights.visible = f.flow && value > 0
     uniforms.level.value = value
     if (lights.visible) uniforms.tick.value += f.dt * (0.23 + value * 0.76)
   })
@@ -329,13 +330,21 @@ function capsule(parent: T.Group, spec: SceneSpec, k: Workshop) {
     const target = poses[f.part ?? 'all'] ?? poses.all
     const group = layers.find((l) => l.part === f.part)
     const rate = smooth(f.dt)
+    const exploded = f.view === 'xray' && !group
+    cage.visible = !exploded
     // Open the end rings along the posts to clear the inspected tier.
     cage.scale.y += ((group ? 2.45 : 1) - cage.scale.y) * rate
     for (const layer of layers) {
-      const offset = group ? Math.sign(layer.y - group.y) * 1.55 : 0
+      const offset = group
+        ? Math.sign(layer.y - group.y) * 1.55
+        : exploded
+          ? layer.y * 0.36
+          : f.view === 'physical'
+            ? -layer.y * 0.12
+            : 0
       layer.group.position.y += (layer.y + offset - layer.group.position.y) * rate
     }
-    return target
+    return exploded ? ([0, 0, 0, 0.91, 0.51, -0.64] as Pose) : target
   }
 }
 
@@ -365,6 +374,11 @@ function rack(parent: T.Group, spec: SceneSpec, k: Workshop) {
   const space = gpuCount ? Math.min(3.48, 2 + gpuCount * 0.35) : 0
   const cx = -space / 2
   const side = 1.03 + (3.48 - space) * 0.25
+  const lid = new T.Group()
+  parent.add(lid)
+  box(lid, titanium, 6.58, 0.093, 4.12, 0, 0.859, -0.22, 0.036)
+  repeated(lid, dark, 0.036, 0.012, 1.16, 74, (i) => [(i - 36.5) * 0.08, 0.907, -1.32])
+  for (const x of [-1.38, 1.38]) box(lid, steel, 1.73, 0.021, 0.126, x, 0.911, 0.63, 0.01)
   // Machined folds, slides, rack ears and counterbored fasteners.
   box(parent, titanium, 6.64, 0.14, 4.6, 0, -0.9, 0, 0.044)
   box(parent, pcb, 6.33, 0.075, 3.71, 0, -0.79, -0.28)
@@ -489,14 +503,20 @@ function rack(parent: T.Group, spec: SceneSpec, k: Workshop) {
   }
   return (f: Frame): Pose => {
     const part = f.part ?? 'all'
+    lid.visible = showCover(f.view, part)
+    const exposed = f.view === 'xray' && part === 'all'
     const selected = part.startsWith('gpu:') ? Number(part.slice(4)) : -1
     cards.forEach((card, index) => {
-      const rise = index === selected ? 1.89 : part === 'gpu' ? 0.456 : 0
+      const rise = index === selected ? 1.89 : part === 'gpu' || exposed ? 0.456 : 0
       card.position.y += (rise - card.position.y) * smooth(f.dt)
     })
     return cards[selected]
       ? [cards[selected].position.x, 1.89, cz, 1.99, 0.236, -1.253]
-      : (views[part] ?? views.all)
+      : exposed
+        ? [0, 0.15, 0, 1.03, 1.02, -0.21]
+        : lid.visible
+          ? [0, 0, 0, 1, 0.33, -0.45]
+          : (views[part] ?? views.all)
   }
 }
 

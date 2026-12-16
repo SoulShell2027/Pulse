@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { openMac } from './sceneViews'
 import { studio } from './card'
 import { field } from './light'
 import type { Artwork, Frame } from './engine'
@@ -157,7 +158,7 @@ function macBook(deck: T.Group, base: T.Group, spec: SceneSpec, silver: T.Materi
     bottom: -h * 0.67,
     update(f: Frame) {
       const ports = f.part === 'ports'
-      const inside = f.part === 'inside' || f.part === 'chip'
+      const inside = openMac(f.view, f.part)
       const a = f.dt === 0 ? 1 : 1 - Math.exp(-f.dt * 6.7)
       // Close the lid on its hinge for a clear side profile.
       lid.rotation.x += ((ports ? 1.54 : -0.22) - lid.rotation.x) * a
@@ -494,19 +495,19 @@ export function createMacMachine(scene: T.Scene, renderer: T.WebGLRenderer, spec
     update(f) {
       const ports = f.part === 'ports',
         chip = f.part === 'chip',
-        inside = chip || f.part === 'inside'
+        inside = openMac(f.view, f.part)
       const a = f.dt === 0 ? 1 : 1 - Math.exp(-f.dt * 6.7)
       const active = Math.max(f.activity?.cpu ?? 0, f.activity?.gpu ?? 0)
-      const energy = Math.sqrt(active)
+      const energy = f.flow ? Math.sqrt(active) : 0
       const pulse = energy * (0.65 + 0.35 * Math.sin(f.beat * 1.8))
       sweep.value = 0.52 + Math.sin(f.beat * 0.76) * energy * 0.58
-      orbit.visible = active > 0 && !inside && !ports
+      orbit.visible = energy > 0 && !inside && !ports
       if (orbit.visible) {
         flux.update(f)
         flux.uniforms.load.value = Math.min(1, energy * 1.6)
       }
       rim.intensity = 1.23 + 0.84 * pulse
-      glow.material.opacity = 0.17 + pulse * 0.53
+      glow.material.opacity = f.view === 'life' ? 0.17 + pulse * 0.53 : 0.05
       model.update(f)
       lift += ((inside ? 1 : 0) - lift) * a
       // Remove the shell along the normal. Keep the circuit board anchored in the base.

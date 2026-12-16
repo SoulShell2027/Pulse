@@ -5,6 +5,7 @@ import type { Artwork, Frame } from './engine'
 import { field } from './light'
 import type { SceneSpec } from './scenePlan'
 import { chipInscription } from './inscriptions'
+import { showCover } from './sceneViews'
 
 // Exploded functional schematic. Only reported core counts are drawn as individual dies.
 type Region = 'cpu' | 'gpu' | 'memory' | 'ane'
@@ -240,6 +241,13 @@ export function createSilicon(scene: T.Scene, renderer: T.WebGLRenderer, spec: S
   subject.add(body)
   packageBase(body)
   const rim = titlePlate(body, spec)
+  // A removable package cap leaves the contacts and memory strip in view.
+  const cap = new T.Group()
+  body.add(cap)
+  tile(cap, [5.72, 3.06, 0.4], [0, 0.56, 0.443], 0.092, metal(0x92a4ab, 0.27))
+  tile(cap, [5.59, 2.94, 0.073], [0, 0.56, 0.656], 0.036, metal(0x202d35, 0.31))
+  const [title, subtitle] = chipInscription(spec.apple, spec.cpu)
+  mark(cap, 0, 0.56, 0.7, 2.18, 2.18, lettering(title, subtitle))
   const banks: { region: Region; group: T.Group; draw: ReturnType<typeof bank> }[] = []
   function add(key: Circuit, label: string, zone: Zone, count?: number) {
     const region = key === 'p' || key === 'e' ? 'cpu' : key
@@ -274,9 +282,11 @@ export function createSilicon(scene: T.Scene, renderer: T.WebGLRenderer, spec: S
   add('memory', memory + size, [0, -1.6, 5.62, 1.025])
 
   const flux = field()
+  const streams = new T.Group()
+  body.add(streams)
   for (const side of [-1, 1])
     flux.points(
-      body,
+      streams,
       330,
       26,
       `
@@ -306,6 +316,8 @@ export function createSilicon(scene: T.Scene, renderer: T.WebGLRenderer, spec: S
     bounds: [8.3, 6.52],
     update(f) {
       const focus = f.part ?? 'all'
+      cap.visible = showCover(f.view, focus)
+      const exploded = f.view === 'xray' && focus === 'all'
       const [x, y, z, zoom] = views[focus] ?? views.all
       const alpha = f.dt === 0 ? 1 : 1 - Math.exp(-f.dt * 6.6)
       scale += (zoom - scale) * alpha
@@ -313,7 +325,7 @@ export function createSilicon(scene: T.Scene, renderer: T.WebGLRenderer, spec: S
       center.x += (x - center.x) * alpha
       center.y += (y - center.y) * alpha
       center.z += (z - center.z) * alpha
-      const energy = Math.sqrt(Math.max(0, f.activity?.cpu ?? 0, f.activity?.gpu ?? 0))
+      const energy = f.flow ? Math.sqrt(f.load) : 0
       const drift = Math.sin(f.beat * 0.44) * energy * (1 - close)
       body.rotation.set(
         -0.69 + close * 0.32 + drift * 0.032,
@@ -325,12 +337,16 @@ export function createSilicon(scene: T.Scene, renderer: T.WebGLRenderer, spec: S
       body.position.copy(center).applyEuler(body.rotation).multiplyScalar(-scale)
       for (const b of banks) {
         const active = focus === b.region
-        b.group.position.z += ((active ? 0.275 : 0) - b.group.position.z) * alpha
+        const height = active ? 0.275 : exploded ? (b.region === 'memory' ? 0.19 : 0.39) : 0
+        b.group.position.z += (height - b.group.position.z) * alpha
         b.draw(f, active)
       }
       rim.color.setHex(0x5df9dc).multiplyScalar(0.68 + energy * (0.38 + drift * 0.2))
-      flux.update(f)
-      flux.uniforms.load.value = Math.min(1, energy * 1.7)
+      streams.visible = energy > 0
+      if (streams.visible) {
+        flux.update(f)
+        flux.uniforms.load.value = Math.min(1, energy * 1.7)
+      }
     },
     dispose: () => env.dispose(),
   }

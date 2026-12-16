@@ -31,7 +31,12 @@ test('an explicit zero GPU RPM overrides other fan readings and missing telemetr
 
 test('fan motion stays in range even when readings exceed the illustration scale', () => {
   const sys = { values: {}, sensors: [{ name: 'Pump', unit: 'RPM', value: 3200 }] }
-  assert.equal(cooling(sys).caseFan, 1)
+  assert.equal(cooling(sys).caseFan, 0)
+  assert.equal(
+    cooling({ values: {}, sensors: [{ name: 'Fan', label: '水泵', unit: 'RPM', value: 2000 }] }).caseFan,
+    0,
+  )
+  assert.equal(cooling({ values: {}, sensors: [{ name: 'Fan', unit: 'RPM', value: 3200 }] }).caseFan, 1)
   assert.equal(cooling(sys, { values: { fanRPM: 3200 } }).fan, 1)
   assert.equal(cooling(sys, { values: { fan: -1 } }).fan, 0)
 })

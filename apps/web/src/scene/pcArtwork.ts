@@ -10,9 +10,11 @@ export type Rig = { board: string; cpu: string; modules: number; drives: number;
 
 function buildShell(variant: Enclosure) {
   const group = new T.Group()
-  const { neon, glass } = housing(group, variant)
+  const casing = new T.Group()
+  group.add(casing)
+  const { neon, glass } = housing(casing, variant)
   const cool = createPCCooling(group, variant === 'porcelain', variant === 'frame')
-  return { group, neon, glass, cool }
+  return { group, casing, neon, glass, cool }
 }
 
 function floorShadow() {
@@ -113,12 +115,17 @@ export function createTower(scene: T.Scene, renderer: T.WebGLRenderer, rig: Rig)
         look = next
       }
       const shell = shells.get(next)!
+      const exposed = f.view === 'xray'
+      if (shell.casing.visible === exposed) {
+        shell.casing.visible = !exposed
+        shadow.needsUpdate = true
+      }
       const close = f.inspection === 'board',
         low = f.inspection === 'card'
       const a = f.dt === 0 ? 1 : 1 - Math.exp(-f.dt * 6.6)
-      scale += ((close ? 1.85 : low ? 1.56 : 1) - scale) * a
+      scale += ((close ? 1.85 : low ? 1.56 : exposed ? 1.09 : 1) - scale) * a
       pitch += ((close ? 0.035 : low ? -0.36 : 0.14) - pitch) * a
-      yaw += ((close ? -0.07 : low ? -0.18 : -0.64) - yaw) * a
+      yaw += ((close ? -0.07 : low ? -0.18 : exposed ? -0.22 : -0.64) - yaw) * a
       center.x += ((close ? -0.54 : low ? -0.36 : 0) - center.x) * a
       center.y += ((close ? 0.94 : low ? -0.035 : 0) - center.y) * a
       body.rotation.set(pitch, yaw + Math.sin(f.t * 0.29) * 0.022, 0, 'YXZ')
@@ -135,10 +142,10 @@ export function createTower(scene: T.Scene, renderer: T.WebGLRenderer, rig: Rig)
       cam.updateProjectionMatrix()
       if (!shadow.needsUpdate) shadow.updateMatrices(key)
       if (shell.glass) shell.glass.visible = !(close || low)
-      const pulse = 0.5 + 0.5 * Math.sin(f.beat * 1.4)
+      const pulse = f.flow ? Math.sqrt(f.load) * (0.5 + 0.5 * Math.sin(f.beat * 1.4)) : 0
       shell.neon.color.setHex(next === 'frame' ? 0xffb571 : 0x75ffeb).multiplyScalar(0.78 + pulse * 0.28)
-      rim.intensity = 1.06 + pulse * 0.39 + f.load * 0.3
-      lamp.intensity = (next === 'frame' ? 0.14 : 0.6 + pulse * 0.23) * scale * scale
+      rim.intensity = 1.06 + pulse * 0.94 + (f.view === 'life' ? f.load * 0.52 : 0)
+      lamp.intensity = (next === 'frame' ? 0.14 + pulse * 0.37 : 0.6 + pulse * 0.89) * scale * scale
       lamp.distance = 4 * scale
       board(f.cpuTemp)
       card?.(f.dt, f.fan, f.heat)

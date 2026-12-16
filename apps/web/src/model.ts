@@ -374,6 +374,8 @@ export type InsightsData = {
 }
 export type Drive = {
   id: number
+  bus?: string
+  capacity?: number // Whole physical device, GiB
   thermometers?: { number: number; degrees: number }[]
   name: string
   model?: string
@@ -491,7 +493,8 @@ export type HardwareHealth = {
 }
 export type Sys = {
   platform?: 'windows' | 'darwin' | 'linux'
-  chassis?: 'desktop' | 'server'
+  manufacturer?: string
+  chassis?: 'desktop' | 'server' | 'mobile' | 'workstation' | 'all-in-one' | 'mini'
   architecture?: string
   model?: string
   unifiedMemory?: boolean
@@ -513,7 +516,15 @@ export type Sys = {
     class?: 'P' | 'E'
   }[]
   health?: HardwareHealth
-  modules?: { slot?: string; model?: string; capacity: number; speed?: number; millivolts?: number }[]
+  modules?: {
+    slot?: string
+    model?: string
+    type?: string
+    formFactor?: string
+    capacity: number
+    speed?: number
+    millivolts?: number
+  }[]
   bootEvents?: { id: 12 | 13 | 41; at: number }[]
   drives?: Drive[]
   adapters?: Adapter[]

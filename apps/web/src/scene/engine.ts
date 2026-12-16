@@ -3,8 +3,11 @@ import { intensity } from './edition'
 import { createArtwork } from './artwork'
 import type { Enclosure } from './pcCase'
 import type { Activity } from './scenePlan'
+import type { SceneView } from './sceneViews'
 
 export interface Signal {
+  view: SceneView
+  flow: boolean
   part?: string
   activity?: Activity
   load: number
@@ -56,6 +59,7 @@ export function mountScene(
     visible = false,
     dirty = true
   let t = 0,
+    transition = 0,
     load = signal.load,
     heat = signal.heat,
     fan = signal.fan,
@@ -104,11 +108,16 @@ export function mountScene(
       camera.zoom = zoom
       camera.updateProjectionMatrix()
     }
-    const approach = still ? 1 : 1 - Math.exp(-dt * 1.9)
-    load += (signal.load - load) * approach
+    // Resting exteriors and cutaways only draw on demand. Keep rendering
+    // long enough to settle an inspection or the user's camera movement.
+    transition = still ? 0 : Math.max(0, transition - dt)
+    const active =
+      !still && (signal.flow || signal.fan > 0 || (signal.caseFan ?? 0) > 0 || transition > 0)
+    const approach = !active ? 1 : 1 - Math.exp(-dt * 1.9)
+    load = signal.load === 0 ? 0 : load + (signal.load - load) * approach
     heat += (signal.heat - heat) * approach
     fan = signal.fan === 0 ? 0 : fan + (signal.fan - fan) * approach
-    if (!still) {
+    if (!still && signal.flow) {
       t += dt * intensity
       beat += dt * intensity * (0.68 + load * 1.45)
     }
@@ -116,7 +125,7 @@ export function mountScene(
     art.update({
       ...signal,
       t,
-      dt: still ? 0 : dt,
+      dt: active ? dt : 0,
       beat,
       load,
       heat,
@@ -125,7 +134,11 @@ export function mountScene(
       reduced: motion.matches,
     })
     renderer.render(scene, camera)
-    if (!still) request()
+    const moving =
+      Math.abs(aimX + hoverX - yaw) > 0.0001 ||
+      Math.abs(aimY + hoverY - pitch) > 0.0001 ||
+      targetZoom !== zoom
+    if (active || (!still && moving)) request()
   }
   const resize = new ResizeObserver(() => {
     const w = canvas.clientWidth,
@@ -267,6 +280,13 @@ export function mountScene(
     reset,
     zoomBy,
     update: (next: Signal) => {
+      if (
+        signal.view !== next.view ||
+        signal.part !== next.part ||
+        signal.inspection !== next.inspection ||
+        signal.enclosure !== next.enclosure
+      )
+        transition = 1.35
       signal = next
       invalidate()
     },

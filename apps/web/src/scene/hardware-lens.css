@@ -1,0 +1,109 @@
+.lens-window {
+  color: var(--ink);
+  background: var(--panel);
+  backdrop-filter: blur(36px) saturate(130%);
+  box-shadow: 0 20px 90px #06212738;
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  width: min(490px, calc(100vw - 24px));
+  margin: auto;
+  padding: 0;
+  max-height: min(650px, 86dvh);
+  overscroll-behavior: contain;
+}
+.lens-window::backdrop {
+  background: #06121780;
+  backdrop-filter: blur(8px);
+}
+.lens-window > div {
+  padding: clamp(18px, 4vw, 26px);
+}
+.lens-window header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.lens-window h2 {
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+  margin: 0 0 4px;
+}
+.lens-window header span,
+.hardware-lens p {
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.lens-window header button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--well);
+  flex-shrink: 0;
+  color: var(--ink);
+}
+.hardware-lens {
+  color: var(--ink);
+}
+.lens-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  background: var(--well);
+  padding: 4px;
+  border-radius: 18px;
+}
+.lens-tabs button {
+  flex: 1 0 auto;
+  min-width: 54px;
+  min-height: 36px;
+  border-radius: 14px;
+  padding: 4px 8px;
+  font-size: 0.84rem;
+  font-weight: 550;
+  color: var(--secondary);
+}
+.lens-tabs button[aria-pressed='true'] {
+  color: var(--aqua);
+  background: color-mix(in srgb, var(--aqua) 14%, transparent);
+}
+.hardware-lens dl {
+  margin: 8px 0;
+}
+.hardware-lens dl div {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  justify-content: space-between;
+  padding: 12px 0;
+  line-height: 1.5;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+.hardware-lens dl div + div {
+  border-top: 1px solid var(--border);
+}
+.hardware-lens dt {
+  color: var(--secondary);
+  max-width: 50%;
+  flex-shrink: 0;
+}
+.hardware-lens dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 580;
+  font-variant-numeric: tabular-nums;
+}
+.lens-window button:hover,
+.lens-tabs button:hover {
+  background: color-mix(in srgb, var(--aqua) 10%, var(--well));
+}
+@media (max-width: 430px) {
+  .lens-tabs button {
+    flex-basis: 29%;
+  }
+}
