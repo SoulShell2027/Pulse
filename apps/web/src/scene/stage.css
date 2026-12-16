@@ -678,9 +678,14 @@ main.wrap:has(.is-expanded) {
     font-size: 0.8rem;
     gap: 6px;
   }
-  .stage .vitals svg {
+  .stage .vitals button > span svg {
     display: block;
     width: 14px;
+    height: 14px;
+  }
+  .stage .vitals .signal-trace {
+    display: block;
+    width: 65px;
     height: 14px;
   }
   .stage .vitals strong {
