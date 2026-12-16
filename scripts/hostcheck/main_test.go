@@ -17,6 +17,20 @@ func expectFailure(t *testing.T, run func()) {
 	run()
 }
 
+func TestReleaseScope(t *testing.T) {
+	for _, tt := range []struct {
+		version          string
+		tasks, migration bool
+	}{
+		{"7.3.0-organic", false, false}, {"7.4.0-organic", true, false},
+		{"8.0.0-organic", true, true}, {"next", true, true},
+	} {
+		if hasTasks(tt.version) != tt.tasks || hasMigration(tt.version) != tt.migration {
+			t.Fatalf("incorrect validation scope %s", tt.version)
+		}
+	}
+}
+
 func TestReplayRequiresMeasurementsAndPreservesZero(t *testing.T) {
 	point := func(values string) (s Point) {
 		t.Helper()

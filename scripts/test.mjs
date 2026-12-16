@@ -29,6 +29,7 @@ run(process.execPath, [
   'scripts/tower.test.mjs',
 ])
 run('go', ['test', '-count=1', 'scripts/hostcheck/main.go', 'scripts/hostcheck/main_test.go'])
+run('go', ['test', '-count=1', 'scripts/offlinecheck/main.go', 'scripts/offlinecheck/main_test.go'])
 run('go', ['vet', './...'], goDir)
 run('go', ['test', '-count=1', './...'], goDir)
 if (process.platform !== 'win32') process.exit(0)

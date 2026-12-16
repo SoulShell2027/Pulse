@@ -285,7 +285,11 @@ func checkTasks(addr string) {
 	check(false, "no fresh task sample with fixture process")
 }
 
-func audit(addr, gpu string, s Snapshot, restarted bool) {
+// Only historical builds omit checks. Unknown versions retain all current gates.
+func hasTasks(version string) bool     { return version != "7.3.0-organic" }
+func hasMigration(version string) bool { return hasTasks(version) && version != "7.4.0-organic" }
+
+func audit(addr, gpu, version string, s Snapshot, restarted bool) {
 	sys := s.Live.System
 	withCapacity, withType := 0, 0
 	for _, d := range sys.Drives {
@@ -342,10 +346,14 @@ func audit(addr, gpu string, s Snapshot, restarted bool) {
 	}
 	get(addr, "apps", &apps)
 	check(apps.Local && apps.Listeners != nil, "missing application inventory")
-	checkTasks(addr)
-	var updates struct{ State string }
-	get(addr, "updates", &updates)
-	check(updates.State == "disabled", "automatic checks must be opt-in")
+	if hasTasks(version) {
+		checkTasks(addr)
+	}
+	if hasMigration(version) {
+		var updates struct{ State string }
+		get(addr, "updates", &updates)
+		check(updates.State == "disabled", "automatic checks must be opt-in")
+	}
 	var devices struct {
 		CanManage bool
 		Devices   []struct {
@@ -424,7 +432,7 @@ func session(bin, dir, version, gpu string, ref reference, prior Point, restarte
 	check(len(fresh.Live.GPUs) == ref.gpus && fresh.Live.System.UnifiedMemory == ref.unified, "GPU count or memory architecture changed")
 	matched := checkReview(ref.days, review(addr, gpu))
 	fmt.Printf("Old sample OK, %d populated prior days matched; ", matched)
-	audit(addr, gpu, fresh, restarted)
+	audit(addr, gpu, version, fresh, restarted)
 	return replay(addr, fresh.Live.Time, gpu)
 }
 func main() {
@@ -446,8 +454,10 @@ func main() {
 	baseline := replay(original, live.Live.Time, gpu)
 	ref := reference{baseline, review(original, gpu), len(live.Live.GPUs), live.Live.System.UnifiedMemory}
 	n := history(dir)
-	removeFixture := taskFixture(bin)
-	defer removeFixture()
+	if hasTasks(os.Args[2]) {
+		removeFixture := taskFixture(bin)
+		defer removeFixture()
+	}
 	if len(os.Args) == 4 {
 		ip, err := netip.ParseAddr(os.Args[3])
 		check(err == nil && ip.Is4() && ip.IsPrivate(), "peer must be a private IPv4 address")
@@ -456,16 +466,20 @@ func main() {
 		must(os.WriteFile(filepath.Join(dir, ".pulse-devices-v1.json"), data, 0600))
 	}
 	first := session(bin, dir, os.Args[2], gpu, ref, baseline, false)
-	backup, restored := filepath.Join(base, "backup"), filepath.Join(base, "restored")
-	for _, args := range [][]string{{"-data", dir, "-backup-to", backup}, {"-restore-from", backup, "-data", restored}} {
-		ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
-		cmd := exec.CommandContext(ctx, bin, args...)
-		cmd.Dir = base
-		err := cmd.Run()
-		cancel()
-		must(err)
+	restored := dir
+	if hasMigration(os.Args[2]) {
+		backup := filepath.Join(base, "backup")
+		restored = filepath.Join(base, "restored")
+		for _, args := range [][]string{{"-data", dir, "-backup-to", backup}, {"-restore-from", backup, "-data", restored}} {
+			ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
+			cmd := exec.CommandContext(ctx, bin, args...)
+			cmd.Dir = base
+			err := cmd.Run()
+			cancel()
+			must(err)
+		}
+		fmt.Printf("Migration OK, %d files identical; ", checkRestore(dir, restored))
 	}
-	fmt.Printf("Migration OK, %d files identical; ", checkRestore(dir, restored))
 	second := session(bin, restored, os.Args[2], gpu, ref, first, true)
 	check(snapshot(original).Live.Time > baseline.T, "installed service stalled")
 	fmt.Printf("OK %s %s/%s: %d segments, %d GPUs, old sample %d, restart %d -> %d\n", os.Args[2], runtime.GOOS, runtime.GOARCH, n, len(live.Live.GPUs), baseline.T, first.T, second.T)

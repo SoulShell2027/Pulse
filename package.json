@@ -17,6 +17,7 @@
     "ci:platform": "node scripts/ci-platform.mjs",
     "ci:all": "node scripts/ci-local.mjs",
     "verify:hosts": "node scripts/check-hosts.mjs",
+    "package:offline-check": "node scripts/package-offline-check.mjs",
     "build": "node scripts/build.mjs",
     "start": "node scripts/start.mjs",
     "package:all": "node scripts/build.mjs --zip --enhanced --all",

@@ -34,9 +34,10 @@ function windows(archive, dir, extra) {
   for (const id of Object.keys(deps)) {
     if (!id.startsWith('Microsoft.NETFramework.') && id !== 'System.Management') sensors.push(id + '.dll')
   }
+  const legacy = /^Pulse-7\.[34]\.0-organic-windows-x64\.zip$/.test(basename(archive))
   const files = [
     'Pulse.exe',
-    'PulseTray.exe',
+    ...(legacy ? [] : ['PulseTray.exe']),
     'Install.cmd',
     'Uninstall.cmd',
     'Stop-Preview.cmd',
