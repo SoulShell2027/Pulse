@@ -1,12 +1,17 @@
 import * as T from 'three'
 import { intensity } from './edition'
 import { createArtwork } from './artwork'
+import type { Enclosure } from './pcCase'
 
 export interface Signal {
   load: number
   heat: number
   fan: number
   frozen: boolean
+  cpuTemp?: number
+  caseFan?: number
+  enclosure?: Enclosure
+  inspection?: 'tower' | 'board' | 'card'
 }
 
 export type Frame = Signal & { t: number; dt: number; beat: number; reduced: boolean }
@@ -21,7 +26,12 @@ export interface Artwork {
 
 const clamp = T.MathUtils.clamp
 
-export function mountScene(canvas: HTMLCanvasElement, signal: Signal, failed: () => void) {
+export function mountScene(
+  canvas: HTMLCanvasElement,
+  signal: Signal,
+  failed: () => void,
+  build: typeof createArtwork = createArtwork,
+) {
   const context = canvas.getContext('webgl2', {
     alpha: true,
     antialias: true,
@@ -35,7 +45,7 @@ export function mountScene(canvas: HTMLCanvasElement, signal: Signal, failed: ()
   renderer.setClearColor(0x000000, 0)
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(26, 1, 0.05, 100)
-  const art = createArtwork(scene, renderer)
+  const art = build(scene, renderer)
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let raf = 0,
     last = 0,
@@ -80,13 +90,14 @@ export function mountScene(canvas: HTMLCanvasElement, signal: Signal, failed: ()
     const approach = still ? 1 : 1 - Math.exp(-dt * 1.9)
     load += (signal.load - load) * approach
     heat += (signal.heat - heat) * approach
-    fan += (signal.fan - fan) * approach
+    fan = signal.fan === 0 ? 0 : fan + (signal.fan - fan) * approach
     if (!still) {
       t += dt * intensity
       beat += dt * intensity * (0.68 + load * 1.45)
     }
     art.subject.rotation.set(pitch, yaw, 0, 'YXZ')
     art.update({
+      ...signal,
       t,
       dt: still ? 0 : dt,
       beat,
@@ -104,7 +115,11 @@ export function mountScene(canvas: HTMLCanvasElement, signal: Signal, failed: ()
       h = canvas.clientHeight
     if (!w || !h) return
     // Cap fill rate on 4K displays and phones with high device pixel ratios.
-    const dpr = Math.min(devicePixelRatio, 2, Math.sqrt(2300000 / (w * h)))
+    const dpr = Math.min(
+      Math.max(signal.enclosure ? 1.52 : 1, devicePixelRatio),
+      2,
+      Math.sqrt(2300000 / (w * h)),
+    )
     renderer.setSize(Math.round(w * dpr), Math.round(h * dpr), false)
     camera.aspect = w / h
     const [aw, ah] = art.bounds
@@ -130,8 +145,9 @@ export function mountScene(canvas: HTMLCanvasElement, signal: Signal, failed: ()
       aimY = clamp(drag.b + ((e.clientY - drag.y) * 2.4) / canvas.clientHeight, -1.24, 1.24)
     } else if (!drag && e.pointerType === 'mouse') {
       const box = canvas.getBoundingClientRect()
-      hoverX = ((e.clientX - box.x) / box.width - 0.5) * 0.42
-      hoverY = ((e.clientY - box.y) / box.height - 0.5) * 0.24
+      const drift = signal.enclosure ? 0.22 : 1
+      hoverX = ((e.clientX - box.x) / box.width - 0.5) * 0.42 * drift
+      hoverY = ((e.clientY - box.y) / box.height - 0.5) * 0.24 * drift
     }
     invalidate()
   }
@@ -215,7 +231,12 @@ export function mountScene(canvas: HTMLCanvasElement, signal: Signal, failed: ()
         if (o instanceof T.InstancedMesh) o.dispose()
       })
       geometries.forEach((g) => g.dispose())
-      materials.forEach((m) => m.dispose())
+      const maps = new Set<T.Texture>()
+      materials.forEach((m) => {
+        for (const value of Object.values(m)) if (value instanceof T.Texture) maps.add(value)
+        m.dispose()
+      })
+      maps.forEach((tex) => tex.dispose())
       art.dispose?.()
       renderer.dispose()
       if (!context.isContextLost()) renderer.forceContextLoss()

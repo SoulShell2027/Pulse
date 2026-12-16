@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import type { Artwork } from './engine'
 
 // A procedural studio: long softboxes reflected by the machined edges.
-function studio(renderer: T.WebGLRenderer) {
+export function studio(renderer: T.WebGLRenderer) {
   const w = 512,
     h = 256
   const data = new Float32Array(w * h * 4)

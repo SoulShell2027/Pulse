@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowUpRight, Expand, RotateCcw, Shrink, Pause, Play, CircuitBoard, Gpu } from 'lucide-react'
 import { SystemScene } from './SystemScene'
-import { metrics, value, shortName, type Metric } from '../model'
+import { metrics, value, time, shortName, type Metric } from '../model'
 import { GpuArt } from '../GpuArt'
 import type { View } from '../Trends'
 import { Rolling } from '../Rolling'
@@ -9,15 +9,25 @@ import type { mountScene, Signal } from './engine'
 import { Rhythm } from '../Rhythm'
 import { edition, sceneName } from './edition'
 import { SignalTrace } from './SignalTrace'
+import type { Rig } from './pcArtwork'
+import { looks, preference, preferredLook, cooling } from './tower'
 
-type Props = View & { paused: boolean; error: boolean; onPause: () => void; onHost: () => void }
+type Props = View & {
+  paused: boolean
+  error: boolean
+  onPause: () => void
+  onHost: () => void
+  showcase?: boolean
+}
 
 function Canvas({
   signal,
   pro,
   reset,
   fail,
+  rig,
 }: {
+  rig?: Rig
   signal: Signal
   pro: boolean
   reset: number
@@ -31,7 +41,16 @@ function Canvas({
   useEffect(() => {
     current.current = signal
     engine.current?.update(signal)
-  }, [signal.load, signal.heat, signal.fan, signal.frozen])
+  }, [
+    signal.load,
+    signal.heat,
+    signal.fan,
+    signal.frozen,
+    signal.inspection,
+    signal.cpuTemp,
+    signal.caseFan,
+    signal.enclosure,
+  ])
   useEffect(() => {
     let dead = false
     const unavailable = () => {
@@ -41,10 +60,15 @@ function Canvas({
       setUnavailable(true)
       fail()
     }
-    import('./engine')
-      .then(({ mountScene }) => {
+    Promise.all([import('./engine'), rig ? import('./pcArtwork') : Promise.resolve(null)])
+      .then(([{ mountScene }, pc]) => {
         if (dead || !ref.current) return
-        engine.current = mountScene(ref.current, current.current, unavailable)
+        engine.current = mountScene(
+          ref.current,
+          current.current,
+          unavailable,
+          pc && rig ? (s, r) => pc.createTower(s, r, rig) : undefined,
+        )
         setReady(!!engine.current)
       })
       .catch(unavailable)
@@ -56,7 +80,7 @@ function Canvas({
   }, [])
   useEffect(() => {
     engine.current?.reset()
-  }, [reset])
+  }, [reset, signal.inspection])
   if (unavailable)
     return (
       <div className="still-art" role="img" aria-label="当前为静态视图">
@@ -68,15 +92,18 @@ function Canvas({
       className={'artwork' + (ready ? ' ready' : '')}
       ref={ref}
       tabIndex={0}
-      aria-label={sceneName + '。拖动或使用方向键旋转，双击或按 Home 键复位。'}
+      aria-label={(rig ? '三维整机' : sceneName) + '。拖动或使用方向键旋转，双击或按 Home 键复位。'}
       title="拖动旋转，双击复位"
     />
   )
 }
 
-export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Props) {
-  const [expanded, expand] = useState(false)
-  const [whole, showWhole] = useState(false)
+export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showcase = false }: Props) {
+  const [expanded, expand] = useState(showcase)
+  const [whole, showWhole] = useState(showcase)
+  const [noTower, failTower] = useState(false)
+  const [enclosure, choose] = useState(preferredLook)
+  const [inspection, inspect] = useState<NonNullable<Signal['inspection']>>('tower')
   const [reset, resetView] = useState(0)
   const [fallback, setFallback] = useState(false)
   const root = useRef<HTMLElement>(null)
@@ -85,9 +112,25 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Pro
   const native = useRef(false)
   const freeze = paused || error
   const systemView = whole || !gpu
+  const tower = systemView && expanded && !noTower
+  const sys = data.live.system
+  const rig: Rig | undefined = tower
+    ? {
+        board: sys.board?.product ?? '',
+        cpu: sys.cpu,
+        modules: sys.modules?.length ?? 4,
+        drives: sys.drives?.length ?? 0,
+        gpu: gpu?.name,
+      }
+    : undefined
+  const focus = !gpu && inspection === 'card' ? 'tower' : inspection
   const cardName = gpu ? shortName(gpu.name) : ''
   const prefix = cardName.match(/^(?:NVIDIA )?(?:GeForce )?/)?.[0] ?? ''
-  const stats: Metric[] = systemView ? ['cpu', 'ram', 'read', 'rx'] : ['gpu', 'vram', 'temp', 'power']
+  const stats: Metric[] = tower
+    ? ['cpu', sys.values.cpuTemp == null ? 'ram' : 'cpuTemp', gpu ? 'gpu' : 'read', gpu ? 'temp' : 'rx']
+    : systemView
+      ? ['cpu', 'ram', 'read', 'rx']
+      : ['gpu', 'vram', 'temp', 'power']
   const unit = gpu ?? data.live.system
   const utilization = systemView
     ? Math.max(data.live.system.values.cpu ?? -1, gpu?.values.gpu ?? -1)
@@ -99,6 +142,7 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Pro
     heat,
     fan: Math.max(0, (gpu?.values.fan ?? 0) / 100),
     frozen: freeze,
+    ...(tower ? { ...cooling(sys, gpu), enclosure, inspection: focus } : {}),
   }
   const state = paused
     ? '已暂停'
@@ -121,13 +165,15 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Pro
   function wake() {
     root.current?.classList.remove('quiet')
     clearTimeout(start.current)
-    if (expanded && !freeze)
+    if (expanded && !freeze && !showcase)
       start.current = window.setTimeout(() => root.current?.classList.add('quiet'), 2800)
   }
   function exit() {
+    if (showcase) return
     if (document.fullscreenElement === root.current && native.current)
       void document.exitFullscreen().catch(() => {})
     native.current = false
+    inspect('tower')
     expand(false)
   }
   function toggle() {
@@ -146,13 +192,14 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Pro
   useEffect(() => {
     wake()
     return () => clearTimeout(start.current)
-  }, [expanded, freeze])
+  }, [expanded, freeze, systemView])
   useEffect(() => {
     if (!expanded) return
     const section = root.current!
     const onChange = () => {
       if (native.current && document.fullscreenElement !== section) {
         native.current = false
+        inspect('tower')
         expand(false)
       }
     }
@@ -179,7 +226,10 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Pro
     <section
       ref={root}
       className={'stage ' + edition + (expanded ? ' is-expanded' : '') + (freeze ? ' frozen' : '')}
-      aria-label={sceneName}
+      aria-label={tower ? '整机沉浸模式' : sceneName}
+      data-pc={tower || undefined}
+      data-look={tower ? enclosure : undefined}
+      data-zoom={tower ? focus : undefined}
       role={expanded ? 'dialog' : undefined}
       aria-modal={expanded || undefined}
       style={{ '--tint': tint || undefined, '--cycle': 3.8 - 2.6 * load + 's' } as CSSProperties}
@@ -189,7 +239,16 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Pro
       onFocus={wake}
     >
       <div className="stage-aura" aria-hidden />
-      {systemView ? (
+      {rig ? (
+        <Canvas
+          key={JSON.stringify(rig)}
+          pro={false}
+          rig={rig}
+          signal={signal}
+          reset={reset}
+          fail={() => failTower(true)}
+        />
+      ) : systemView ? (
         <SystemScene data={data} gpu={gpu} quiet={freeze} expanded={expanded} />
       ) : gpu || edition === 'energy' ? (
         <Canvas
@@ -211,7 +270,7 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Pro
           disabled={expanded}
           aria-label="查看设备信息"
         >
-          <span>{systemView ? '整机' : 'GPU ' + gpu?.index}</span>
+          <span>{showcase ? '外观预览' : systemView ? '整机' : 'GPU ' + gpu?.index}</span>
           <strong>
             {systemView ? (
               data.live.system.name
@@ -226,11 +285,16 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Pro
         </button>
         <div className="stage-controls">
           {expanded && (
-            <button onClick={onPause} aria-label={paused ? '继续刷新' : '暂停刷新'}>
+            <button
+              onClick={onPause}
+              aria-label={
+                showcase ? (paused ? '继续动效' : '暂停动效') : paused ? '继续刷新' : '暂停刷新'
+              }
+            >
               {paused ? <Play size={17} /> : <Pause size={17} />}
             </button>
           )}
-          {gpu && (
+          {gpu && !showcase && (
             <button
               className="scene-switch"
               aria-label={whole ? '查看显卡场景' : '查看整机场景'}
@@ -241,26 +305,83 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause }: Pro
               <span>{whole ? '显卡' : '整机'}</span>
             </button>
           )}
-          {!systemView && !fallback && (gpu || edition === 'energy') && (
+          {(tower || (!systemView && !fallback && (gpu || edition === 'energy'))) && (
             <button aria-label="复位视角" title="复位视角" onClick={() => resetView((x) => x + 1)}>
               <RotateCcw size={17} />
             </button>
           )}
-          <button
-            ref={tools}
-            onClick={toggle}
-            aria-label={expanded ? '退出沉浸模式' : '沉浸模式'}
-            title={expanded ? '退出沉浸模式' : '沉浸模式'}
-          >
-            {expanded ? <Shrink size={17} /> : <Expand size={17} />}
-            <span>{expanded ? '退出沉浸' : '沉浸模式'}</span>
-          </button>
+          {!showcase && (
+            <button
+              ref={tools}
+              onClick={toggle}
+              aria-label={expanded ? '退出沉浸模式' : '沉浸模式'}
+              title={expanded ? '退出沉浸模式' : '沉浸模式'}
+            >
+              {expanded ? <Shrink size={17} /> : <Expand size={17} />}
+              <span>{expanded ? '退出沉浸' : '沉浸模式'}</span>
+            </button>
+          )}
         </div>
       </div>
+      {tower && (
+        <>
+          <div role="group" aria-label="机箱外观" className="pc-switch pc-looks">
+            {looks.map(([look, title]) => (
+              <button
+                key={look}
+                aria-pressed={enclosure === look}
+                onClick={() => {
+                  choose(look)
+                  try {
+                    localStorage.setItem(preference, look)
+                  } catch {
+                    /* Preferences may be disabled. */
+                  }
+                }}
+              >
+                <i data-swatch={look} aria-hidden />
+                {title}
+              </button>
+            ))}
+          </div>
+          <div className="pc-detail">
+            <strong>
+              {focus === 'board'
+                ? [sys.board?.product, sys.cpu].filter(Boolean).join(' · ')
+                : focus === 'card'
+                  ? cardName
+                  : [sys.cpu, cardName].filter(Boolean).join(' · ')}
+            </strong>
+            <div role="group" aria-label="观察部件" className="pc-switch pc-target">
+              <button aria-pressed={focus === 'tower'} onClick={() => inspect('tower')}>
+                整机
+              </button>
+              <button aria-pressed={focus === 'board'} onClick={() => inspect('board')}>
+                主板
+              </button>
+              {gpu && (
+                <button aria-pressed={focus === 'card'} onClick={() => inspect('card')}>
+                  显卡
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="pc-note">
+            {showcase && <b>{time(data.live.time)} 采样快照 · 非实时</b>}机箱及散热布局示意 ·
+            转速按比例演示
+          </div>
+          <div className="pc-hint">拖动旋转 · 双击复位</div>
+        </>
+      )}
+      {noTower && systemView && expanded && (
+        <div className="pc-note">三维视图不可用，已切换到整机示意图{showcase ? ' · 非实时快照' : ''}</div>
+      )}
       <div className="vitals">
         {stats.map((k) => {
           const m = metrics[k],
-            reading = (systemView ? data.live.system : unit).values[k]
+            reading = (
+              tower && (k === 'gpu' || k === 'temp') ? unit : systemView ? data.live.system : unit
+            ).values[k]
           return (
             <button
               key={k}

@@ -10,6 +10,7 @@ run(process.execPath, [
   'scripts/device-config.test.mjs',
   'scripts/history-compare.test.mjs',
   'scripts/sensor-display.test.mjs',
+  'scripts/tower.test.mjs',
 ])
 run('go', ['vet', './...'], goDir)
 run('go', ['test', '-count=1', './...'], goDir)

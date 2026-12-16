@@ -1,4 +1,4 @@
-# Pulse 6.0.0 · 共生
+# Pulse 6.1.0 · 共生
 
 Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、TypeScript 和 Three.js 编译后随 EXE 一同分发，在浏览器里直接运行。
 
@@ -11,6 +11,24 @@ Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、
 在总览的显卡场景里拖动或使用方向键旋转，双击、按 Home 键或点复位按钮恢复视角。点击沉浸模式可放大主体，静置约三秒隐藏工具栏。移动指针、轻触或按 Tab 唤回，按 Esc 或点击退出沉浸返回。
 
 显卡场景在浏览器中用 WebGL 2 绘制，没有三维加速时显示静态插图。打开系统的减少动态效果后可手动旋转。暂停、连接中断、页面进入后台或场景离开视口时停止自动渲染。
+
+## 6.1.0 在沉浸模式里近看整机
+
+在「总览」切到「整机」，再点「沉浸模式」。普通整机视图仍用活动示意图展示各部件的负载，进入沉浸模式后可以旋转三维主机。
+
+1. 选择「深色侧透」「白色侧透」或「开放架」。想看清主板与显卡之间的布局，可以先切到「开放架」。
+2. 在画面下方选「主板」或「显卡」查看局部，选「整机」回到全景。
+3. 拖动旋转，双击画面或按 `Home` 复位。按 `Esc` 退出沉浸模式。
+
+硬件型号和读数来自采集。机箱、部件位置和散热布局为示意，风扇动画按比例演示，实际转速请在「硬件 → 温度与散热」查看。浏览器无法使用 WebGL 2 时，整机沉浸模式会回退到原有活动示意图。
+
+从源码生成单文件预览时，可在已安装依赖的项目根目录用 PowerShell 7 运行以下命令。本机看板需已在 9610 端口运行。
+
+```powershell
+curl.exe --noproxy "*" -fsS "http://127.0.0.1:9610/api/snapshot?range=5m&gpu=0" | node apps/web/preview.mjs
+```
+
+输出的 `dist/Pulse-6.1.0-preview.html` 可离线打开。文件保留硬件型号、部分规格、采样值和短趋势，不包含主机名、IP、进程或其他设备列表。预览不会继续采集数据，也不会进入部署包。
 
 ## 6.0.0 从整机到算力中心
 
@@ -151,7 +169,7 @@ Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、
 | 局域网普通服务 | `Install.cmd` | 看板使用 LocalService，首次安装不添加高权限采集服务 |
 | 局域网增强服务 | 增强包里的 `Install-Enhanced.cmd` | 需管理员确认。添加独立的整机采集服务，仅在缺少 PawnIO 时安装包内驱动 |
 
-[增强版 ZIP](dist/Pulse-6.0.0-organic-windows-x64-enhanced.zip) 含 [PawnIO 2.2.0 官方安装器](https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0) 的原始签名文件，位置为 `drivers/PawnIO_setup.exe`。增强版另附 [SHA-256](dist/Pulse-6.0.0-organic-windows-x64-enhanced.zip.sha256)。普通版不含驱动。本机预览如需单独安装，请选官方签名版。安装器若要求重启，请自行安排时间重启后再运行增强安装。
+[增强版 ZIP](dist/Pulse-6.1.0-organic-windows-x64-enhanced.zip) 含 [PawnIO 2.2.0 官方安装器](https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0) 的原始签名文件，位置为 `drivers/PawnIO_setup.exe`。增强版另附 [SHA-256](dist/Pulse-6.1.0-organic-windows-x64-enhanced.zip.sha256)。普通版不含驱动。本机预览如需单独安装，请选官方签名版。安装器若要求重启，请自行安排时间重启后再运行增强安装。
 
 ### 局域网服务的权限与升级
 
@@ -184,7 +202,7 @@ Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、
 
 | 页面 | 从这里开始 |
 | --- | --- |
-| 总览 | 在显卡与整机场景之间切换，点读数查看曲线，进入沉浸模式在副屏展示。 |
+| 总览 | 在显卡与整机场景之间切换，点读数查看曲线。进入整机沉浸模式可更换机箱外观，近看主板或显卡。 |
 | 设备 | 在本机添加设备和管理汇总权限。按单卡显存与负载找设备，查看统一应用、显卡历史对比和异常中心。 |
 | 硬件 | 点「硬件健康档案」看温升和异常。点击 CPU 线程固定观察负载和频率。点击读数看趋势。展开「功耗、散热与纠错」查驱动限频计数和 ECC。往下查看内存、物理盘、网卡，固定常看的传感器。 |
 | 应用 | 收藏和打开网页，筛选「需关注」或切换列表核对绑定。点应用名查看进程树、1 小时或 24 小时运行记录，展开「已停止监听」回看近期事件。 |
@@ -202,12 +220,12 @@ Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、
 
 ## 独立预览
 
-`main` 采用「共生」设计，沿用有机生命主题与 `organic` 包名。在本工作目录执行 `pnpm package` 会生成 [Windows x64 部署包](dist/Pulse-6.0.0-organic-windows-x64.zip) 和 [SHA-256 文件](dist/Pulse-6.0.0-organic-windows-x64.zip.sha256)。包中不含采样数据、访问凭据或项目源码。
+`main` 采用「共生」设计，沿用有机生命主题与 `organic` 包名。在本工作目录执行 `pnpm package` 会生成 [Windows x64 部署包](dist/Pulse-6.1.0-organic-windows-x64.zip) 和 [SHA-256 文件](dist/Pulse-6.1.0-organic-windows-x64.zip.sha256)。包中不含采样数据、访问凭据或项目源码。
 
 在解压目录双击 Pulse.exe，或在仓库根目录启动本机预览，然后打开 [本机看板](http://127.0.0.1:9610/)。
 
 ```powershell
-.\dist\Pulse-6.0.0-organic-windows-x64\Pulse.exe -no-open
+.\dist\Pulse-6.1.0-organic-windows-x64\Pulse.exe -no-open
 ```
 
 关闭浏览器后程序仍在采集。运行同目录的 Stop-Preview.cmd 可以停止它。升级预览前先停止旧版本，沿用数据目录即可保留历史和从页面保存的设备列表。更换解压目录时，请复制仍在使用的 `apps.json` 和旧版 `devices.json`。重打包前也需关闭正在运行的同一版本预览。

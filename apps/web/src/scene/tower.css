@@ -1,0 +1,341 @@
+html:has(.stage.is-expanded) {
+  scrollbar-gutter: auto;
+}
+/* The chassis has a floor line; keep it separate from the floating GPU artwork. */
+.stage.fusion[data-pc] {
+  --haze: #18777667;
+  --fill: #bb725040;
+  background: linear-gradient(#070f16 5%, #112327 71%, #0c181d 80%, #060e13);
+}
+.stage.fusion[data-look='porcelain'] {
+  --haze: #5ba7be66;
+  --fill: #c3cdd950;
+}
+.stage.fusion[data-look='frame'] {
+  --haze: #19615d80;
+  --fill: #be633e55;
+}
+.stage.fusion[data-pc]::before {
+  background:
+    radial-gradient(ellipse 36% 12% at 50% 80%, #baccc628, transparent),
+    radial-gradient(ellipse 36% 63% at 35% 44%, var(--haze), transparent),
+    radial-gradient(ellipse 38% 72% at 70% 58%, var(--fill), transparent);
+}
+.stage[data-pc] .stage-aura {
+  filter: opacity(0.36);
+}
+.stage.fusion.is-expanded[data-pc] .artwork {
+  inset: 9% 0 auto;
+  width: 100%;
+  height: 76%;
+  max-height: none;
+  transform: none;
+  mask-image: linear-gradient(#000 97%, transparent);
+}
+.stage.fusion.is-expanded[data-pc]:not([data-zoom='tower']) .artwork {
+  mask-image:
+    linear-gradient(transparent, #000 9% 90%, transparent),
+    linear-gradient(90deg, transparent 14%, #000 25% 75%, transparent 86%);
+  mask-composite: intersect;
+}
+.stage[data-pc] .mood {
+  inset: max(73px, calc(env(safe-area-inset-top) + 51px)) auto auto 3.6%;
+  font-size: 0.78rem;
+  color: #ccdedf;
+  transform: none;
+}
+.pc-switch {
+  display: flex;
+  width: max-content;
+  margin: auto;
+  border-radius: 99px;
+  background: #dae9f00a;
+  box-shadow:
+    inset 0 0 0 1px #d8e9f01f,
+    inset 0 1px 0 #ffffff0d,
+    0 4px 20px #0001;
+  backdrop-filter: blur(18px);
+  padding: 4px;
+  align-items: center;
+}
+.pc-switch button {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px;
+  gap: 8px;
+  min-height: 34px;
+  border-radius: 99px;
+  font-size: 0.835rem;
+  font-weight: 520;
+  color: #adbec4;
+  transition:
+    background 0.28s,
+    color 0.26s,
+    box-shadow 0.28s;
+}
+.pc-switch button:hover {
+  color: #f1fcff;
+  background: #ffffff0a;
+}
+.pc-switch button[aria-pressed='true'] {
+  color: #faffff;
+  background: linear-gradient(#f1fffd26, #d4e6ef1a);
+  box-shadow:
+    inset 0 1px 1px #fff3,
+    inset 0 0 0 1px #d2fffb15,
+    0 1px 6px #0003;
+}
+.pc-looks {
+  position: absolute;
+  inset: max(22px, env(safe-area-inset-top)) 0 auto;
+}
+.pc-looks i {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #576674, #101722 75%);
+  box-shadow:
+    inset 0 0 0 1px #ffffff40,
+    0 1px 3px #0009;
+}
+.pc-looks i[data-swatch='porcelain'] {
+  background: linear-gradient(135deg, #fff, #bbc7d2);
+}
+.pc-looks i[data-swatch='frame'] {
+  background: none;
+  box-shadow: inset 0 0 0 2px #d59b66;
+  border-radius: 4px;
+  transform: rotate(45deg);
+  width: 10px;
+  height: 10px;
+  margin: 0 2px;
+}
+.pc-detail {
+  position: absolute;
+  inset: auto 0 3.9%;
+  text-align: center;
+  pointer-events: none;
+}
+.pc-detail strong {
+  display: block;
+  font-weight: 500;
+  color: #e8f2f5;
+  font-size: clamp(0.8rem, 1.13vw, 1.07rem);
+  margin: 0 auto 14px;
+  max-width: 88%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 6px #05080b;
+}
+.pc-target {
+  pointer-events: auto;
+}
+.pc-target button {
+  min-width: 76px;
+}
+.pc-note,
+.pc-hint {
+  position: absolute;
+  bottom: calc(3.9% + 9px);
+  font-size: 0.765rem;
+  color: #9bafb7;
+  line-height: 1.65;
+  left: 3.6%;
+  pointer-events: none;
+}
+.pc-note b {
+  display: block;
+  color: #d5e1e4;
+  font-weight: 530;
+}
+.pc-hint {
+  left: auto;
+  right: 3.6%;
+}
+:is(.pc-looks, .pc-target, .pc-note, .pc-hint, .pc-detail strong) {
+  transition:
+    opacity 0.35s,
+    visibility 0s;
+}
+.quiet :is(.pc-looks, .pc-target, .pc-hint, .pc-note) {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.45s,
+    visibility 0s 0.45s;
+}
+@media (max-width: 1100px) {
+  .stage[data-pc] .stage-controls button:has(span) {
+    padding: 0;
+  }
+  .stage[data-pc] .stage-controls span {
+    display: none;
+  }
+  .pc-switch button {
+    padding: 0 12px;
+  }
+  .stage[data-pc] .identity {
+    max-width: 24%;
+  }
+  .pc-note {
+    font-size: 0.69rem;
+    max-width: 23%;
+  }
+}
+@media (max-width: 850px), (max-aspect-ratio: 11/10) {
+  .stage[data-pc] .stage-head {
+    inset: max(10px, env(safe-area-inset-top)) 4% auto;
+  }
+  .stage[data-pc] .identity {
+    max-width: 46%;
+  }
+  .pc-looks {
+    top: max(64px, calc(env(safe-area-inset-top) + 50px));
+  }
+  .stage.fusion.is-expanded[data-pc] .artwork {
+    top: calc(109px + env(safe-area-inset-top));
+    height: calc(100% - 354px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  .stage.fusion.is-expanded[data-pc]:not([data-zoom='tower']) .artwork {
+    mask-image: linear-gradient(transparent, #000 9% 90%, transparent);
+  }
+  .stage[data-pc] .vitals {
+    inset: auto 4% calc(95px + env(safe-area-inset-bottom));
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: auto;
+    gap: 4px;
+    transform: none;
+  }
+  .stage[data-pc] .vitals button {
+    min-width: 0;
+    gap: 6px;
+    align-items: center;
+    min-height: 0;
+  }
+  .stage[data-pc] .vitals button > span {
+    font-size: clamp(0.68rem, 2.76vw, 0.84rem);
+    white-space: nowrap;
+  }
+  .stage[data-pc] .vitals strong {
+    font-size: clamp(1.12rem, 4.7vw, 1.62rem);
+  }
+  .stage[data-pc] .vitals svg {
+    display: none;
+  }
+  .pc-detail {
+    bottom: calc(166px + env(safe-area-inset-bottom));
+  }
+  .pc-detail strong {
+    font-size: 0.79rem;
+    margin-bottom: 10px;
+  }
+  .pc-switch button {
+    font-size: 0.8rem;
+    padding-inline: 11px;
+    min-height: 37px;
+  }
+  .pc-hint {
+    display: none;
+  }
+  .stage[data-pc] .mood {
+    inset: auto 0 calc(58px + env(safe-area-inset-bottom));
+    justify-content: center;
+  }
+  .stage[data-pc] .pc-note {
+    inset: auto 0 calc(12px + env(safe-area-inset-bottom));
+    text-align: center;
+    max-width: 100%;
+    font-size: 0.69rem;
+  }
+}
+@media (max-height: 715px) and (orientation: portrait) {
+  .stage[data-pc] .mood {
+    display: none;
+  }
+  .stage[data-pc] .vitals {
+    bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+  .pc-detail {
+    bottom: calc(122px + env(safe-area-inset-bottom));
+  }
+  .stage.fusion.is-expanded[data-pc] .artwork {
+    height: calc(100% - 306px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 610px) and (orientation: landscape) {
+  .stage.fusion.is-expanded[data-pc]:not([data-zoom='tower']) .artwork {
+    mask-image:
+      linear-gradient(transparent, #000 9% 90%, transparent),
+      linear-gradient(90deg, transparent 14%, #000 24% 76%, transparent 86%);
+    mask-composite: intersect;
+  }
+  .stage[data-pc] .stage-head {
+    inset: 6px 2% auto;
+  }
+  .stage[data-pc] .mood,
+  .pc-hint,
+  .pc-detail strong,
+  .stage[data-pc] .vitals svg,
+  .stage[data-pc] .identity > span {
+    display: none;
+  }
+  .pc-switch button {
+    min-height: 28px;
+    padding: 0 8px;
+    min-width: 0;
+    font-size: 0.71rem;
+  }
+  .pc-looks {
+    top: 9px;
+  }
+  .pc-target button {
+    padding: 0 16px;
+  }
+  .pc-detail {
+    bottom: 8px;
+  }
+  .stage[data-pc] .identity {
+    max-width: 23%;
+  }
+  .stage[data-pc] .identity strong {
+    font-size: 0.76rem;
+  }
+  .stage[data-pc] .stage-controls button {
+    min-height: 36px;
+    min-width: 32px;
+    height: 36px;
+  }
+  .stage[data-pc] .stage-controls {
+    gap: 3px;
+  }
+  .stage.fusion.is-expanded[data-pc] .artwork {
+    inset: 48px 0 auto;
+    height: calc(100% - 94px);
+  }
+  .stage[data-pc] .pc-note {
+    inset: auto auto 8px 3%;
+    max-width: 29%;
+    font-size: 0.59rem;
+    text-align: left;
+  }
+  .stage[data-pc] .vitals {
+    inset: 50% 4% auto;
+    transform: translateY(-50%);
+    grid-template-columns: max-content max-content;
+    grid-auto-flow: column;
+    grid-template-rows: 1fr 1fr;
+    gap: 23px;
+  }
+  .stage[data-pc] .vitals button {
+    min-width: 0;
+    align-items: flex-start;
+  }
+  .stage[data-pc] .vitals button:nth-child(n + 3) {
+    align-items: flex-end;
+  }
+  .stage[data-pc] .vitals strong {
+    font-size: 1.28rem;
+  }
+}
