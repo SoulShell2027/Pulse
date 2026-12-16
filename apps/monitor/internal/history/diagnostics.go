@@ -20,18 +20,19 @@ type Diagnostics struct {
 }
 
 type DiagnosticProfile struct {
-	Kind     string   `json:"kind"`
-	Metric   string   `json:"metric"`
-	Unit     string   `json:"unit"`
-	Now      float64  `json:"now"`
-	Previous *float64 `json:"previous,omitempty"`
-	Low      *float64 `json:"low,omitempty"`
-	High     *float64 `json:"high,omitempty"`
-	N        int      `json:"n"`
-	PriorN   int      `json:"priorN"`
-	At       int64    `json:"at"`
-	Watts    *float64 `json:"watts,omitempty"`
-	Warning  bool     `json:"warning"`
+	Kind     string     `json:"kind"`
+	Metric   string     `json:"metric"`
+	Unit     string     `json:"unit"`
+	Now      float64    `json:"now"`
+	Previous *float64   `json:"previous,omitempty"`
+	Low      *float64   `json:"low,omitempty"`
+	High     *float64   `json:"high,omitempty"`
+	N        int        `json:"n"`
+	PriorN   int        `json:"priorN"`
+	At       int64      `json:"at"`
+	Watts    *float64   `json:"watts,omitempty"`
+	Warning  bool       `json:"warning"`
+	Trend    []*float64 `json:"trend"`
 }
 
 type DiagnosticEvent struct {
@@ -100,6 +101,7 @@ type observation struct {
 	at    int64
 	value float64
 	count uint32
+	day   int
 }
 
 func sampleMean(a aggregate) float64 {
@@ -133,12 +135,16 @@ func (t trend) mean() float64 { return t.weighted / t.count }
 
 type comparison struct {
 	current, prior trend
+	days           [14]struct{ sum, weight float64 }
 }
 
 func (c *comparison) add(row observation, recent bool) {
 	if row.value < 0 {
 		return
 	}
+	day := &c.days[row.day]
+	day.sum += row.value * float64(row.count)
+	day.weight += float64(row.count)
 	if recent {
 		c.current.add(row)
 	} else {
@@ -218,7 +224,8 @@ type diagnosticHistory struct {
 }
 
 func (h *diagnosticHistory) observe(s *summary, c *summaryCard, recent bool, until int64) {
-	point := func(a aggregate) observation { return observation{s.Start, sampleMean(a), a.Count} }
+	day := int((s.Start - (until - 14*Day.Milliseconds())) / Day.Milliseconds())
+	point := func(a aggregate) observation { return observation{s.Start, sampleMean(a), a.Count, day} }
 	cpu := sampleMean(s.Host[cpuSlot])
 	cpuPower := point(s.Host[len(hostKeys)+cpuPowerSlot])
 	cpuTemp := point(s.Host[len(hostKeys)+cpuTempSlot])
@@ -271,6 +278,12 @@ func (c *comparison) publish(d *Diagnostics, kind, metric, unit string, watts *f
 		Kind: kind, Metric: metric, Unit: unit, Watts: watts,
 		N: c.current.n, PriorN: c.prior.n, Now: rounded(c.current.mean()),
 		At: c.current.end,
+	}
+	p.Trend = make([]*float64, len(c.days))
+	for i, b := range c.days {
+		if b.weight > 0 {
+			p.Trend[i] = measured(b.sum / b.weight)
+		}
 	}
 	if min(p.N, p.PriorN) >= minComparisonRows {
 		p.Previous = measured(c.prior.mean())
@@ -334,6 +347,9 @@ func (h *diagnosticHistory) memory(d *Diagnostics, total float64) {
 	}
 	p := DiagnosticProfile{Kind: "ram", Metric: "ram", Unit: "GiB", Now: rounded(means[3]), Previous: measured(means[0]),
 		N: 6, PriorN: 6, At: h.ram[3].end, Warning: rising}
+	for _, mean := range means {
+		p.Trend = append(p.Trend, measured(mean))
+	}
 	d.Profiles = append(d.Profiles, p)
 	if rising {
 		d.Events = append(d.Events, DiagnosticEvent{Kind: "memory", Start: h.ram[0].start, End: d.Until, Active: true,

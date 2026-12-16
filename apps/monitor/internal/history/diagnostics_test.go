@@ -75,6 +75,9 @@ func TestDiagnosticsCompareEquivalentPowerOnly(t *testing.T) {
 		{"clock", 1750, 2000, 0},
 	} {
 		p := profileOf(t, d, want.kind)
+		if len(p.Trend) != 14 || p.Trend[0] == nil || *p.Trend[0] != want.previous || p.Trend[1] != nil || p.Trend[12] == nil || *p.Trend[12] != want.now || p.Trend[13] != nil {
+			t.Fatal("trend points must match the selected power band and keep gaps", p)
+		}
 		if p.N != 12 || p.PriorN != 12 || p.Now != want.now || p.Previous == nil || *p.Previous != want.previous || !p.Warning {
 			t.Fatal(p)
 		}

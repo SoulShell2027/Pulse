@@ -74,6 +74,10 @@ async function checkDashboard(address, expectedVersion, signal, previous) {
   }
   const apps = await api('apps')
   assert(apps.local && Array.isArray(apps.listeners), 'Invalid application inventory')
+  const day = await api('apps/today')
+  assert(day.date && Array.isArray(day.apps) && Array.isArray(day.issues), 'Invalid daily activity')
+  const profile = await api('diagnostics?gpu=' + (live.gpus?.[0]?.index ?? 0))
+  assert([profile.parts, profile.events, profile.profiles].every(Array.isArray), 'Invalid system profile')
   const devices = await api('devices')
   assert(devices.canManage && devices.devices?.length === 0, 'Expected a fresh local device list')
   return { ...replay.sample, gpu: live.gpus?.[0]?.index ?? 0 }

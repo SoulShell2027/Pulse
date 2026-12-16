@@ -59,16 +59,16 @@ function shade(n?: number) {
   return 'color-mix(in srgb,var(--aqua) ' + Math.round(22 + (load * 78) / 70) + '%,var(--well))'
 }
 
-function ReportDay({ day, hasGPU }: { day: ReviewDay; hasGPU: boolean }) {
+function ReportDay({ day, gpu }: { day: ReviewDay; gpu?: GPU }) {
   const r = day.stats
   const hasPower = r.energyWh != null
   const peak = day.hours.filter((h) => h.gpu != null).sort((a, b) => b.gpu! - a.gpu!)[0]
-  const facts = hasGPU
+  const facts = gpu
     ? [
         ['GPU 平均', percent(r.gpu)],
         ['活跃时间', r.loadSec ? short(r.activeSec) : '—'],
-        ['显存峰值', quantity(r.peakVram, 'GiB', 2)],
-        ['显卡用电', energy(r)],
+        gpu.unified ? ['CPU 平均', percent(r.cpu)] : ['显存峰值', quantity(r.peakVram, 'GiB', 2)],
+        hasPower ? ['GPU 用电', energy(r)] : ['高载时间', r.loadSec ? short(r.busySec) : '—'],
       ]
     : [
         ['CPU 平均', percent(r.cpu)],
@@ -93,9 +93,9 @@ function ReportDay({ day, hasGPU }: { day: ReviewDay; hasGPU: boolean }) {
         ))}
       </div>
       {notes.some(Boolean) && <p>{notes.join('')}</p>}
-      {hasGPU && (
+      {gpu && (
         <p>
-          负载有效 {short(r.loadSec)} · 功耗有效 {hasPower ? short(r.energySec) : '—'}
+          负载有效 {short(r.loadSec)} · {hasPower ? '功耗有效 ' + short(r.energySec) : '功耗未采集'}
         </p>
       )}
       {!r.gpuSamples && !r.cpuSamples && !hasPower && <p>当天没有可用的负载或功耗记录。</p>}
@@ -110,7 +110,12 @@ function Compare({ report, gpu }: { report: Review; gpu: boolean }) {
   // The report carries the host's calendar date. Keep that weekday in any browser time zone.
   const weekday = '日一二三四五六'[new Date(report.days.at(-1)!.date).getUTCDay()]
   const heads = gpu
-    ? ['GPU 平均', '高载时间', '负载有效', '显卡用电', '功耗有效']
+    ? [
+        'GPU 平均',
+        '高载时间',
+        '负载有效',
+        ...(rows.some((row) => row.energyWh != null) ? ['GPU 用电', '功耗有效'] : []),
+      ]
     : ['CPU 平均', '有效采样']
   return (
     <div className="review-compare">
@@ -272,7 +277,7 @@ export function RunReview({ data, gpu, paused }: { data: Data; gpu?: GPU; paused
         运行日报
       </SectionTitle>
       <div className="review-content">
-        <ReportDay day={day} hasGPU={!!gpu} />
+        <ReportDay day={day} gpu={gpu} />
         <div className="review-heat">
           <div className="review-switch">
             <h3>负载热力图</h3>

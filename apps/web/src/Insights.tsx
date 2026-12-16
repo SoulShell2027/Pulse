@@ -31,6 +31,8 @@ import { Trend, type View } from './Trends'
 import { Rolling } from './Rolling'
 import { Replay } from './Replay'
 import { RunReview } from './RunReview'
+import { AppDaily } from './AppDaily'
+import { HealthInsights } from './HealthInsights'
 import './insight-details.css'
 
 function elapsed(sec: number) {
@@ -551,7 +553,9 @@ export function Insights({ data, gpu, detail, paused }: View & { paused: boolean
             </>
           )}
         </section>
-        <RunReview data={data} paused={paused} />
+        <HealthInsights data={data} gpu={gpu} paused={paused} />
+        <RunReview data={data} gpu={gpu} paused={paused} />
+        <AppDaily paused={paused} />
         <Findings report={r} long={long} data={data} />
       </>
     )
@@ -617,7 +621,9 @@ export function Insights({ data, gpu, detail, paused }: View & { paused: boolean
           <Efficiency report={r} />
         </div>
       </section>
+      <HealthInsights data={data} gpu={gpu} paused={paused} />
       <RunReview data={data} gpu={gpu} paused={paused} />
+      <AppDaily paused={paused} />
       <section className="panel instrument workload">
         <SectionTitle
           icon={Activity}

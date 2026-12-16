@@ -127,6 +127,23 @@ func audit(addr, gpu string, s Snapshot) {
 	var day struct{ Days []json.RawMessage }
 	get(addr, "review?gpu="+gpu, &day)
 	check(len(day.Days) == 14, "missing daily history")
+	var health struct {
+		Time                    int64
+		Profiles, Events, Parts []json.RawMessage
+	}
+	get(addr, "diagnostics?gpu="+gpu, &health)
+	check(health.Time >= s.Live.Time && health.Profiles != nil && health.Events != nil && health.Parts != nil, "invalid diagnostic report")
+	var today struct {
+		Date   string
+		Apps   []struct{ ObservedSec, ActiveSec float64 }
+		Issues []json.RawMessage
+	}
+	get(addr, "apps/today", &today)
+	check(today.Date != "" && today.Apps != nil && today.Issues != nil, "invalid service report")
+	for _, a := range today.Apps {
+		check(a.ActiveSec >= 0 && a.ActiveSec <= a.ObservedSec, "invalid coverage")
+	}
+	fmt.Printf("Diagnostics: %d profiles, %d events, %d parts, %d services; ", len(health.Profiles), len(health.Events), len(health.Parts), len(today.Apps))
 	var apps struct {
 		Local     bool
 		Listeners []json.RawMessage
@@ -161,10 +178,11 @@ func session(bin, dir, version, gpu string, prior Point) Point {
 	live := snapshot(addr)
 	check(live.Live.Time > prior.T, "new sample missing")
 	compare(prior, replay(addr, prior.T, gpu))
-	audit(addr, gpu, live)
-	time.Sleep(2400 * time.Millisecond)
+	// Let the async drive inventory and a second application sample arrive.
+	time.Sleep(6500 * time.Millisecond)
 	fresh := snapshot(addr)
 	check(fresh.Live.Time > live.Live.Time, "no sampling progress")
+	audit(addr, gpu, fresh)
 	return replay(addr, fresh.Live.Time, gpu)
 }
 func main() {
