@@ -111,6 +111,11 @@ func capture(s telemetry.Snapshot) frame {
 	return f
 }
 
+type snapshotKey struct {
+	seconds, index int
+	local          bool
+}
+
 type Store struct {
 	mu       sync.RWMutex
 	dir      string
@@ -118,12 +123,12 @@ type Store struct {
 	tiers    [3]*tier
 	live     telemetry.Snapshot
 	lastHour string
-	cache    map[[2]int][]byte
+	cache    map[snapshotKey][]byte
 	persist  bool
 }
 
 func Open(dir string) *Store {
-	st := &Store{dir: dir, cache: make(map[[2]int][]byte), tiers: [3]*tier{
+	st := &Store{dir: dir, cache: make(map[snapshotKey][]byte), tiers: [3]*tier{
 		newTier(30*time.Second, 7, "30s"),
 		newTier(5*time.Minute, 30, "5m"),
 		newTier(time.Hour, 365, "1h"),
@@ -376,8 +381,13 @@ func (st *Store) report(end int64, seconds, index int, name string, reserved flo
 	return report(st.frames, end, seconds, index, name, reserved)
 }
 
-// Cache one immutable response per GPU and range between sensor samples.
+// Default to the established LAN-visible fields for callers without request context.
 func (st *Store) JSON(seconds int, index int) ([]byte, bool) {
+	return st.SnapshotJSON(seconds, index, false)
+}
+
+// Never reuse a local response with extra hardware inventory for a LAN peer.
+func (st *Store) SnapshotJSON(seconds int, index int, local bool) ([]byte, bool) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	s := st.live
@@ -399,9 +409,12 @@ func (st *Store) JSON(seconds int, index int) ([]byte, bool) {
 	} else {
 		index = -1
 	}
-	key := [2]int{seconds, index}
+	key := snapshotKey{seconds, index, local}
 	if b := st.cache[key]; b != nil {
 		return b, true
+	}
+	if !local {
+		s.System = s.System.Shared()
 	}
 	resp := Response{s, st.report(s.Time, seconds, index, name, reserved), st.persist}
 	data, err := json.Marshal(resp)

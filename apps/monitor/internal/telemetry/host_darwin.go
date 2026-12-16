@@ -221,8 +221,9 @@ func (r *Reader) readStorage(ctx context.Context, s *System, now time.Time) {
 	}
 	table := appleCommand(ctx, "/usr/sbin/ioreg", "-r", "-c", "IOBlockStorageDriver", "-l", "-w", "0", "-d", "2")
 	cur := appleDiskStats(table)
+	sizes := appleMediaSizes(table)
 	for _, id := range slices.Sorted(maps.Keys(cur)) {
-		d := Drive{ID: id, Name: "disk" + strconv.Itoa(id), Values: Metrics{}}
+		d := Drive{ID: id, Name: "disk" + strconv.Itoa(id), Capacity: sizes[id], Values: Metrics{}}
 		if old, ok := r.drives[id]; ok {
 			d.Values = appleDiskRates(cur[id], old, now.Sub(r.last).Seconds())
 			for k, v := range d.Values {

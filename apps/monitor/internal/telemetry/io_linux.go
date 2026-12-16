@@ -136,6 +136,9 @@ func (r *Reader) readLinuxBlock(sys *System, seconds float64) {
 		sys.Capabilities["disk"] = "available"
 	}
 	r.block = next
+	if r.container == "" && r.model != "WSL 2" {
+		r.inventory.apply(sys.Drives, r.last)
+	}
 }
 
 type linuxNIC struct {

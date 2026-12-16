@@ -9,6 +9,37 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+// STORAGE_BUS_TYPE and MSFT_Disk.BusType. Unknown controllers remain unspecified.
+func storageBus(code uint32) string {
+	switch code {
+	case 1:
+		return "SCSI"
+	case 3:
+		return "ATA"
+	case 7:
+		return "USB"
+	case 8:
+		return "RAID"
+	case 9:
+		return "iSCSI"
+	case 10:
+		return "SAS"
+	case 11:
+		return "SATA"
+	case 12:
+		return "SD"
+	case 13:
+		return "MMC"
+	case 14:
+		return "Virtual"
+	case 16:
+		return "Storage Spaces"
+	case 17:
+		return "NVMe"
+	}
+	return ""
+}
+
 // Device metadata uses IOCTL_STORAGE_QUERY_PROPERTY only. No raw disk access
 // rights are requested and unsupported queries simply omit the corresponding field.
 func driveInfo(id int) Drive {
@@ -54,7 +85,8 @@ func driveInfo(id int) Drive {
 			d.Health = "Healthy"
 		}
 	}
-	if le.Uint32(descriptor[28:]) == 17 { // BusTypeNvme
+	d.Bus = storageBus(le.Uint32(descriptor[28:]))
+	if d.Bus == "NVMe" {
 		// StorageDeviceProtocolSpecificProperty, ProtocolTypeNvme,
 		// NVMeDataTypeLogPage, NVME_LOG_PAGE_HEALTH_INFO.
 		parseNVMeHealth(query(50, 3, 2, 2, 0, 40, 512), &d)
@@ -150,11 +182,18 @@ func parseNVMeHealth(data []byte, d *Drive) {
 // Some drive controllers (or service accounts) do not expose low-level
 // descriptors. Match only MSFT_Disk.Number, never infer a disk from its letter.
 func fillDiskStatus(drives map[int]Drive) {
-	localWMI(`ROOT\Microsoft\Windows\Storage`, "SELECT Number, FriendlyName, HealthStatus FROM MSFT_Disk", func(row *wbem) {
+	localWMI(`ROOT\Microsoft\Windows\Storage`, "SELECT Number, FriendlyName, HealthStatus, BusType, Size FROM MSFT_Disk", func(row *wbem) {
 		id, ok := row.property("Number").(int)
 		d, found := drives[id]
 		if !ok || !found {
 			return
+		}
+		if d.Bus == "" {
+			code, _ := row.property("BusType").(int)
+			d.Bus = storageBus(uint32(code))
+		}
+		if size, ok := row.property("Size").(string); ok {
+			d.Capacity = capacityGiB(size, 1)
 		}
 		if d.Model == "" {
 			d.Model, _ = row.property("FriendlyName").(string)

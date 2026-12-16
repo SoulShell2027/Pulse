@@ -11,7 +11,7 @@ func linuxSample() System {
 }
 
 func TestLinuxChassis(t *testing.T) {
-	for code, want := range map[string]string{"": "", "0": "", "2": "", "10": "", "7": "desktop", "17": "server", "23": "server", "28": "server"} {
+	for code, want := range map[string]string{"": "", "0": "", "2": "", "10": "mobile", "13": "all-in-one", "31": "mobile", "35": "mini", "7": "desktop", "17": "server", "23": "server", "28": "server"} {
 		if got := linuxChassis(code); got != want {
 			t.Errorf("chassis %q: got %q, want %q", code, got, want)
 		}

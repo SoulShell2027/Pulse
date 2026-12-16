@@ -17,6 +17,9 @@ type Reader struct {
 	health                              healthArchive
 	enabled                             bool
 	hostname, model, container, chassis string
+	manufacturer                        string
+	board                               *BoardInfo
+	inventory                           linuxDriveInventory
 	last                                time.Time
 	cpu                                 map[string]linuxCPU
 	network                             map[int]linuxNIC
@@ -33,12 +36,29 @@ func New() *Reader { return NewWithSensors(true, false) }
 
 func NewWithSensors(enabled, _ bool) *Reader {
 	name, _ := os.Hostname()
-	model := linuxText("/sys/class/dmi/id/product_name")
-	if strings.Contains(strings.ToLower(linuxText("/proc/sys/kernel/osrelease")), "wsl2") {
-		model = "WSL 2"
+	r := &Reader{hostname: name, container: linuxContainer(), enabled: enabled}
+	r.identifyLinux("/sys/class/dmi/id/", strings.Contains(strings.ToLower(linuxText("/proc/sys/kernel/osrelease")), "wsl2"))
+	return r
+}
+
+// Read only public DMI fields at initialization. A container may share the host's
+// sysfs and should not present its parent board as the guest's motherboard.
+func (r *Reader) identifyLinux(root string, wsl bool) {
+	if wsl {
+		r.model = "WSL 2"
+		return
 	}
-	return &Reader{hostname: name, model: model, container: linuxContainer(), enabled: enabled,
-		chassis: linuxChassis(linuxText("/sys/class/dmi/id/chassis_type"))}
+	if r.container != "" {
+		return
+	}
+	field := func(key string) string { return inventoryLabel(linuxText(root + key)) }
+	r.model = field("product_name")
+	r.manufacturer = field("sys_vendor")
+	r.chassis = linuxChassis(field("chassis_type"))
+	board := &BoardInfo{Manufacturer: field("board_vendor"), Product: field("board_name"), BIOS: field("bios_version")}
+	if board.Manufacturer != "" || board.Product != "" || board.BIOS != "" {
+		r.board = board
+	}
 }
 
 // SMBIOS Type 3. A missing or unrecognized code says nothing about the enclosure.
@@ -46,6 +66,12 @@ func linuxChassis(code string) string {
 	switch code {
 	case "3", "4", "6", "7":
 		return "desktop"
+	case "8", "9", "10", "14", "30", "31", "32":
+		return "mobile"
+	case "13":
+		return "all-in-one"
+	case "35":
+		return "mini"
 	case "17", "23", "28", "29":
 		return "server"
 	default:
@@ -60,6 +86,7 @@ func (r *Reader) Read() Snapshot {
 	elapsed := now.Sub(r.last).Seconds()
 	r.last = now
 	sys := System{
+		Manufacturer: r.manufacturer, Board: r.board,
 		Name: r.hostname, Model: r.model, Container: r.container, Chassis: r.chassis, Platform: "linux", Architecture: runtime.GOARCH,
 		Threads: runtime.NumCPU(), Values: Metrics{}, SensorSource: "hwmon",
 		Capabilities: map[string]string{

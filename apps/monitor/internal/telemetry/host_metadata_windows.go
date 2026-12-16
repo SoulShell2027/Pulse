@@ -14,8 +14,9 @@ import (
 // read-only, local and independently optional. Never query memory serials or
 // expose event messages, paths, account identities, or free-form event data.
 type metadataResult struct {
-	modules []MemorySlot
-	events  []BootEvent
+	manufacturer, model, chassis string
+	modules                      []MemorySlot
+	events                       []BootEvent
 }
 
 type hostMetadata struct {
@@ -35,17 +36,49 @@ func (m *hostMetadata) apply(sys *System, now time.Time) {
 		pending := make(chan metadataResult, 1)
 		m.pending = pending
 		go func() {
-			pending <- metadataResult{modules: readModules(), events: readBootEvents()}
+			data := metadataResult{modules: readModules(), events: readBootEvents()}
+			localWMI(`ROOT\CIMV2`, "SELECT Manufacturer, Model, PCSystemType FROM Win32_ComputerSystem", func(row *wbem) {
+				manufacturer, _ := row.property("Manufacturer").(string)
+				model, _ := row.property("Model").(string)
+				class, _ := row.property("PCSystemType").(int)
+				data.manufacturer, data.model, data.chassis = inventoryLabel(manufacturer), inventoryLabel(model), systemClass(class)
+			})
+			pending <- data
 		}()
 	}
+	sys.Manufacturer, sys.Model, sys.Chassis = m.value.manufacturer, m.value.model, m.value.chassis
 	sys.Modules = m.value.modules
 	sys.BootEvents = m.value.events
 }
 
+// Win32_ComputerSystem.PCSystemType describes a broad system class.
+// It cannot identify a specific enclosure, mounting orientation or cooler.
+func systemClass(value int) string {
+	switch value {
+	case 1:
+		return "desktop"
+	case 2:
+		return "mobile"
+	case 3:
+		return "workstation"
+	case 4, 5, 7:
+		return "server"
+	}
+	return ""
+}
+
+func memoryTechnology(kind, form int) (string, string) {
+	// SMBIOS Type 17 Memory Type, and Win32_PhysicalMemory.FormFactor.
+	technology := map[int]string{18: "DDR", 19: "DDR2", 24: "DDR3", 26: "DDR4", 27: "LPDDR", 28: "LPDDR2", 29: "LPDDR3", 30: "LPDDR4", 34: "DDR5", 35: "LPDDR5"}
+	factor := map[int]string{8: "DIMM", 12: "SO-DIMM"}
+	return technology[kind], factor[form]
+}
+
 func readModules() []MemorySlot {
 	var modules []MemorySlot
-	const query = "SELECT DeviceLocator, PartNumber, Capacity, ConfiguredClockSpeed, ConfiguredVoltage FROM Win32_PhysicalMemory"
-	localWMI(`ROOT\CIMV2`, query, func(row *wbem) {
+	const fields = "SELECT DeviceLocator, PartNumber, Capacity, ConfiguredClockSpeed, ConfiguredVoltage"
+	const source = " FROM Win32_PhysicalMemory"
+	visit := func(row *wbem) {
 		slot, _ := row.property("DeviceLocator").(string)
 		part, _ := row.property("PartNumber").(string)
 		capacity, _ := row.property("Capacity").(string)
@@ -55,7 +88,10 @@ func readModules() []MemorySlot {
 		if err != nil || size == 0 || size == ^uint64(0) || len(modules) >= 128 {
 			return
 		}
+		kind, _ := row.property("SMBIOSMemoryType").(int)
+		form, _ := row.property("FormFactor").(int)
 		d := MemorySlot{Slot: boardField(slot), Model: boardField(part), Capacity: float64(size) / GiB}
+		d.Type, d.FormFactor = memoryTechnology(kind, form)
 		if speed > 0 && speed < 65535 {
 			d.Speed = speed
 		}
@@ -63,7 +99,11 @@ func readModules() []MemorySlot {
 			d.Millivolts = mv
 		}
 		modules = append(modules, d)
-	})
+	}
+	localWMI(`ROOT\CIMV2`, fields+", SMBIOSMemoryType, FormFactor"+source, visit)
+	if len(modules) == 0 { // Older WMI providers may lack SMBIOSMemoryType.
+		localWMI(`ROOT\CIMV2`, fields+source, visit)
+	}
 	sort.SliceStable(modules, func(i, j int) bool { return modules[i].Slot < modules[j].Slot })
 	return modules
 }

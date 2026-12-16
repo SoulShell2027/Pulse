@@ -28,6 +28,7 @@ type Disk struct {
 type System struct {
 	Platform        string            `json:"platform,omitempty"`
 	Architecture    string            `json:"architecture,omitempty"`
+	Manufacturer    string            `json:"manufacturer,omitempty"`
 	Model           string            `json:"model,omitempty"`
 	Chassis         string            `json:"chassis,omitempty"`
 	UnifiedMemory   bool              `json:"unifiedMemory,omitempty"`

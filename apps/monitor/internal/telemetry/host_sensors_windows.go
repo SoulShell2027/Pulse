@@ -41,16 +41,13 @@ func (h *hostSensors) update(sys *System, now time.Time) {
 		}
 		go func() {
 			info := make(map[int]Drive, len(locations))
-			needStatus := false
 			for id, name := range locations {
 				d := driveInfo(id)
 				d.Name = name
 				info[id] = d
-				needStatus = needStatus || d.Model == "" || d.Health == ""
 			}
-			if needStatus {
-				fillDiskStatus(info)
-			}
+			// One asynchronous MSFT_Disk query covers size and missing descriptor fields.
+			fillDiskStatus(info)
 			pending <- info
 		}()
 	}
@@ -59,6 +56,7 @@ func (h *hostSensors) update(sys *System, now time.Time) {
 			d := &sys.Drives[i]
 			if info, ok := h.drives[d.ID]; ok && d.Name == info.Name {
 				d.Model = info.Model
+				d.Bus, d.Capacity = info.Bus, info.Capacity
 				d.Health = info.Health
 				d.Thermometers = info.Thermometers
 				for k, v := range info.Values {

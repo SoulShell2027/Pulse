@@ -15,6 +15,8 @@ type Drive struct {
 	ID           int                `json:"id"`
 	Name         string             `json:"name"`
 	Model        string             `json:"model,omitempty"`
+	Bus          string             `json:"bus,omitempty"`
+	Capacity     float64            `json:"capacity,omitempty"` // GiB across the whole drive
 	Health       string             `json:"health,omitempty"`
 	Thermometers []DriveTemperature `json:"thermometers,omitempty"`
 	Values       Metrics            `json:"values"`
@@ -32,6 +34,8 @@ type Adapter struct {
 }
 
 type MemorySlot struct {
+	Type       string  `json:"type,omitempty"`
+	FormFactor string  `json:"formFactor,omitempty"`
 	Slot       string  `json:"slot,omitempty"`
 	Model      string  `json:"model,omitempty"`
 	Capacity   float64 `json:"capacity,omitempty"`

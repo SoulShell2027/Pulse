@@ -209,6 +209,52 @@ func appleDiskStats(out string) map[int]appleIO {
 	return disks
 }
 
+// Extract just the size of a whole IOMedia node. Never parse the node
+// title, a volume name, serial number, UUID or any nested dictionary.
+func appleMediaSizes(out string) map[int]float64 {
+	sizes := map[int]float64{}
+	active, whole := false, false
+	id, size := -1, 0.0
+	flush := func() {
+		if active && whole && id >= 0 && size > 0 {
+			if _, multiple := sizes[id]; multiple {
+				sizes[id] = 0
+			} else {
+				sizes[id] = size
+			}
+		}
+	}
+	for raw := range strings.Lines(out) {
+		line := strings.Trim(strings.TrimSpace(raw), "| \t")
+		if strings.HasPrefix(line, "+-o ") {
+			flush()
+			active, whole, id, size = strings.Contains(line, "<class IOMedia,"), false, -1, 0
+			continue
+		}
+		if !active {
+			continue
+		}
+		key, value, ok := strings.Cut(line, " = ")
+		if !ok {
+			continue
+		}
+		switch key {
+		case "\"Whole\"":
+			whole = value == "Yes"
+		case "\"Size\"":
+			size = capacityGiB(value, 1)
+		case "\"BSD Name\"":
+			if name := appleDiskNameRE.FindStringSubmatch(line); name != nil {
+				if n, err := strconv.Atoi(name[1]); err == nil {
+					id = n
+				}
+			}
+		}
+	}
+	flush()
+	return sizes
+}
+
 func appleDiskRates(cur, old appleIO, seconds float64) Metrics {
 	m := Metrics{}
 	if seconds <= 0 || cur.read < old.read || cur.write < old.write {

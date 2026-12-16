@@ -80,7 +80,7 @@ func (m *Monitor) Handler(st *history.Store, assets fs.FS, access Access, versio
 			http.Error(w, "invalid query", 400)
 			return
 		}
-		b, ok := st.JSON(seconds, index)
+		b, ok := st.SnapshotJSON(seconds, index, localDeviceRequest(r))
 		if !ok {
 			http.Error(w, "starting", 503)
 			return
