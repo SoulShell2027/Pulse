@@ -51,6 +51,7 @@ type summary struct {
 	Last  int64                                     `json:"u"`
 	Host  [len(hostKeys) + len(hostExtra)]aggregate `json:"s"`
 	Cards []summaryCard                             `json:"g,omitempty"`
+	Parts map[string]partPeriod                     `json:"p,omitempty"`
 }
 
 type summaryCard struct {
@@ -181,6 +182,9 @@ func (t *tier) appendSample(prev, f *frame, cards []telemetry.GPU) {
 		t.open = true
 	}
 	last.sample(f, cards)
+	if t.step == partStep {
+		last.includeParts(f)
+	}
 	last.integrate(prev, f, t.step)
 }
 

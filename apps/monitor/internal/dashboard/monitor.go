@@ -80,6 +80,9 @@ type appBin struct {
 	VRAM        *float64  `json:"vram,omitempty"`
 	Connections *int      `json:"connections,omitempty"`
 	Probe       *webCheck `json:"probe,omitempty"`
+	ObservedMS  int32     `json:"observedMs,omitempty"`
+	ActiveMS    int32     `json:"activeMs,omitempty"`
+	Secondary   bool      `json:"secondary,omitempty"`
 }
 
 type track struct {
@@ -90,6 +93,7 @@ type track struct {
 	lastSeen    int64
 	lastAttempt int64
 	quietSince  int64
+	load        appLoad
 	configured  bool
 	online      bool
 	points      []appBin
@@ -169,6 +173,7 @@ func (tr *track) record(at int64, l *applications.Listener, procs map[int]teleme
 	// solely because the dashboard was restarted.
 	changed := tr.pid != 0 && tr.pid != l.PID || tr.started != 0 && l.Started != 0 && tr.started != l.Started
 	if !tr.online || changed {
+		tr.load = appLoad{}
 		kind := "start"
 		if tr.pid != 0 && changed {
 			kind = "restart"
@@ -222,6 +227,7 @@ func (m *Monitor) update(s applications.Sample) []probeJob {
 		// don't keep serving a future process owner as the current one.
 		clear(m.tracks)
 	}
+	previous := m.at
 	m.current = s
 	m.at = s.Time
 	procs := map[int]telemetry.Process{}
@@ -270,6 +276,8 @@ func (m *Monitor) update(s applications.Sample) []probeJob {
 			tr.record(s.Time, nil, nil)
 		}
 	}
+	primary := m.primaryBindings(entries)
+	midnight := appMidnight(s.Time)
 	jobs := []probeJob{}
 	for id, l := range entries {
 		if l == nil {
@@ -310,6 +318,8 @@ func (m *Monitor) update(s applications.Sample) []probeJob {
 		} else {
 			tr.record(s.Time, l, procs)
 		}
+		tr.observeActivity(previous, midnight, *l, primary[serviceKey(l)] == id,
+			unknown[netip.AddrPortFrom(key.address, uint16(l.Port))])
 		if s.Partial {
 			tr.quietSince, tr.live.ResidentSince = 0, 0
 		}

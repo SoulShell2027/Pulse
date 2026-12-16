@@ -15,17 +15,23 @@ func TestReviewReplayQueries(t *testing.T) {
 	mux := http.NewServeMux()
 	registerReviews(mux, st)
 	for path, code := range map[string]int{
-		"/api/review?gpu=0":               200,
-		"/api/review?gpu=0&t=1":           400,
-		"/api/review?gpu=0&gpu=1":         400,
-		"/api/review?gpu=31":              404,
-		"/api/replay?gpu=0&t=5000":        200,
-		"/api/replay?gpu=0&t=0":           400,
-		"/api/replay?gpu=0&t=5001":        404,
-		"/api/replay?gpu=0&t=2000&t=3000": 400,
-		"/api/replay?gpu=32&t=5000":       400,
-		"/api/replay?t=5000":              400,
-		"/api/replay?gpu=0&t=bad":         400,
+		"/api/diagnostics?gpu=0":           200,
+		"/api/diagnostics?gpu=0&gpu=0":     400,
+		"/api/diagnostics?gpu=0&host=test": 400,
+		"/api/diagnostics?gpu=5":           404,
+		"/api/diagnostics?gpu=-1":          400,
+		"/api/diagnostics":                 400,
+		"/api/review?gpu=0":                200,
+		"/api/review?gpu=0&t=1":            400,
+		"/api/review?gpu=0&gpu=1":          400,
+		"/api/review?gpu=31":               404,
+		"/api/replay?gpu=0&t=5000":         200,
+		"/api/replay?gpu=0&t=0":            400,
+		"/api/replay?gpu=0&t=5001":         404,
+		"/api/replay?gpu=0&t=2000&t=3000":  400,
+		"/api/replay?gpu=32&t=5000":        400,
+		"/api/replay?t=5000":               400,
+		"/api/replay?gpu=0&t=bad":          400,
 	} {
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))

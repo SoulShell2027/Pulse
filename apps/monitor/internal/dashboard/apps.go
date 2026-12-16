@@ -125,6 +125,7 @@ func checkBinding(ctx context.Context, b appBinding, scheme string) webCheck {
 }
 
 func (m *Monitor) appRoutes(mux *http.ServeMux, access Access, source appSource, rules appRules) {
+	mux.HandleFunc("GET /api/apps/today", m.appsToday)
 	mux.HandleFunc("GET /api/apps/history", m.history)
 	mux.HandleFunc("GET /api/apps/at", m.appsAt)
 	mux.HandleFunc("PUT /api/apps/storage", m.setAppStorage)

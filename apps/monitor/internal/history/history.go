@@ -58,6 +58,7 @@ type frame struct {
 	Host  [len(hostKeys)]float32 `json:"s"`
 	Extra []float32              `json:"x,omitempty"`
 	Cards []device               `json:"g"`
+	Parts map[string]partReading `json:"p,omitempty"`
 }
 
 func value(m telemetry.Metrics, id string) float32 {
@@ -218,6 +219,7 @@ func (st *Store) Push(s telemetry.Snapshot) {
 	f := capture(s)
 	st.mu.Lock()
 	defer st.mu.Unlock()
+	f.Parts = captureParts(st.frames, f.At, s.System)
 	ok := true
 	for _, archive := range st.tiers {
 		archive.update(st.frames, &f, s.GPUs)

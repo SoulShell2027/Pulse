@@ -347,6 +347,10 @@ func (m *Monitor) readApps(start, now int64) bool {
 		seen[e.ID] = true
 		last := start - bucketMS
 		for _, p := range row.Points {
+			if p.ActiveMS < 0 || p.ActiveMS > p.ObservedMS || int64(p.ObservedMS) > bucketMS+maxAppGap ||
+				(p.ObservedMS != 0 && (p.Secondary || p.Listening == 0)) {
+				return false
+			}
 			if p.At/bucketMS <= last/bucketMS || p.At >= start+appShardMS || p.At > now || p.Samples < 1 || p.Listening < 0 || p.Listening > p.Samples || p.Restarts < 0 || p.Restarts > p.Listening {
 				return false
 			}

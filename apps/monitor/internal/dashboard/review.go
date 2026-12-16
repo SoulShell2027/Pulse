@@ -9,7 +9,7 @@ import (
 )
 
 func registerReviews(mux *http.ServeMux, st *history.Store) {
-	for _, path := range []string{"/api/review", "/api/replay"} {
+	for _, path := range []string{"/api/review", "/api/replay", "/api/diagnostics"} {
 		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
 			params := r.URL.Query()
 			gpu, err := strconv.Atoi(params.Get("gpu"))
@@ -31,7 +31,11 @@ func registerReviews(mux *http.ServeMux, st *history.Store) {
 					http.Error(w, "invalid review", 400)
 					return
 				}
-				result, ok = st.Review(gpu)
+				if path == "/api/diagnostics" {
+					result, ok = st.Diagnostics(gpu)
+				} else {
+					result, ok = st.Review(gpu)
+				}
 			}
 			if !ok {
 				http.Error(w, "no data", 404)
