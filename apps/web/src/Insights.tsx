@@ -185,7 +185,7 @@ function stamp(t: number) {
   return new Date(t).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' }) + ' ' + time(t)
 }
 
-function Hours({ report }: { report: InsightsData }) {
+function Hours({ report, long }: { report: InsightsData; long: boolean }) {
   const [hour, setHour] = useState<number>()
   const last = report.hours.at(-1)
   if (!last) return null
@@ -193,7 +193,10 @@ function Hours({ report }: { report: InsightsData }) {
   const peak = Math.max(0.001, ...report.hours.map((h) => h.wh))
   return (
     <details className="readout">
-      <summary>分时用电 · {report.hours.length} 个小时段</summary>
+      <summary>
+        分时用电 · {long ? '近 24 小时 · ' : ''}
+        {report.hours.length} 个小时段
+      </summary>
       <div className="hour-bars">
         {report.hours.map((h) => (
           <button
@@ -236,12 +239,19 @@ function reason(e: Incident) {
     .join(' · ')
 }
 
-function Findings({ report }: { report: InsightsData }) {
+function Findings({ report, long }: { report: InsightsData; long: boolean }) {
   const [all, toggle] = useState(false)
   const list = report.events
   return (
     <section className="panel instrument">
-      <SectionTitle icon={ClipboardList} aside={<span>最近 {list.length} 项</span>}>
+      <SectionTitle
+        icon={ClipboardList}
+        aside={
+          <span>
+            {long ? '近 24 小时 · ' : ''}最近 {list.length} 项
+          </span>
+        }
+      >
         事件记录
       </SectionTitle>
       {list.length ? (
@@ -255,7 +265,7 @@ function Findings({ report }: { report: InsightsData }) {
           ))}
         </ol>
       ) : (
-        <p className="explain">所选时段的有效采样中没有记录到事件。</p>
+        <p className="explain">{long ? '近 24 小时' : '所选时段'}的有效采样中没有记录到事件。</p>
       )}
       {list.length > 4 && (
         <button className="link" onClick={() => toggle(!all)}>
@@ -414,6 +424,7 @@ function Residents({ data }: { data: Data }) {
 }
 
 export function Insights({ data, gpu, detail, paused }: View & { paused: boolean }) {
+  const long = data.live.time - data.history.start > 86400000
   const [text, setPrice] = useState(() => stored('pulse.price') ?? '')
   const price = text.trim() !== '' && Number.isFinite(+text) && +text >= 0 ? +text : undefined
   const r = data.history.insights
@@ -429,7 +440,7 @@ export function Insights({ data, gpu, detail, paused }: View & { paused: boolean
           </p>
           <Trend data={data} k="cpu" />
         </section>
-        <Findings report={r} />
+        <Findings report={r} long={long} />
       </>
     )
   return (
@@ -458,7 +469,7 @@ export function Insights({ data, gpu, detail, paused }: View & { paused: boolean
           <div className="energy-trace">
             <Trend k="power" data={data} annotate />
           </div>
-          <Hours report={r} />
+          <Hours report={r} long={long} />
         </div>
         <div className="today-summary">
           <SectionTitle icon={CalendarClock}>今日累计</SectionTitle>
@@ -493,6 +504,38 @@ export function Insights({ data, gpu, detail, paused }: View & { paused: boolean
           </p>
           <Efficiency report={r} />
         </div>
+      </section>
+      <section className="panel instrument workload">
+        <SectionTitle
+          icon={Activity}
+          aside={<span>所选时段 · 显存峰值 {quantity(data.history.stats.vram?.max, 'GiB', 2)}</span>}
+        >
+          算力使用
+        </SectionTitle>
+        <div className="workload-grid">
+          {(
+            [
+              ['GPU 活跃', r.activeSec, r.loadSec, '利用率 ≥ 10%'],
+              ['最长连续高载', r.longestBusySec, r.loadSec, '利用率 ≥ 90%'],
+              ['计算引擎活跃', r.computeSec, r.computeCoverageSec, '计算引擎 ≥ 10%'],
+              ['轻载高显存', r.residentSec, r.residencyCoverageSec, '利用率 < 10%，可用显存 ≤ 50%'],
+            ] as const
+          ).map(([title, n, valid, note]) => (
+            <div key={title}>
+              <span>{title}</span>
+              <strong>{valid > 0 ? elapsed(n) : '—'}</strong>
+              <div className="workload-bar">
+                {valid > 0 && <i style={{ width: Math.min(100, (n * 100) / valid) + '%' }} />}
+              </div>
+              <small>
+                {note} · 有效 {elapsed(valid)}
+              </small>
+            </div>
+          ))}
+        </div>
+        <p className="instrument-note">
+          各项按有效读数分别计算，时段可能重叠。计算引擎活动包含多种工作负载。任务数与队列进度可在已接入的应用详情中查看。
+        </p>
       </section>
       <div className="instruments insight-grid">
         <section className="panel instrument">
@@ -529,7 +572,7 @@ export function Insights({ data, gpu, detail, paused }: View & { paused: boolean
         <Diagnosis gpu={gpu} data={data} />
         <Residents data={data} />
       </div>
-      <Findings report={r} />
+      <Findings report={r} long={long} />
     </>
   )
 }

@@ -1,0 +1,156 @@
+.fleet {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.fleet-machine,
+.fleet-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.fleet-header,
+.fleet-footer,
+.fleet-footer > span,
+.fleet-face,
+.fleet-face > div > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.fleet-header > div {
+  min-width: 0;
+}
+.fleet-header .action {
+  flex-shrink: 0;
+}
+.fleet-header h2 {
+  font-size: 1.45rem;
+  margin: 4px 0;
+}
+.fleet-header span,
+.fleet-header p,
+.fleet-footer,
+.fleet-rows span,
+.fleet-guide p,
+.fleet-empty {
+  font-size: 0.865rem;
+  color: var(--secondary);
+}
+.fleet-header i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--orange);
+  border-radius: 50%;
+  margin-right: 4px;
+}
+.fleet-machine[data-online='true'] .fleet-header i {
+  background: var(--green);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--green) 50%, transparent);
+}
+.fleet-face {
+  justify-content: center;
+  gap: clamp(18px, 4vw, 64px);
+  padding: 16px 0;
+  background: radial-gradient(
+    ellipse 55% 95% at 35% 50%,
+    color-mix(in srgb, var(--aqua) 9%, transparent),
+    transparent
+  );
+}
+.fleet-face > div {
+  display: grid;
+  gap: 4px;
+}
+.fleet-face > div > div {
+  color: var(--aqua);
+  font-size: 0.85rem;
+  font-weight: 600;
+  gap: 14px;
+}
+.fleet-face > div > div + div {
+  color: var(--violet);
+}
+.fleet-face strong {
+  color: var(--ink);
+  font-size: clamp(1.4rem, 2.4vw, 2rem);
+  letter-spacing: -0.04em;
+}
+.fleet-orbit {
+  width: min(45%, 162px);
+  color: var(--secondary);
+}
+.fleet-meter {
+  transition: stroke-dasharray 0.8s var(--ease);
+}
+.fleet-orbit-run {
+  transform-origin: 50% 50%;
+  animation: fleet-rotate var(--pace) linear infinite;
+}
+@keyframes fleet-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.fleet-rows {
+  display: grid;
+  gap: 12px;
+  margin-top: auto;
+}
+.fleet-rows > div {
+  display: grid;
+  gap: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.fleet-footer {
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.fleet-footer .link {
+  margin-left: auto;
+}
+.fleet-guide code {
+  background: var(--well);
+  padding: 13px 16px;
+  border-radius: 14px;
+  user-select: all;
+}
+.fleet-guide {
+  justify-content: center;
+  padding: clamp(24px, 5vw, 66px);
+  background: radial-gradient(
+    ellipse at top left,
+    color-mix(in srgb, var(--aqua) 9%, var(--panel)),
+    var(--panel) 70%
+  );
+}
+.fleet-guide > svg {
+  color: var(--aqua);
+}
+.fleet-guide p {
+  line-height: 1.8;
+}
+.fleet-empty {
+  margin-block: auto;
+  text-align: center;
+  padding-block: 30px;
+}
+.fleet-empty p {
+  margin-top: 12px;
+}
+@media (max-width: 800px) {
+  .fleet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fleet-orbit-run {
+    animation: none;
+  }
+  .fleet-meter {
+    transition: none;
+  }
+}

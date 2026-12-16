@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Pulse 4.2.4 使用说明 · Windows x64</title>
+<title>Pulse 5.0.0 使用说明 · Windows x64</title>
 <style>
 :root {
   --paper:#f2f6f5; --card:#fff; --ink:#132924; --text:#405655; --muted:#546d69;
@@ -51,7 +51,7 @@ section+section {border-top:1px solid var(--line);padding-top:34px;margin-top:34
 .hero h1 {margin:25px 0 14px; color:white}
 .hero p {max-width:53%;font-size:1.06rem}
 .drawing {width:49%;height:100%;position:absolute;top:0;right:0;z-index:-1}
-nav {display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding-block:16px;border-bottom:1px solid var(--line);margin-bottom:36px}
+nav {display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding-block:16px;border-bottom:1px solid var(--line);margin-bottom:36px}
 nav a {display:grid;place-items:center;min-height:44px;text-decoration:none;border-radius:16px;color:var(--aqua);font-size:.94rem;font-weight:620}
 nav a:hover {background:var(--tint)}
 .split {display:grid;grid-template-columns:1.25fr minmax(290px,1fr);gap:clamp(20px,4vw,46px);align-items:center}
@@ -102,7 +102,7 @@ dl>div+div {border-top:1px solid var(--line)}
 footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--muted);font-size:.86rem;gap:10px;padding:0 4px}
 @media (max-width:800px) {
   .split {grid-template-columns:1fr}
-  nav {grid-template-columns:repeat(3,1fr);gap:4px}
+  nav {gap:4px}
   .pages {gap:18px 24px}
   .hero p {font-size:.96rem}
 }
@@ -124,7 +124,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   .app-card h3 {font-size:1rem}
   .network {padding:16px 6px;grid-template-columns:1fr 65px 1fr;font-size:.94rem}
   .network span,.network figcaption {font-size:.77rem}
-  nav {margin-bottom:23px;padding-block:10px}
+  nav {grid-template-columns:repeat(2,1fr);margin-bottom:23px;padding-block:10px}
   nav a {font-size:.88rem}
   section+section {margin-top:24px;padding-top:24px}
   h2 {margin-bottom:15px}
@@ -137,35 +137,39 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
 @page {size:A4;margin:14mm}
 @media print {
   :root {color-scheme:light;--paper:white;--card:white;--ink:#131b1b;--text:#232929;--muted:#464e4a;
-    --line:#cacfcf;--aqua:#075e52;--warm:#843d20;--tint:white;--note:white;--p:0px;font-size:10.5pt;line-height:1.54}
+    --line:#cacfcf;--aqua:#075e52;--warm:#843d20;--tint:white;--note:white;--p:0px;font-size:10pt;line-height:1.48}
   main {margin:0;width:auto}
   nav,footer,.drawing,.identity svg,.network {display:none}
   .sheet {margin:0;padding:0;box-shadow:none;border:none}
   .sheet+.sheet {break-before:page}
   h2,h3,dt {break-after:avoid}
   figure,article,dl>div,.steps li,.callout {break-inside:avoid}
-  .hero {background:none;color:var(--text);padding:0 0 14px;margin:0 0 20px;border-bottom:1px solid var(--line);border-radius:0}
+  .hero {background:none;color:var(--text);padding:0 0 10px;margin:0 0 14px;border-bottom:1px solid var(--line);border-radius:0}
   .hero h1,.identity b {color:var(--ink)}
-  .hero h1 {font-size:2rem;margin:10px 0 8px}
+  .hero h1 {font-size:2rem;margin:6px 0}
   .hero p {max-width:none}
   .hero p,.pages p {font-size:1rem}
   .identity span {color:var(--text);border-color:var(--line)}
   h2 {font-size:1.5rem;margin-bottom:12px}
-  h3 {font-size:1.09rem;margin-top:14px}
-  .pages {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 22px}
+  h3 {font-size:1.09rem;margin-top:12px}
+  p+p {margin-top:5px}
+  .pages {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 22px}
+  .pages h3 {margin-bottom:5px}
   .split {grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:18px}
   .files,.app-card,.callout {background:none;box-shadow:none;padding:10px;border:1px solid var(--line)}
-  .files p {padding:3px 0}
+  .files p {padding:2px 0}
   .app-icon {color:var(--aqua);background:none;border:1px solid var(--line)}
-  .callout,.small {margin-top:12px}
+  .callout,.small {margin-top:9px}
   #apps {line-height:1.45}
+  #data,#help {line-height:1.4}
+  #help dl>div,#data dl>div {padding-block:3px}
   #apps .intro {margin-bottom:10px}
   .rule {padding:0;margin:5px 0;font-size:.9rem}
   .steps li+li {margin-top:10px}
   .steps li {padding-left:25px}
   .steps li::before {width:21px;height:21px;line-height:21px;border:1px solid var(--line)}
   dl>div {padding:5px 0;grid-template-columns:minmax(118px,21%) minmax(0,1fr)}
-  section+section {margin-top:18px;padding-top:18px}
+  section+section {margin-top:12px;padding-top:12px}
   a {color:inherit;text-decoration:none}
 }
 </style>
@@ -180,10 +184,10 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
       <circle cx="20" cy="20" r="19" fill="url(#brand)" stroke="#e2fff8" stroke-opacity=".46"/>
       <path d="M6 21h8l3-9 6 16 3-9 2 2h6" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     </svg>
-    <b>Pulse</b><span>4.2.4 · Windows 10 / 11 x64</span>
+    <b>Pulse</b><span>5.0.0 · Windows 10 / 11 x64</span>
   </div>
   <h1>使用说明</h1>
-  <p>查看硬件状态，找到运行中的应用，估算任务耗电量。</p>
+  <p>查看多台设备，追踪应用运行，回看最长一年的算力变化。</p>
   <svg class="drawing" viewBox="0 0 480 284" role="img" aria-label="青绿与暖橙色光线穿过芯片和散热风扇的示意图">
     <defs>
       <linearGradient id="beam"><stop stop-color="#60ffe2" stop-opacity="0"/><stop offset=".34" stop-color="#55ffe5"/><stop offset=".65" stop-color="#bffadf"/><stop offset=".89" stop-color="#ffbd85"/><stop offset="1" stop-color="#ff996c" stop-opacity="0"/></linearGradient>
@@ -224,8 +228,8 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   </svg>
 </header>
 <nav aria-label="使用说明目录">
-  <a href="#start">快速开始</a><a href="#pages">六页导览</a><a href="#apps">应用与服务</a>
-  <a href="#sensors">增强采集</a><a href="#phone">手机访问</a><a href="#data">数据与排障</a>
+  <a href="#start">快速开始</a><a href="#pages">七页导览</a><a href="#apps">应用与服务</a><a href="#config">可选配置</a>
+  <a href="#sensors">增强采集</a><a href="#phone">手机访问</a><a href="#data">历史与电费</a><a href="#help">升级与排障</a>
 </nav>
 <section id="start">
   <h2><span>01</span>在这台电脑上打开看板</h2>
@@ -249,20 +253,21 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
       <p><code>Uninstall.cmd</code><span>卸载服务</span></p>
     </figure>
   </div>
-  <p class="callout"><strong>普通包还是增强包？</strong>两种包都能直接预览或安装普通服务。增强包还提供离线驱动和增强服务安装入口。需要更多传感器读数时，按第 04 节在本机预览，或按第 05 节安装开机自启的服务。</p>
+  <p class="callout"><strong>普通包还是增强包？</strong>两种包都能直接预览或安装普通服务。增强包还提供离线驱动和增强服务安装入口。需要更多传感器读数时，按第 05 节在本机预览，或按第 06 节安装开机自启的服务。</p>
   <p class="small">暂停只冻结当前浏览器的显示，关闭网页后采集仍会继续。要退出本机预览，请双击原目录的 <code>Stop-Preview.cmd</code>。</p>
 </section>
 <section id="pages">
-  <h2><span>02</span>从六个页面找到答案</h2>
+  <h2><span>02</span>从七个页面找到答案</h2>
   <div class="pages">
-    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>概览</h3><p>拖动三维显卡旋转，双击复位。点场景旁的数字看详情，点主曲线标题切换指标。没有可用的 NVIDIA 显卡时，查看 CPU、内存和网络。</p></article>
-    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3M9 9h6v6H9z"/></svg>硬件</h3><p>点整机图上的部件，再点「查看详情」。在线程负载和物理核心温度之间切换，点选固定观察。部件图是示意，型号和数量以读数为准。</p></article>
-    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M3 9h18M7 6.5h.1M10 6.5h.1"/></svg>应用</h3><p>按名称或端口查找正在监听的服务。点应用名查看访问地址和所属进程，点星标加入常用应用。下一节介绍验证和自定义。</p></article>
+    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>总览</h3><p>拖动三维显卡旋转，双击复位。点场景旁的数字看详情，点主曲线标题切换指标。没有可用的 NVIDIA 显卡时，查看 CPU、内存和网络。</p></article>
+    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h1M7 17.5h1"/></svg>设备</h3><p>查看当前主机和其他已配置的 Pulse 看板。外圈显示最忙显卡的利用率，内圈显示 CPU 利用率。添加设备见第 04 节。</p></article>
+    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3M9 9h6v6H9z"/></svg>硬件</h3><p>点整机图的部件，再点「查看详情」。可查看性能核与能效核负载、内存插槽、PCIe、NVMe 寿命、网卡错误和开关机记录。</p></article>
+    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M3 9h18M7 6.5h.1M10 6.5h.1"/></svg>应用</h3><p>按名称或端口查找正在监听的服务。点名称查看进程树、资源峰值和监听记录。点星标加入常用应用。</p></article>
     <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18M6 12h12M10 19h4"/></svg>进程</h3><p>按进程名或 PID 搜索，可按引擎筛选。点进程查看显存和活动详情。这里统计全部显卡，低负载时占用显存也可能是模型缓存。</p></article>
-    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16M6 15c4-12 6 6 12-8"/><circle cx="18" cy="6" r="2"/></svg>历史</h3><p>选择 5 分钟、1 小时、6 小时或 24 小时。悬停或拖动曲线，同步查看同一时刻的读数。点「导出 CSV」保存所选时段的曲线数据。</p></article>
-    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 12-8 4 8-14 4zM5 13l-3 2 1 2 3-1M12 15l-3 6m3-6 4 6M16 4l1-1 5 10-2-1"/></svg>洞察</h3><p>查看显卡负载分布、分时用电、限频和采样中断。填入电价后，点「开始计量」记录一段任务，完成后点「结束计量」。</p></article>
+    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16M6 15c4-12 6 6 12-8"/><circle cx="18" cy="6" r="2"/></svg>历史</h3><p>从 5 分钟到 1 年，选择时间范围。悬停或拖动曲线，同步查看同一时刻的读数。点「导出 CSV」保存所选时段的曲线数据。</p></article>
+    <article><h3><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 12-8 4 8-14 4zM5 13l-3 2 1 2 3-1M12 15l-3 6m3-6 4 6M16 4l1-1 5 10-2-1"/></svg>洞察</h3><p>查看 GPU 活跃、连续高载、显存驻留和分时用电。填入电价后，点「开始计量」记录一段任务，完成后点「结束计量」。</p></article>
   </div>
-  <p class="small">左上角点主机名查看设备信息。多显卡主机可在概览、硬件、历史和洞察中切换显卡。右上角「显示设置」可切换深浅外观。手机导航在屏幕底部。</p>
+  <p class="small">左上角点主机名查看设备信息。多显卡主机可在总览、硬件、历史和洞察中切换显卡。右上角「显示设置」可切换深浅外观。手机导航在屏幕底部。</p>
 </section>
 </div>
 <div class="sheet">
@@ -302,17 +307,45 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   <p class="callout"><strong>如何理解结果？</strong>「当前连接」表示当前浏览器正在使用此看板。「主机响应」表示主机收到了网页响应码，仍可能需要登录，手机也未必能访问。「未验证」或「主机未确认」时，先核对协议及服务状态。</p>
   <h3>收藏、改名和查看资源</h3>
   <p>点星标可固定到「常用应用」。有多个收藏时，在详情点上下箭头调整顺序。停止监听的收藏仍可在卡片视图中找到。点铅笔可以改显示名、换图标或恢复默认，最后点「保存」。</p>
-  <p>详情中的「关联进程」显示 PID、CPU 占用和内存工作集，匹配到显卡进程时还可查看引擎与显存。多个端口可能共用同一个进程，统计时请勿重复相加。</p>
+  <p>「关联进程」显示监听进程的 PID、CPU 占用和内存工作集。「进程树」还统计仍在运行的子进程，包括线程、句柄、连接数和已匹配进程的专用显存。GPU 利用率取最忙的引擎。多端口可能共用进程，工作集也可能包含共享内存。</p>
+  <h3>服务刚才重启了吗？</h3>
+  <p>在「运行记录」选近 1 小时或 24 小时。可按绑定切换，查看监听采样占比、重启记录和资源趋势。监听进程的 PID 或启动时间改变时，会记录重启。已停止的绑定也可在「已停止监听」中回看。</p>
+  <p>约每 4 秒采集一次，每 30 秒汇总资源峰值。监听占比按有效采样计算，缺测不算停机。最多跟踪 256 个绑定，每项最多 64 个事件。记录仅保留在内存中，最长 24 小时，重启看板后重新积累。</p>
+</section>
+</div>
+<div class="sheet">
+<section id="config">
+  <h2><span>04</span>连接其他设备与应用</h2>
+  <p class="intro">以下配置均可选，由主机管理者保存在实际运行的 <code>Pulse.exe</code> 旁。局域网服务用 <code>%ProgramFiles%\PulseMonitor</code>，本机预览用当前解压目录。文件采用 UTF-8 编码，每次修改后重启看板服务 <code>PulseMonitor</code> 或本机预览。</p>
+  <h3>把另一台主机放进「设备」</h3>
+  <p>创建 <code>devices.json</code>，把示例改成已获授权的其他 Pulse 看板地址。</p>
+  <code class="rule">["192.168.1.50:9610"]</code>
+  <p>最多填写 8 个不同的私有 IPv4 与端口组合，文件不能超过 2 KiB。已设置允许网段时，所有地址都须位于该网段。对方看板也须允许当前主机访问。浏览器不能修改目标。</p>
+  <p>查看「设备」时，当前看板读取对方的健康接口和快照。卡片保留各主机的采样时间。响应耗时从当前主机测量。点「总览」或「查看应用」时浏览器直接打开对方看板，还需要对方允许该设备访问。</p>
+  <p class="callout warn"><strong>配置前请确认分享范围。</strong>当前看板的所有访问者都能看到对方的地址、版本、主机名、运行时长、CPU、内存和显卡摘要。对方的应用清单、进程和历史不会随摘要转发。</p>
   <h3>让多个浏览器共用应用名和协议</h3>
-  <p>在主机运行的 <code>Pulse.exe</code> 旁添加可选的 <code>apps.json</code>。所有访问该主机的浏览器都能看到匹配结果，当前浏览器保存的偏好优先。</p>
-  <code class="rule">[{"process":"python.exe","port":8091,"address":"192.168.1.20","name":"工作台","protocol":"http"}]</code>
-  <p>按「应用」列表填写进程文件名、端口和实际监听 IP，三项须同时匹配。五个字段都必填，协议限小写 <code>http</code> 或 <code>https</code>。规则只标注已有监听，不创建监听或探测端口。</p>
-  <p>保存后重启看板。启动时无文件则沿用自动识别，任一规则有误则跳过整个文件。服务升级保留原文件。路径和格式限制见 <code>README.txt</code>。</p>
+  <p>在 <code>apps.json</code> 添加对应的规则。当前浏览器保存的偏好优先。</p>
+  <code class="rule">[{"process":"python.exe", "port":8091, "address":"192.168.1.20",
+  "name":"工作台", "protocol":"http"}]</code>
+  <p>按「应用」列表填写进程文件名、端口和实际监听 IP，三项须同时匹配。五个字段都必填，协议限小写 <code>http</code> 或 <code>https</code>。文件最大 64 KiB。原有五字段规则只做标注，不会定时访问应用。</p>
+  <h3>自动检查响应或读取任务指标</h3>
+  <p>确认目标允许重复只读请求后，在对应规则中增加 <code>monitor</code> 字段，例如将 <code>"protocol":"http"</code> 改为 <code>"protocol":"http","monitor":"head"</code>。仅选一种模式。删除此字段并重启看板即可停用。</p>
+  <dl class="scope">
+    <div><dt>head</dt><dd>请求 <code>HEAD /</code>，查看 HTTP 状态码和收到响应头的耗时。</dd></div>
+    <div><dt>get</dt><dd>仅支持 GET 的应用可改用 <code>GET /</code>。请确认重复读取根路径没有副作用。</dd></div>
+    <div><dt>metrics</dt><dd>请求 <code>GET /pulse-metrics</code>。应用需要在同一监听上主动提供这个接口。</dd></div>
+  </dl>
+  <p>检查由被监测主机发出，通常约半分钟一次，关闭浏览器后仍会继续。仅访问已匹配的回环或私网监听，不带登录凭据，不跟随跳转。超时约 2.2 秒。收到 2xx 或 3xx 响应后，仍需核实业务状态。</p>
+  <p>使用 <code>metrics</code> 时，由应用返回 HTTP 200 和不超过 8 KiB 的 JSON。以下为<strong>应用响应</strong>，请勿写入配置文件。</p>
+  <code class="rule">{"running":1, "queued":2, "progress":40.5, "completed":17,
+ "lastSeconds":32.4, "rxBytes":1024000, "txBytes":256000}</code>
+  <p>按需提供执行、排队和完成的任务数、进度百分比、最近任务耗时秒数、累计接收和发送字节数。至少提供一项有效数字。所有访问者都能看到这些读数。请勿返回敏感内容。字段格式详见 <code>README.txt</code>。</p>
+  <p class="small">同一文件有多条配置时，放在同一数组内，用逗号分隔。任一条配置有误时，Pulse 会跳过所在文件。</p>
 </section>
 </div>
 <div class="sheet">
 <section id="sensors">
-  <h2><span>04</span>本机预览时读取更多传感器</h2>
+  <h2><span>05</span>本机预览时读取更多传感器</h2>
   <p class="intro">先看「硬件」页。若缺少 CPU 温度、封装功耗或主板读数，可尝试增强预览。<strong>PawnIO</strong> 是 Windows 内核驱动，能让内置采集器访问部分 CPU 和主板的底层硬件。普通启动不会安装驱动。</p>
   <ol class="steps">
     <li><strong>检查环境。</strong>请保留完整的 <code>sensors</code> 文件夹。需要 .NET Framework 4.7.2 或更高的 4.x 版本，无需另开 Libre Hardware Monitor。</li>
@@ -326,7 +359,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   <p>辅助输入 <code>AUXTIN</code> 未接探头时可能大幅跳变。请对照 BIOS 里有名称的测点和主板接线，避免把它误认为供电模块或芯片组温度。CPU 封装和核心温度独立显示。</p>
 </section>
 <section id="phone">
-  <h2><span>05</span>让手机或另一台电脑查看看板</h2>
+  <h2><span>06</span>让手机或另一台电脑查看看板</h2>
   <p>在被监测电脑上停止本机预览，选择一种服务安装方式并确认管理员提示。安装后看板随系统启动，无需登录。</p>
   <figure class="network">
     <div>
@@ -360,34 +393,37 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
 </div>
 <div class="sheet">
 <section id="data">
-  <h2><span>06</span>理解历史记录和电费估算</h2>
-  <p>硬件约每 2 秒采样一次，看板可查看最近 24 小时。程序按小时保存设备指标并清理过期文件。应用清单、进程列表和每个传感器的明细不会写入这些历史文件。应用页在前台约每 4 秒刷新一次。</p>
+  <h2><span>07</span>理解历史记录和电费估算</h2>
+  <p>近 24 小时保留每 2 秒一次的硬件采样。7 天、30 天和 1 年（365 天）分别使用 30 秒、5 分钟和 1 小时摘要。过期分段自动清理。应用、进程和传感器清单不会写入这些文件。</p>
+  <p>从旧版升级会使用已有记录补建摘要。平均值按有效样本数加权，保留实测峰值和首次峰值时间。长时段会跳过开头跨越边界的摘要。曲线可能进一步合并相邻时段，CSV 导出图上的点。</p>
   <dl>
     <div><dt>普通及增强预览</dt><dd><code>%LOCALAPPDATA%\PulseMonitor\history</code></dd></div>
     <div><dt>局域网服务</dt><dd><code>%ProgramData%\PulseMonitor\history</code></dd></div>
     <div><dt>浏览器偏好</dt><dd>收藏、排序、视图和自定义应用保存在当前浏览器。名称、图标和协议会匹配主机、进程名、端口及监听范围。改用其他设备或访问地址后，可能需要重新设置。</dd></div>
   </dl>
   <p class="small">将路径粘贴到文件资源管理器地址栏即可查看记录目录。切换预览和服务模式会使用不同目录。想保留某段曲线，请在历史页及时导出 CSV。</p>
+  <h3>显卡实际忙了多久？</h3>
+  <p>「洞察」将 GPU 利用率达到 10% 计为活跃，达到 90% 计为高载。计算引擎活跃取该引擎的 10% 阈值。轻载高显存表示 GPU 低于 10% 且可用显存不超过一半，可能包含模型缓存。各项按连续有效采样估算，时间可以重叠。能耗和负载按所选时段汇总，分时明细与事件最多回看 24 小时。</p>
   <h3>一次任务用了多少电？</h3>
   <p>在「洞察」填写每千瓦时的电价，任务前后分别点「开始计量」和「结束计量」。计量按最近的采样时间计算，最长 24 小时。只在当前浏览器保存电价和最近一次计量。未填电价时只估算电量。</p>
   <p class="callout"><strong>例子</strong>　显卡在有效采样的 30 分钟内平均功耗为 200 W，用电约 100 Wh，即 0.1 kWh。电价为 0.60 元/千瓦时时，费用约为 0.06 元。</p>
   <p>估算只覆盖所选整张显卡，包含同时运行的其他任务，未计 CPU、存储和电源损耗。采样间隔超过 4.6 秒或两端任一功耗缺失时跳过该段。「今日累计」从主机本地零点起算，费用按固定单价计算。</p>
 </section>
 <section id="help">
-  <h2><span>07</span>升级、卸载与常见问题</h2>
-  <p><strong>更新本机预览</strong>　停止预览，把新包解压到新目录再启动。沿用原账户和默认目录可保留历史。</p>
-  <p><strong>更新服务</strong>　普通包或增强包均可运行 <code>Install.cmd</code> 更新看板和已安装的独立采集服务。服务会短暂重启，默认保留历史数据、监听地址、端口、网段及防火墙配置，无需重装 PawnIO。</p>
+  <h2><span>08</span>升级、卸载与常见问题</h2>
+  <p><strong>更新本机预览</strong>　停止预览，把新包解压到新目录，复制自己的 <code>apps.json</code> 和 <code>devices.json</code> 后再启动。沿用原账户和默认目录可保留历史。</p>
+  <p><strong>更新服务</strong>　普通包或增强包均可运行 <code>Install.cmd</code> 更新看板和已安装的独立采集服务。服务会短暂重启，默认保留上述配置文件、硬件历史、监听地址、端口、网段及防火墙配置，无需重装 PawnIO。</p>
   <p><strong>卸载服务</strong>　运行 <code>Uninstall.cmd</code> 可移除看板服务、独立采集服务、程序及配套防火墙规则。历史记录和 PawnIO 驱动会保留，其他软件也可能使用该驱动。</p>
   <dl>
     <div><dt>浏览器打不开</dt><dd>在本机打开 <code>http://127.0.0.1:9610/api/health</code>，应显示应用名和版本。若端口已占用，检查旧预览或已安装的服务。</dd></div>
-    <div><dt>传感器显示「—」</dt><dd>确认 <code>sensors</code> 目录与程序来自同一版本，文件齐全。预览见第 04 节，增强服务见第 05 节。查看 NVIDIA 指标需要正常工作的显卡驱动。</dd></div>
+    <div><dt>传感器显示「—」</dt><dd>确认 <code>sensors</code> 目录与程序来自同一版本，文件齐全。预览见第 05 节，增强服务见第 06 节。查看 NVIDIA 指标需要正常工作的显卡驱动。</dd></div>
     <div><dt>手机连不上</dt><dd>确认电脑安装了服务并保持开机。检查 IPv4 地址、端口、允许的网段和网络类型。访客 Wi-Fi 可能隔离设备。请勿为此关闭防火墙。</dd></div>
     <div><dt>应用入口消失了</dt><dd>先继续刷新，清空搜索并切回「全部」。确认目标程序仍在监听。收藏离线时请切到卡片视图。需要更多帮助时，点应用页的「访问说明」。</dd></div>
     <div><dt>采集或安装异常</dt><dd>按 <kbd>Win</kbd> + <kbd>R</kbd>，输入 <code>services.msc</code> 查看 Pulse Compute Monitor 服务。若历史目录里有 <code>last-error.log</code>，请查看最近的错误信息。</dd></div>
   </dl>
 </section>
 </div>
-<footer><span>Pulse 4.2.4 · 离线使用说明　按 <kbd>Ctrl</kbd> + <kbd>P</kbd> 打印或另存为 PDF</span><a href="#top">回到开头 ↑</a></footer>
+<footer><span>Pulse 5.0.0 · 离线使用说明　按 <kbd>Ctrl</kbd> + <kbd>P</kbd> 打印或另存为 PDF</span><a href="#top">回到开头 ↑</a></footer>
 </main>
 </body>
 </html>

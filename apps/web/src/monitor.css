@@ -1,4 +1,29 @@
-/* Pulse 4 • keep telemetry and motion on separate layers */
+/* Keep telemetry and motion on separate layers. */
+.page-head .controls .segment {
+  width: min(520px, 65vw);
+}
+.page-head .controls .pop {
+  display: none;
+}
+@media (max-width: 740px) {
+  .page-head .controls .segment {
+    display: none;
+  }
+  .page-head .controls .pop {
+    display: inline-flex;
+  }
+  .page-head .controls {
+    width: auto;
+  }
+  .page-head .controls .range-menu {
+    min-height: 40px;
+  }
+}
+@media (min-width: 741px) and (max-width: 870px) {
+  .bar nav.switcher a svg {
+    display: none;
+  }
+}
 .instruments,
 .devices {
   display: grid;
@@ -400,7 +425,7 @@
 @media (max-width: 500px) {
   .history-intro + .band + .categories {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 3px;
   }
   .history-intro + .band + .categories button {

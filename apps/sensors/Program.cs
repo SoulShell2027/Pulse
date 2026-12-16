@@ -64,9 +64,16 @@ internal static class Program
                 // other domains are live, but never report a running CPU at 0 W.
                 bool cpu = hardware.HardwareType == HardwareType.Cpu;
                 bool hasPower = !cpu || Array.Exists(sensors, s => s.SensorType == SensorType.Power && s.Value > 0);
+                // IntelCpu in LHM 0.9.6 substitutes the TSC frequency if
+                // IA32_PERF_STATUS can't be read. It exposes Bus Speed only
+                // after at least one successful read. Don't present an entire
+                // synthetic bank of reference clocks on a restricted host.
+                bool hasClock = cpu && (!hardware.Identifier.ToString().StartsWith("/intelcpu/", StringComparison.OrdinalIgnoreCase)
+                    || Array.Exists(sensors, s => s.SensorType == SensorType.Clock && s.Index == 0 && s.Value > 0));
                 foreach (var sensor in sensors)
                 {
-                    if (sensor.SensorType is not (SensorType.Temperature or SensorType.Fan or
+                    if (!(hasClock && sensor.SensorType == SensorType.Clock) &&
+                        sensor.SensorType is not (SensorType.Temperature or SensorType.Fan or
                         SensorType.Flow or SensorType.Power or SensorType.Voltage)) continue;
                     if (sensor.Value is not float value || float.IsNaN(value) || float.IsInfinity(value)) continue;
                     if (cpu && sensor.SensorType == SensorType.Power &&

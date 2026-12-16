@@ -31,6 +31,7 @@ var hostDefinitions = []struct {
 }
 
 type hostCounters struct {
+	classes map[int]string
 	query   uintptr
 	lastTry time.Time
 	handles []uintptr
@@ -74,9 +75,10 @@ func validCounter(status uint32, v float64) bool {
 }
 
 type hostSample struct {
-	sys    *System
-	cores  map[int]*Core
-	drives map[int]*Drive
+	sys     *System
+	classes map[int]string
+	cores   map[int]*Core
+	drives  map[int]*Drive
 }
 
 func (s *hostSample) add(name, key string, v float64) {
@@ -131,8 +133,28 @@ func (s *hostSample) finish() {
 		keys = append(keys, n)
 	}
 	sort.Ints(keys)
+	var p, e float64
+	var np, ne int
 	for _, n := range keys {
-		s.sys.Cores = append(s.sys.Cores, *s.cores[n])
+		c := s.cores[n]
+		c.Class = s.classes[n]
+		if c.Load != nil {
+			switch c.Class {
+			case "P":
+				p += *c.Load
+				np++
+			case "E":
+				e += *c.Load
+				ne++
+			}
+		}
+		s.sys.Cores = append(s.sys.Cores, *c)
+	}
+	if np > 0 {
+		s.sys.Values["pLoad"] = p / float64(np)
+	}
+	if ne > 0 {
+		s.sys.Values["eLoad"] = e / float64(ne)
 	}
 	keys = keys[:0]
 	for n := range s.drives {
@@ -159,7 +181,7 @@ func (q *hostCounters) sample(sys *System, now time.Time) {
 		q.close()
 		return
 	}
-	s := hostSample{sys: sys, cores: make(map[int]*Core), drives: make(map[int]*Drive)}
+	s := hostSample{sys: sys, classes: q.classes, cores: make(map[int]*Core), drives: make(map[int]*Drive)}
 	for i, h := range q.handles {
 		if h == 0 {
 			continue

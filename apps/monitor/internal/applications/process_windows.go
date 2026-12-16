@@ -15,10 +15,12 @@ import (
 var memoryInfo = windows.NewLazySystemDLL("kernel32.dll").NewProc("K32GetProcessMemoryInfo")
 
 type process struct {
-	name, product string
-	started       int64
-	cpu, ram      *float64
-	clock         usage
+	name, product    string
+	parent           int
+	threads, handles int
+	started          int64
+	cpu, ram         *float64
+	clock            usage
 }
 
 type usage struct {
@@ -40,6 +42,19 @@ func (u usage) percent(old usage, cpus int) *float64 {
 	return &v
 }
 
+func (p *process) updateCPU(previous process) {
+	if p.clock.created == 0 || p.clock.created != previous.clock.created {
+		return
+	}
+	// A just-in-time ownership check must not amplify a scheduler tick
+	// into a CPU spike or reset the normal two-second baseline.
+	if p.clock.at.Sub(previous.clock.at) < 250*time.Millisecond {
+		p.clock, p.cpu = previous.clock, previous.cpu
+	} else {
+		p.cpu = p.clock.percent(previous.clock, runtime.NumCPU())
+	}
+}
+
 func workingSet(h windows.Handle) *float64 {
 	// PROCESS_MEMORY_COUNTERS uses SIZE_T for all fields after PageFaultCount.
 	var m struct {
@@ -56,7 +71,7 @@ func workingSet(h windows.Handle) *float64 {
 	return &mib
 }
 
-func readProcesses(rows []Listener, previous map[int]process, at time.Time) (map[int]process, bool) {
+func readProcesses(rows []Listener, previous map[int]process, at time.Time) map[int]process {
 	current := map[int]process{}
 	missing := map[int]bool{}
 	for _, r := range rows {
@@ -70,14 +85,14 @@ func readProcesses(rows []Listener, previous map[int]process, at time.Time) (map
 		}
 	}
 	if len(missing) == 0 {
-		return current, true
+		return current
 	}
 
 	// Windows can still supply the image basename for protected processes.
 	// Keep every listener even when no matching process is readable.
 	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
-		return current, false
+		return current
 	}
 	defer windows.CloseHandle(snapshot)
 	var e windows.ProcessEntry32
@@ -90,7 +105,7 @@ func readProcesses(rows []Listener, previous map[int]process, at time.Time) (map
 			current[pid] = p
 		}
 	}
-	return current, err == windows.ERROR_NO_MORE_FILES
+	return current
 }
 
 func sampleProcess(pid int, previous process, at time.Time) (process, bool) {
@@ -110,13 +125,7 @@ func sampleProcess(pid int, previous process, at time.Time) (process, bool) {
 		p.clock = usage{created: ticks(created), used: ticks(kernel) + ticks(user), at: time.Now()}
 		if p.clock.created == previous.clock.created {
 			p.name, p.product = previous.name, previous.product
-			// A just-in-time ownership check must not amplify one scheduler
-			// tick into an apparent CPU spike or reset the normal baseline.
-			if p.clock.at.Sub(previous.clock.at) < 250*time.Millisecond {
-				p.clock, p.cpu = previous.clock, previous.cpu
-			} else {
-				p.cpu = p.clock.percent(previous.clock, runtime.NumCPU())
-			}
+			p.updateCPU(previous)
 		}
 	}
 	p.ram = workingSet(h)

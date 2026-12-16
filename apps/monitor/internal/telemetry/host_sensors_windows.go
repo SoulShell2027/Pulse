@@ -13,6 +13,7 @@ import (
 // Only the reader goroutine touches this cache. Slow device probes never hold
 // the two-second sampler or mutate snapshots that are already being served.
 type hostSensors struct {
+	metadata      hostMetadata
 	drives        map[int]Drive
 	pending       chan map[int]Drive
 	last, updated time.Time
@@ -23,6 +24,7 @@ type hostSensors struct {
 }
 
 func (h *hostSensors) update(sys *System, now time.Time) {
+	h.metadata.apply(sys, now)
 	select {
 	case h.drives = <-h.pending:
 		h.pending = nil
@@ -66,6 +68,38 @@ func (h *hostSensors) update(sys *System, now time.Time) {
 	}
 	h.board(sys, now)
 	h.motherboard.annotate(sys, now)
+	summarizeTemperatures(sys)
+}
+
+// Stable, anonymous aggregates for history. Board channels require an
+// explicit name, including PCH_CHIP_TEMP only on validated board profiles.
+func summarizeTemperatures(sys *System) {
+	add := func(key string, v float64) {
+		if v > 0 && v <= 200 && v > sys.Values[key] {
+			sys.Values[key] = v
+		}
+	}
+	for _, d := range sys.Drives {
+		add("driveTemp", d.Values["temp"])
+	}
+	for _, s := range sys.Sensors {
+		if s.RawOnly || s.Unit != "°C" {
+			continue
+		}
+		id := strings.ToLower(s.ID)
+		if strings.HasPrefix(id, "/memory/dimm/") && strings.HasSuffix(id, "/temperature/0") && strings.HasPrefix(s.Name, "DIMM #") {
+			add("dimmTemp", s.Value)
+		}
+		if s.Confidence != "confirmed" {
+			continue
+		}
+		switch strings.ToUpper(s.Name) {
+		case "VRM", "VRM TEMPERATURE", "VRM MOS":
+			add("vrmTemp", s.Value)
+		case "PCH", "CHIPSET", "PCH TEMPERATURE", "PCH_CHIP_TEMP":
+			add("pchTemp", s.Value)
+		}
+	}
 }
 
 type boardSample struct {
@@ -118,6 +152,11 @@ func (b *boardSample) addDevice(id, device, name, kind string, v float64) {
 		unit = "W"
 	case "Voltage":
 		unit = "V"
+	case "Clock":
+		if cpuSource(id) == "" || v <= 0 || v > 20000 {
+			return
+		}
+		unit = "MHz"
 	default:
 		return
 	}

@@ -2,9 +2,10 @@ package telemetry
 
 // IDs are Windows processor-group/logical-processor pairs, not physical cores.
 type Core struct {
-	ID   string   `json:"id"`
-	Load *float64 `json:"load,omitempty"`
-	MHz  *float64 `json:"mhz,omitempty"`
+	ID    string   `json:"id"`
+	Class string   `json:"class,omitempty"`
+	Load  *float64 `json:"load,omitempty"`
+	MHz   *float64 `json:"mhz,omitempty"`
 }
 
 // A single physical disk may serve several drive letters.
@@ -20,6 +21,19 @@ type Adapter struct {
 	Name     string  `json:"name"`
 	Wireless bool    `json:"wireless"`
 	Values   Metrics `json:"values"`
+}
+
+type MemorySlot struct {
+	Slot       string  `json:"slot,omitempty"`
+	Model      string  `json:"model,omitempty"`
+	Capacity   float64 `json:"capacity,omitempty"`
+	Speed      int     `json:"speed,omitempty"`
+	Millivolts int     `json:"millivolts,omitempty"`
+}
+
+type BootEvent struct {
+	ID int   `json:"id"`
+	At int64 `json:"at"`
 }
 
 type Sensor struct {

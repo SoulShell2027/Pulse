@@ -16,9 +16,12 @@ export const ranges = [
   ['1h', '1 小时'],
   ['6h', '6 小时'],
   ['24h', '24 小时'],
+  ['7d', '7 天'],
+  ['30d', '30 天'],
+  ['1y', '1 年'],
 ] as const
 export type Span = (typeof ranges)[number][0]
-export type Page = 'overview' | 'hardware' | 'apps' | 'processes' | 'history' | 'insights'
+export type Page = 'overview' | 'devices' | 'hardware' | 'apps' | 'processes' | 'history' | 'insights'
 export type Metric = keyof typeof metrics
 function extra(
   title: string,
@@ -164,6 +167,10 @@ export const metrics = {
     '驱动返回的显卡瞬时功耗。与可能经过时间平均的常规功耗读数分开显示。',
   ),
   memTemp: extra('显存温度', '°C', Thermometer, 'orange', 0, '显存温度，仅在设备提供读数时显示。'),
+  pcieGen: extra('PCIe 代际', '代', Activity, 'cyan', 0, '驱动报告的当前 PCIe 链路代际。'),
+  pcieWidth: extra('PCIe 宽度', '通道', Activity, 'blue', 0, '当前协商的 PCIe 通道数。'),
+  fanRPM: extra('显卡风扇', 'RPM', Fan, 'cyan', 0, '由显卡驱动报告的实际风扇转速。'),
+  powerBrake: extra('外部供电限制', '%', Zap, 'orange', 0, '外部供电限制信号触发的采样占比。'),
   powerCap: extra(
     '功耗限频',
     '%',
@@ -216,18 +223,90 @@ export const metrics = {
   iops: extra('磁盘操作', 'IOPS', Activity, 'green', 0, '所有物理磁盘每秒完成的读写操作次数。'),
   latency: extra('磁盘响应', 'ms', Gauge, 'cyan', 2, '物理磁盘完成一次读写操作的平均时间。'),
   queue: extra('磁盘队列', '项', ChartNoAxesColumn, 'violet', 1, '当前正在处理或等待完成的磁盘请求数。'),
+  pLoad: extra(
+    '性能核负载',
+    '%',
+    Cpu,
+    'blue',
+    1,
+    'Windows 将逻辑处理器分成两个能效等级时，性能较高一组的平均线程负载。',
+  ),
+  eLoad: extra(
+    '能效核负载',
+    '%',
+    Cpu,
+    'cyan',
+    1,
+    'Windows 将逻辑处理器分成两个能效等级时，能效较高一组的平均线程负载。',
+  ),
+  dimmTemp: extra('内存条最高温', '°C', Thermometer, 'orange', 1, '每次采样取已识别内存条的最高温度。'),
+  driveTemp: extra(
+    '磁盘最高温',
+    '°C',
+    Thermometer,
+    'orange',
+    1,
+    '已读到温度的物理磁盘中的最高值。健康读数约每 30 秒刷新。',
+  ),
+  pchTemp: extra(
+    '芯片组温度',
+    '°C',
+    Thermometer,
+    'orange',
+    1,
+    '来自已确认的芯片组温度通道，多个测点取最高值。',
+  ),
+  vrmTemp: extra(
+    '供电模块温度',
+    '°C',
+    Thermometer,
+    'orange',
+    1,
+    '来自已确认的 VRM 温度通道，多个测点取最高值。',
+  ),
+  netErrors: extra('网卡错误', '包/秒', Activity, 'orange', 2, '物理网卡收发错误计数的合计增长速率。'),
+  netDiscards: extra(
+    '网卡丢弃',
+    '包/秒',
+    Activity,
+    'orange',
+    2,
+    '物理网卡主动丢弃的收发包合计速率。仅统计本机网卡，无法据此判断端到端丢包率。',
+  ),
+  pcieSpeed: extra(
+    'PCIe 单通道速率',
+    'GT/s',
+    Gauge,
+    'cyan',
+    1,
+    '根据当前协商的 PCIe 代际换算的单通道标称传输速率。实际吞吐量见 PCIe 接收和发送。',
+  ),
+  powerHeadroom: extra(
+    '功耗余量',
+    'W',
+    Zap,
+    'green',
+    1,
+    '显卡当前执行的功耗上限减去实时功耗，达到或超过上限时为零。实际限频以驱动标志为准。',
+  ),
 }
 export const keys = Object.keys(metrics) as Metric[]
 export type Engine = 'compute' | 'graphics' | 'copy' | 'encode' | 'decode'
 export const engines: Engine[] = ['compute', 'graphics', 'copy', 'encode', 'decode']
 export type EngineValues = Partial<Record<Engine, number>>
 type Extra =
+  | 'powerDefault'
+  | 'powerMax'
+  | 'powerMin'
+  | 'memBus'
+  | 'memClockMax'
+  | 'pcieReplays'
+  | 'barTotal'
+  | 'barUsed'
   | 'pstate'
   | 'reserved'
   | 'free'
-  | 'pcieGen'
   | 'pcieGenMax'
-  | 'pcieWidth'
   | 'pcieWidthMax'
   | 'powerCapSec'
   | 'thermalSec'
@@ -235,13 +314,11 @@ type Extra =
   | 'ecc'
   | 'eccCorrected'
   | 'eccUncorrected'
-  | 'fanRPM'
   | 'encoderSessions'
   | 'encoderFPS'
   | 'encoderLatency'
   | 'average'
   | 'energyWh'
-  | 'powerBrake'
   | 'powerBrakeSec'
   | 'computeContexts'
   | 'graphicsContexts'
@@ -263,6 +340,12 @@ export type InsightsData = {
   classifiedWh?: number
   idleSec: number
   busySec: number
+  activeSec: number
+  computeSec: number
+  computeCoverageSec: number
+  residentSec: number
+  residencyCoverageSec: number
+  longestBusySec: number
   loadSec: number
   hours: { t: number; label: string; date: string; wh: number; sec: number }[]
   events: Incident[]
@@ -273,13 +356,45 @@ export type Drive = {
   model?: string
   health?: string
   values: Partial<
-    Record<'read' | 'write' | 'iops' | 'latency' | 'queue' | 'temp' | 'wear' | 'hours', number>
+    Record<
+      | 'read'
+      | 'write'
+      | 'iops'
+      | 'latency'
+      | 'queue'
+      | 'temp'
+      | 'wear'
+      | 'hours'
+      | 'spare'
+      | 'readGiB'
+      | 'writeGiB'
+      | 'busyMin'
+      | 'powerCycles'
+      | 'unsafeShutdowns'
+      | 'mediaErrors'
+      | 'errorEntries',
+      number
+    >
   >
 }
 export type Adapter = {
   name: string
   wireless?: boolean
-  values: Partial<Record<'rx' | 'tx' | 'rxTotal' | 'txTotal' | 'rxLink' | 'txLink', number>>
+  values: Partial<
+    Record<
+      | 'rx'
+      | 'tx'
+      | 'rxTotal'
+      | 'txTotal'
+      | 'rxLink'
+      | 'txLink'
+      | 'rxErrors'
+      | 'txErrors'
+      | 'rxDiscards'
+      | 'txDiscards',
+      number
+    >
+  >
 }
 export type GPU = {
   name: string
@@ -325,7 +440,9 @@ export type Sys = {
   uptime: number
   cpu: string
   threads: number
-  cores?: { id: string; load?: number; mhz?: number }[]
+  cores?: { id: string; load?: number; mhz?: number; class?: 'P' | 'E' }[]
+  modules?: { slot?: string; model?: string; capacity: number; speed?: number; millivolts?: number }[]
+  bootEvents?: { id: 12 | 13 | 41; at: number }[]
   drives?: Drive[]
   adapters?: Adapter[]
   board?: Board
@@ -339,6 +456,7 @@ export type Sys = {
 }
 export type Stat = { min: number; max: number; avg: number; n: number; peakAt?: number }
 export type Series = {
+  sourceStep: number
   insights?: InsightsData
   points: { t: number; v: Values }[]
   start: number
@@ -356,6 +474,15 @@ export const percent = (n?: number | null, p = 1) => (n == null ? '—' : fmt(n,
 export const value = (k: Metric, n?: number, avg = false) =>
   fmt(n, avg ? Math.max(1, metrics[k].places) : metrics[k].places)
 export const time = (n: number) => new Date(n).toLocaleTimeString('zh-CN', { hourCycle: 'h23' })
+export const sampleTime = (n: number, data: Data) =>
+  data.live.time - data.history.start >= 86400000
+    ? new Date(n).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' }) + ' ' + time(n)
+    : time(n)
+export function resolution(ms: number) {
+  if (ms % 3600000 === 0) return ms / 3600000 + ' 小时'
+  if (ms % 60000 === 0) return ms / 60000 + ' 分钟'
+  return ms / 1000 + ' 秒'
+}
 export function duration(s: number) {
   return (
     (s >= 86400 ? Math.floor(s / 86400) + ' 天 ' : '') +

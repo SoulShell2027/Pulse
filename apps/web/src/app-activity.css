@@ -1,0 +1,156 @@
+.workload-grid,
+.activity-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  color: var(--secondary);
+  font-size: 0.84rem;
+}
+.workload-grid strong,
+.activity-stats strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 1.18rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+.workload-grid small {
+  font-size: 0.78rem;
+}
+.workload-bar {
+  height: 5px;
+  overflow: hidden;
+  background: var(--track);
+  border-radius: 10px;
+  margin: 14px 0 8px;
+}
+.workload-bar i {
+  display: block;
+  height: 100%;
+  background: var(--aqua);
+  border-radius: inherit;
+  transition: width 0.7s var(--ease);
+}
+.workload-grid > div:nth-child(even) i {
+  background: var(--iris);
+}
+.app-tree-line {
+  margin-top: -12px;
+  gap: 3px 13px;
+}
+.app-inspector .app-note {
+  margin-top: 10px;
+}
+.app-history h3 span {
+  margin-left: auto;
+  display: flex;
+}
+.app-history h3 button,
+.activity-pick button {
+  padding: 6px 9px;
+  border-radius: 18px;
+  font-weight: 540;
+  color: var(--secondary);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.app-history h3 button[aria-pressed='true'],
+.activity-pick button[aria-pressed='true'] {
+  color: var(--aqua);
+  background: color-mix(in srgb, var(--aqua) 11%, transparent);
+}
+.activity-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 12px -6px 9px;
+}
+.activity-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  font-size: 0.8rem;
+}
+.activity-stats strong {
+  font-size: 1.04rem;
+}
+.activity-trace .plot {
+  height: 165px;
+}
+.activity-events {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0;
+}
+.activity-events li,
+.app-stopped button {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-block: 8px;
+  font-size: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+.activity-events i {
+  width: 6px;
+  height: 6px;
+  background: var(--aqua);
+  border-radius: 50%;
+}
+.activity-events i:is([data-kind='stop'], [data-kind='timeout']) {
+  background: var(--orange);
+}
+.activity-events time,
+.app-stopped time {
+  margin-left: auto;
+  font-size: 0.78rem;
+  color: var(--secondary);
+}
+.app-stopped.readout {
+  margin: 0;
+  padding-inline: 12px;
+  border: none;
+}
+.app-stopped button {
+  width: 100%;
+  text-align: left;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.app-stopped button:hover {
+  color: var(--aqua);
+}
+.app-work {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.app-work progress {
+  width: 100%;
+  height: 9px;
+  accent-color: var(--aqua);
+}
+@media (max-width: 900px) {
+  .workload-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 440px) {
+  .app-history h3 {
+    flex-wrap: wrap;
+  }
+  .activity-stats {
+    font-size: 0.74rem;
+  }
+  .activity-stats strong {
+    font-size: 0.9rem;
+  }
+}
+.app-inspector > .segment {
+  width: 100%;
+  margin-top: 18px;
+}
+.app-inspector > .segment button {
+  font-size: 0.835rem;
+}

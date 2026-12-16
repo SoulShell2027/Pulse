@@ -35,7 +35,7 @@ func TestAppRulesRequireLiveBindings(t *testing.T) {
 		{Process: "python.exe", Port: 8003, Address: "0.0.0.0", PID: 34},
 	}}}
 	mux := http.NewServeMux()
-	appRoutes(mux, access, s, rules)
+	(&Monitor{}).appRoutes(mux, access, s, rules)
 	read := func() appList {
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, appRequest("192.168.1.3", "192.168.1.2", "/api/apps"))

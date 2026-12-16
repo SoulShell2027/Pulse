@@ -14,11 +14,12 @@ import (
 	"unicode/utf8"
 )
 
-// An operator may label a real listener. No configuration field can specify
-// an open URL, add a listener, alter the access policy or initiate a probe.
+// Labels alone are passive. Only explicit host-side monitoring modes may
+// contact a matching listener, with a fixed method and path.
 type appIdentity struct {
 	Name     string `json:"name"`
 	Protocol string `json:"protocol"`
+	Monitor  string `json:"monitor,omitempty"`
 }
 
 type appKey struct {
@@ -83,14 +84,15 @@ func readAppRules(path string) (appRules, error) {
 		if err != nil || ip.Zone() != "" || ip.IsMulticast() || r.Port < 1 || r.Port > 65535 ||
 			process == "" || len(process) > 255 || strings.ContainsAny(process, "/\\:*?") || strings.IndexFunc(process, unicode.IsControl) >= 0 ||
 			name == "" || utf8.RuneCountInString(name) > 48 || strings.IndexFunc(name, unicode.IsControl) >= 0 ||
-			(r.Protocol != "http" && r.Protocol != "https") {
+			(r.Protocol != "http" && r.Protocol != "https") ||
+			(r.Monitor != "" && r.Monitor != "head" && r.Monitor != "get" && r.Monitor != "metrics") {
 			return nil, invalid
 		}
 		key := appKey{process, ip.Unmap(), r.Port}
 		if out[key] != nil {
 			return nil, invalid
 		}
-		out[key] = &appIdentity{Name: name, Protocol: r.Protocol}
+		out[key] = &appIdentity{Name: name, Protocol: r.Protocol, Monitor: r.Monitor}
 	}
 	return out, nil
 }

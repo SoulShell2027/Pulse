@@ -31,6 +31,7 @@ const sensorTitles: Record<string, string> = {
 }
 const unitTitles: Record<string, string> = {
   '°C': '温度',
+  MHz: '频率',
   RPM: '转速',
   V: '电压',
   W: '功耗',
@@ -59,54 +60,61 @@ const coreKey = (s: Sensor) => s.id?.split('/').slice(0, 3).join('/') + '/' + s.
 
 // Firmware core numbers and Windows logical processor IDs are independent.
 export function ProcessorMap({ sys }: { sys: Sys }) {
-  const [mode, setMode] = useState<'load' | 'temp'>('load')
+  type Mode = 'load' | 'temp' | 'clock'
+  const [mode, setMode] = useState<Mode>('load')
   const [pinned, pin] = useState<string>()
   const sensors = sys.sensors?.filter(regularSensor) ?? []
-  const temps = sensors
-    .filter(
-      (s) =>
-        s.unit === '°C' && /cpu\//i.test(s.id ?? '') && /^(?:CPU )?(?:[PE]-)?Core #?\d+$/i.test(s.name),
-    )
+  const physical = sensors
+    .filter((s) => /cpu\//i.test(s.id ?? '') && /^(?:CPU )?(?:[PE]-)?Core #?\d+$/i.test(s.name))
     .sort((a, b) => byName(a.id!, b.id!))
+  const temps = physical.filter((s) => s.unit === '°C')
+  const clocks = physical.filter((s) => s.unit === 'MHz')
   const threads = sys.cores ?? []
-  if (!temps.length && !threads.length) return <p className="instrument-note">正在等待分线程性能计数器</p>
-  const thermal = !threads.length || (mode === 'temp' && !!temps.length)
-  const voltage = new Map(sensors.filter((s) => s.unit === 'V').map((s) => [coreKey(s), reading(s)]))
-  const cells = thermal
-    ? temps.map((s) => ({
-        key: sensorKey(s),
-        name: s.name.replace(/^(?:CPU )?([PE])?-?Core #?/i, '$1'),
-        text: fmt(s.value, 0) + '°',
-        detail: [title(s), reading(s), voltage.get(coreKey(s))].filter(Boolean).join(' · '),
-        n: s.value,
-      }))
-    : threads.map((c) => ({
-        key: c.id,
-        name: c.id,
-        text: percent(c.load, 0),
-        detail:
-          '线程 ' +
-          c.id +
-          ' · ' +
-          percent(c.load) +
-          ' · ' +
-          (c.mhz == null ? '—' : fmt(c.mhz, 0) + ' MHz'),
-        n: c.load,
-      }))
+  const options: [Mode, string][] = []
+  if (threads.length) options.push(['load', '线程负载'])
+  if (temps.length) options.push(['temp', '核心温度'])
+  if (clocks.length) options.push(['clock', '核心频率'])
+  if (!options.length) return <p className="instrument-note">正在等待分线程性能计数器</p>
+  const active = options.some(([key]) => key === mode) ? mode : options[0][0]
+  const thermal = active === 'temp'
+  const readings = new Map<string, string[]>()
+  for (const sensor of physical) {
+    const key = coreKey(sensor)
+    if (!readings.has(key)) readings.set(key, [])
+    readings.get(key)!.push(reading(sensor))
+  }
+  const cells =
+    active !== 'load'
+      ? (thermal ? temps : clocks).map((s) => ({
+          key: sensorKey(s),
+          name: s.name.replace(/^(?:CPU )?([PE])?-?Core #?/i, '$1'),
+          text: thermal ? fmt(s.value, 0) + '°' : fmt(s.value / 1000, 2),
+          detail: [title(s), ...readings.get(coreKey(s))!].join(' · '),
+          n: s.value,
+        }))
+      : threads.map((c) => ({
+          key: c.id,
+          name: c.class ? c.id + ' · ' + c.class : c.id,
+          text: percent(c.load, 0),
+          detail:
+            '线程 ' +
+            c.id +
+            (c.class ? ' · ' + c.class + ' 组' : '') +
+            ' · ' +
+            percent(c.load) +
+            ' · ' +
+            (c.mhz == null ? '—' : fmt(c.mhz, 0) + ' MHz'),
+          n: c.load,
+        }))
   const selected = cells.find((c) => c.key === pinned)
   const current = selected ?? cells.filter((c) => c.n != null).sort((a, b) => b.n! - a.n!)[0]
   return (
     <>
-      {!!temps.length && !!threads.length && (
+      {options.length > 1 && (
         <div className="cpu-layer">
           <Segment
-            options={
-              [
-                ['load', '线程负载'],
-                ['temp', '核心温度'],
-              ] as const
-            }
-            value={thermal ? 'temp' : 'load'}
+            options={options}
+            value={active}
             onChange={(next) => {
               setMode(next)
               pin(undefined)
@@ -115,11 +123,16 @@ export function ProcessorMap({ sys }: { sys: Sys }) {
           />
         </div>
       )}
-      <div className="processor-die" data-thermal={thermal || undefined}>
+      {active === 'clock' && (
+        <p className="clock-source">GHz · 采集库报告值，部分平台可能回退到参考频率</p>
+      )}
+      <div className="processor-die" data-thermal={thermal || undefined} data-mode={active}>
         <div
           className="core-matrix"
           role="group"
-          aria-label={thermal ? '物理核心温度' : '各逻辑处理器负载'}
+          aria-label={
+            thermal ? '物理核心温度' : active === 'clock' ? '物理核心频率，单位 GHz' : '各逻辑处理器负载'
+          }
         >
           {cells.map((c, i) => (
             <button
@@ -130,7 +143,7 @@ export function ProcessorMap({ sys }: { sys: Sys }) {
               onClick={() => pin(c === selected ? undefined : c.key)}
               style={
                 {
-                  '--util': clamp((c.n ?? 0) / 100),
+                  '--util': clamp((c.n ?? 0) / (active === 'clock' ? 6500 : 100)),
                   '--heat': heat(c.n ?? 0),
                   '--phase': -i * 1.11 + 's',
                 } as CSSProperties
@@ -145,7 +158,8 @@ export function ProcessorMap({ sys }: { sys: Sys }) {
       </div>
       {current && (
         <p className="instrument-note">
-          {selected ? '已选' : thermal ? '最高温' : '最忙'} {current.detail}
+          {selected ? '已选' : thermal ? '最高温' : active === 'clock' ? '最高频' : '最忙'}{' '}
+          {current.detail}
           {selected && (
             <button className="link" onClick={() => pin(undefined)}>
               恢复跟随

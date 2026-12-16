@@ -88,6 +88,26 @@ func fillClockReasons(m Metrics, supported, active uint64) {
 }
 
 func (n *nvidia) readDetails(h uintptr, m Metrics) {
+	var minLimit, maxLimit, defaultLimit, memoryBus, memClockMax, replays uint32
+	if n.call("DeviceGetPowerManagementLimitConstraints", h, uintptr(unsafe.Pointer(&minLimit)), uintptr(unsafe.Pointer(&maxLimit))) && minLimit > 0 && maxLimit >= minLimit {
+		m["powerMin"], m["powerMax"] = float64(minLimit)/1000, float64(maxLimit)/1000
+	}
+	if n.call("DeviceGetPowerManagementDefaultLimit", h, uintptr(unsafe.Pointer(&defaultLimit))) && defaultLimit > 0 {
+		m["powerDefault"] = float64(defaultLimit) / 1000
+	}
+	if n.call("DeviceGetMemoryBusWidth", h, uintptr(unsafe.Pointer(&memoryBus))) && memoryBus > 0 {
+		m["memBus"] = float64(memoryBus)
+	}
+	if n.call("DeviceGetMaxClockInfo", h, 2, uintptr(unsafe.Pointer(&memClockMax))) && memClockMax > 0 {
+		m["memClockMax"] = float64(memClockMax)
+	}
+	if n.call("DeviceGetPcieReplayCounter", h, uintptr(unsafe.Pointer(&replays))) {
+		m["pcieReplays"] = float64(replays)
+	}
+	var bar struct{ Total, Free, Used uint64 }
+	if n.call("DeviceGetBAR1MemoryInfo", h, uintptr(unsafe.Pointer(&bar))) && bar.Total > 0 && bar.Used <= bar.Total {
+		m["barTotal"], m["barUsed"] = float64(bar.Total)/GiB, float64(bar.Used)/GiB
+	}
 	// Query counts with a zero-sized array. NVML_ERROR_INSUFFICIENT_SIZE (7)
 	// reports the current count when there are matching processes. The counts
 	// may overlap, don't identify a task, and aren't sampled as history.
@@ -166,5 +186,17 @@ func (n *nvidia) readDetails(h uintptr, m Metrics) {
 				}
 			}
 		}
+	}
+}
+
+func deriveLinkAndPower(g *GPU) {
+	// Nominal signaling rate per lane at the negotiated generation. Neither
+	// PCIe traffic nor VRAM bandwidth can be inferred from this number.
+	rates := [...]float64{0, 2.5, 5, 8, 16, 32, 64, 128}
+	if gen := int(g.Values["pcieGen"]); gen > 0 && gen < len(rates) {
+		g.Values["pcieSpeed"] = rates[gen]
+	}
+	if power, ok := g.Values["power"]; ok && g.Limit > 0 {
+		g.Values["powerHeadroom"] = max(0., g.Limit-power)
 	}
 }

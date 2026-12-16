@@ -1,0 +1,90 @@
+.cpu-layer .segment.switcher:has(button:nth-child(3)) {
+  width: min(100%, 21rem);
+}
+.clock-source {
+  margin: -2px 0 10px;
+  font-size: 0.78rem;
+  color: var(--secondary);
+}
+.processor-die[data-mode='clock'] .core-matrix button {
+  --signal-color: var(--cyan);
+}
+.memory-slots,
+.boot-events {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+}
+.memory-slots li,
+.boot-events li {
+  display: grid;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.memory-slots li {
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+}
+.memory-slots li > :not(:first-child) {
+  text-align: right;
+}
+.memory-slots li > :first-child,
+.memory-slots strong,
+.boot-events strong {
+  color: var(--ink);
+  font-weight: 550;
+}
+.memory-slots small,
+.boot-events small {
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-weight: 450;
+}
+.memory-slots small {
+  display: block;
+  margin-top: 3px;
+}
+.boot-events li {
+  grid-template-columns: auto 1fr auto;
+}
+.boot-events strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.boot-events strong::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--aqua);
+}
+.boot-events [data-warning] strong::before {
+  background: var(--orange);
+}
+@media (max-width: 600px) {
+  .memory-slots li {
+    grid-template-columns: auto 1fr auto;
+  }
+  .memory-slots li > :first-child {
+    grid-column: 1/-1;
+  }
+  .memory-slots li strong:nth-child(2) {
+    text-align: left;
+  }
+  .boot-events li {
+    grid-template-columns: 1fr auto;
+  }
+  .boot-events time {
+    grid-column: 1/-1;
+    margin-left: 17px;
+  }
+}
+@media (max-width: 410px) {
+  .cpu-layer .segment button {
+    padding-inline: 3px;
+    font-size: 0.76rem;
+  }
+}

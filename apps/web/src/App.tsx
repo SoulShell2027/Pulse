@@ -14,6 +14,7 @@ import {
   Check,
   AlertCircle,
   Server,
+  Network,
   ChartSpline,
   LayoutGrid,
   AppWindow,
@@ -29,6 +30,7 @@ import { Popover, Segment } from '@pulse/ui'
 import {
   duration,
   ranges,
+  resolution,
   time,
   shortName,
   exportCSV,
@@ -46,10 +48,12 @@ import { Stage } from './scene/Stage'
 import { HostInfo, Processes, Resources } from './Resources'
 import { Hardware } from './Hardware'
 import { Applications } from './Applications'
+import { Devices } from './Devices'
 import { Insights } from './Insights'
 
 const nav = [
-  ['overview', '概览', LayoutGrid],
+  ['overview', '总览', LayoutGrid],
+  ['devices', '设备', Network],
   ['hardware', '硬件', CircuitBoard],
   ['apps', '应用', AppWindow],
   ['processes', '进程', ListFilter],
@@ -58,6 +62,7 @@ const nav = [
 ] as const
 const titles = {
   overview: '算力概览',
+  devices: '算力设备',
   hardware: '硬件监测',
   apps: '应用与服务',
   processes: '进程监控',
@@ -159,7 +164,7 @@ function DevicePicker({
 }) {
   const { system: s, gpus } = data.live
   const all = page === 'processes'
-  const hostOnly = page === 'apps'
+  const hostOnly = page === 'apps' || page === 'devices'
   return (
     <Popover
       align="left"
@@ -221,7 +226,13 @@ export function App() {
   const [paused, pause] = useState(false)
   const [id, setID] = useState(0)
   const [detail, openDetail] = useState<Metric | 'host'>()
-  const { data, error, retry, loading, displayedGPU } = useMonitor(span, id, 2000, paused)
+  const useRange = !['processes', 'apps', 'devices'].includes(page)
+  const { data, error, retry, loading, displayedGPU } = useMonitor(
+    useRange ? span : '5m',
+    id,
+    2000,
+    paused,
+  )
   const gpu = data?.live.gpus.find((g) => g.index === displayedGPU) ?? data?.live.gpus[0]
   const sys = data?.live.system
   const rhythm = useRhythm(
@@ -321,7 +332,7 @@ export function App() {
                 aria-label={paused ? '继续刷新' : '暂停刷新'}
                 title={paused ? '继续刷新' : '暂停刷新'}
                 onClick={() => pause((v) => !v)}
-                disabled={!data || loading}
+                disabled={!data || (!paused && loading)}
               >
                 {paused ? (
                   <Play size={16} fill="currentColor" />
@@ -340,7 +351,7 @@ export function App() {
           {page === 'processes' && data && (
             <span className="last-sync">更新于 {time(data.live.time)}</span>
           )}
-          {page !== 'processes' && page !== 'apps' && (
+          {useRange && (
             <div className="controls">
               <Segment
                 label="查看时间范围"
@@ -351,6 +362,32 @@ export function App() {
                   setSpan(v)
                 }}
               />
+              <Popover
+                className="action range-menu"
+                label="选择时间范围"
+                trigger={
+                  <>
+                    {ranges.find(([key]) => key === span)?.[1]}
+                    <ChevronDown size={16} />
+                  </>
+                }
+              >
+                {ranges.map(([key, label]) => (
+                  <button
+                    key={key}
+                    data-dismiss
+                    className="menu-item"
+                    aria-pressed={key === span}
+                    onClick={() => {
+                      pause(false)
+                      setSpan(key)
+                    }}
+                  >
+                    {label}
+                    {key === span && <Check size={16} />}
+                  </button>
+                ))}
+              </Popover>
             </div>
           )}
         </div>
@@ -404,6 +441,8 @@ export function App() {
                     />
                   </div>
                 </>
+              ) : page === 'devices' ? (
+                <Devices data={data} paused={paused || error} />
               ) : page === 'hardware' ? (
                 <Hardware {...view} />
               ) : page === 'apps' ? (
@@ -427,7 +466,12 @@ export function App() {
                       )}
                       <span>
                         {data.history.step > 2000
-                          ? '曲线每 ' + data.history.step / 1000 + ' 秒取均值，峰值取自原始采样'
+                          ? (data.history.sourceStep > 2000
+                              ? resolution(data.history.sourceStep) + ' 摘要 · '
+                              : '') +
+                            '曲线每 ' +
+                            resolution(data.history.step) +
+                            ' 取均值，保留实测峰值'
                           : '每 2 秒采样，仅显示已有记录'}
                       </span>
                     </div>
@@ -449,7 +493,7 @@ export function App() {
             )}
             <footer>
               <span>
-                Pulse {version} · {sceneName} <i /> 每 2 秒采样 <i /> 保留 24 小时
+                Pulse {version} · {sceneName} <i /> 每 2 秒采样 <i /> 原始 24 小时 · 摘要最长 1 年
               </span>
               <span>上次更新 {time(data.live.time)}</span>
             </footer>

@@ -139,6 +139,7 @@ func (n *nvidia) read() []GPU {
 		}
 		g.adapterLUID = n.adapterLUID(handle)
 		n.readDetails(handle, g.Values)
+		deriveLinkAndPower(&g)
 		result = append(result, g)
 	}
 	if len(result) == 0 {

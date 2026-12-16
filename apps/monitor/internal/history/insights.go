@@ -28,18 +28,24 @@ type Event struct {
 // Energy is an estimate from board power, never whole-system consumption.
 // Nil distinguishes missing coverage from a measured zero.
 type Insights struct {
-	EnergyWh      *float64 `json:"energyWh,omitempty"`
-	EnergySec     float64  `json:"energySec"`
-	ClassifiedWh  *float64 `json:"classifiedWh,omitempty"`
-	IdleWh        *float64 `json:"idleWh,omitempty"`
-	IdleEnergySec float64  `json:"idleEnergySec"`
-	IdleSec       float64  `json:"idleSec"`
-	BusySec       float64  `json:"busySec"`
-	LoadSec       float64  `json:"loadSec"`
-	TodayWh       *float64 `json:"todayWh,omitempty"`
-	TodaySec      float64  `json:"todaySec"`
-	Hours         []Hour   `json:"hours"`
-	Events        []Event  `json:"events"`
+	EnergyWh             *float64 `json:"energyWh,omitempty"`
+	EnergySec            float64  `json:"energySec"`
+	ClassifiedWh         *float64 `json:"classifiedWh,omitempty"`
+	IdleWh               *float64 `json:"idleWh,omitempty"`
+	IdleEnergySec        float64  `json:"idleEnergySec"`
+	IdleSec              float64  `json:"idleSec"`
+	BusySec              float64  `json:"busySec"`
+	LoadSec              float64  `json:"loadSec"`
+	ActiveSec            float64  `json:"activeSec"`
+	LongestBusySec       float64  `json:"longestBusySec"`
+	ComputeSec           float64  `json:"computeSec"`
+	ComputeCoverageSec   float64  `json:"computeCoverageSec"`
+	ResidentSec          float64  `json:"residentSec"`
+	ResidencyCoverageSec float64  `json:"residencyCoverageSec"`
+	TodayWh              *float64 `json:"todayWh,omitempty"`
+	TodaySec             float64  `json:"todaySec"`
+	Hours                []Hour   `json:"hours"`
+	Events               []Event  `json:"events"`
 }
 
 // Measure limits a task window to one day and never attributes a different
@@ -64,16 +70,18 @@ var (
 	tempSlot    = slices.Index(gpuKeys[:], "temp")
 	capSlot     = slices.Index(gpuExtra[:], "powerCap")
 	thermalSlot = slices.Index(gpuExtra[:], "thermal")
+	computeSlot = slices.Index(gpuExtra[:], "compute")
 )
 
 type reading struct {
 	at                      int64
 	watts, load, temp, free float64
+	compute                 float64
 	capped, thermal         bool
 }
 
 func read(f *frame, index int, name string) reading {
-	s := reading{at: f.At, watts: -1, load: -1, temp: -1, free: -1}
+	s := reading{at: f.At, watts: -1, load: -1, temp: -1, free: -1, compute: -1}
 	for i := range f.Cards {
 		d := &f.Cards[i]
 		if d.Index != index || d.Name != name {
@@ -84,6 +92,9 @@ func read(f *frame, index int, name string) reading {
 		s.temp = float64(d.Values[tempSlot])
 		if d.FreePct != nil {
 			s.free = float64(*d.FreePct)
+		}
+		if len(d.Extra) > computeSlot {
+			s.compute = float64(d.Extra[computeSlot])
 		}
 		s.capped = len(d.Extra) > capSlot && d.Extra[capSlot] == 1
 		s.thermal = len(d.Extra) > thermalSlot && d.Extra[thermalSlot] == 1
@@ -99,24 +110,6 @@ type interval struct{ a, b reading }
 func (i interval) wh(start, end int64) float64 {
 	mean := (float64(start-i.a.at) + float64(end-i.a.at)) / (2 * float64(i.b.at-i.a.at))
 	return (i.a.watts + (i.b.watts-i.a.watts)*mean) * float64(end-start) / 3600000
-}
-
-// Return the part of [start,end] for which the interpolated GPU load is below
-// threshold. The same boundaries are used to calculate idle time and energy.
-func (i interval) below(start, end int64, threshold float64) (int64, int64) {
-	a, b := i.a.load, i.b.load
-	if a < threshold && b < threshold {
-		return start, end
-	}
-	if a >= threshold && b >= threshold {
-		return start, start
-	}
-	at := i.a.at + int64((threshold-a)/(b-a)*float64(i.b.at-i.a.at)+0.5)
-	at = max(start, min(at, end))
-	if a < threshold {
-		return start, at
-	}
-	return at, end
 }
 
 func (r *Insights) addPower(i interval, start, end int64) {
@@ -153,8 +146,8 @@ func analyze(frames []frame, from, to int64, index int, name string, includeToda
 	// selected window or local midnight starts between two samples.
 	first := max(0, sort.Search(len(frames), func(i int) bool { return frames[i].At >= begin })-1)
 	var prev reading
-	var todayWh, idleWh, classifiedWh float64
-	var joint bool
+	var todayWh float64
+	var work workload
 	var events episodes
 	for j := first; j < len(frames); j++ {
 		now := read(&frames[j], index, name)
@@ -177,19 +170,7 @@ func analyze(frames []frame, from, to int64, index int, name string, includeToda
 				if power {
 					r.addPower(i, start, end)
 				}
-				if prev.load >= 0 && now.load >= 0 {
-					a, b := i.below(start, end, 10)
-					c, d := i.below(start, end, 90)
-					r.LoadSec += float64(end-start) / 1000
-					r.IdleSec += float64(b-a) / 1000
-					r.BusySec += float64(end-start-(d-c)) / 1000
-					if power {
-						joint = true
-						classifiedWh += i.wh(start, end)
-						idleWh += i.wh(a, b)
-						r.IdleEnergySec += float64(b-a) / 1000
-					}
-				}
+				work.observe(i, start, end)
 			}
 		}
 		if now.at > to {
@@ -202,26 +183,15 @@ func analyze(frames []frame, from, to int64, index int, name string, includeToda
 	}
 	events.flush(&r, prev.at == to)
 	slices.Reverse(r.Events)
-	var wh float64
 	for n := range r.Hours {
 		h := &r.Hours[n]
-		wh += h.Wh
-		r.EnergySec += h.Sec
 		h.Wh, h.Sec = rounded(h.Wh), rounded(h.Sec)
 	}
-	if r.EnergySec > 0 {
-		r.EnergyWh = measured(wh)
-	}
+	work.publish(&r)
 	if r.TodaySec > 0 {
 		r.TodayWh = measured(todayWh)
 	}
-	if joint {
-		r.IdleWh = measured(idleWh)
-		r.ClassifiedWh = measured(classifiedWh)
-	}
-	r.EnergySec, r.TodaySec = rounded(r.EnergySec), rounded(r.TodaySec)
-	r.LoadSec, r.BusySec, r.IdleSec = rounded(r.LoadSec), rounded(r.BusySec), rounded(r.IdleSec)
-	r.IdleEnergySec = rounded(r.IdleEnergySec)
+	r.TodaySec = rounded(r.TodaySec)
 	return r
 }
 

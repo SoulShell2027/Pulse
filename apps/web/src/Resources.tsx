@@ -103,7 +103,7 @@ export function HostInfo({ data, gpu, close }: { data: Data; gpu?: GPU; close: (
       {disks(s)}
       <small className="hint">
         采样时间 {time(data.live.time)} ·{' '}
-        {data.persistent ? '已启用 24 小时历史记录' : '存储不可写，仅保留内存中的记录'}
+        {data.persistent ? '已启用分层历史记录，最长保留 1 年' : '存储不可写，仅保留内存中的记录'}
       </small>
     </Dialog>
   )

@@ -27,10 +27,12 @@ var gpuKeys = [...]string{"gpu", "vram", "temp", "power", "clock", "fan", "bus"}
 var hostExtra = [...]string{
 	"cpuMHz", "cpuUtility", "available", "commit", "commitLimit", "cache", "pagesIn",
 	"read", "write", "iops", "latency", "queue", "cpuTemp", "cpuPower",
+	"pLoad", "eLoad", "dimmTemp", "driveTemp", "pchTemp", "vrmTemp", "netErrors", "netDiscards",
 }
 var gpuExtra = [...]string{
 	"memClock", "smClock", "videoClock", "pcieRx", "pcieTx", "encode", "decode",
 	"instant", "powerCap", "thermal", "memTemp", "compute", "graphics", "copy",
+	"pcieSpeed", "powerHeadroom", "pcieGen", "pcieWidth", "fanRPM", "powerBrake",
 }
 
 const hostOffset = len(hostKeys) + len(gpuKeys)
@@ -111,6 +113,7 @@ type Store struct {
 	mu       sync.RWMutex
 	dir      string
 	frames   []frame
+	tiers    [3]*tier
 	live     telemetry.Snapshot
 	lastHour string
 	cache    map[[2]int][]byte
@@ -118,7 +121,11 @@ type Store struct {
 }
 
 func Open(dir string) *Store {
-	st := &Store{dir: dir, cache: make(map[[2]int][]byte)}
+	st := &Store{dir: dir, cache: make(map[[2]int][]byte), tiers: [3]*tier{
+		newTier(30*time.Second, 7, "30s"),
+		newTier(5*time.Minute, 30, "5m"),
+		newTier(time.Hour, 365, "1h"),
+	}}
 	if dir == "" {
 		return st
 	}
@@ -126,9 +133,31 @@ func Open(dir string) *Store {
 		return st
 	}
 	now := time.Now().UTC()
+	files, _ := os.ReadDir(dir)
+	for _, t := range st.tiers {
+		t.load(dir, files, now.UnixMilli())
+	}
+	// The last unsealed bucket exists only in the raw log. If Pulse has
+	// been off longer than a day, recover that tail before normal rotation
+	// removes it. Push trims the raw view to 24h before serving any data.
 	start := now.Add(-Day)
+	end := now
+	for i := len(files) - 1; i >= 0; i-- {
+		stem, ok := strings.CutSuffix(files[i].Name(), suffix)
+		if !ok || !files[i].Type().IsRegular() {
+			continue
+		}
+		hour, err := time.Parse(fileLayout, stem)
+		if err != nil || hour.After(now) {
+			continue
+		}
+		if hour.Before(start) && hour.Add(time.Hour).After(now.Add(-365*Day)) {
+			start, end = hour.Add(-Day), hour
+		}
+		break
+	}
 	var prev int64
-	for t := start.Truncate(time.Hour); !t.After(now); t = t.Add(time.Hour) {
+	for t := start.Truncate(time.Hour); !t.After(end); t = t.Add(time.Hour) {
 		f, err := os.Open(filepath.Join(dir, t.Format(fileLayout)+suffix))
 		if err != nil {
 			continue
@@ -146,18 +175,22 @@ func Open(dir string) *Store {
 	return st
 }
 
-// Prune only our hourly segments, leaving unrelated files untouched.
+// Prune only our own hourly and daily segments, leaving unrelated files untouched.
 func (st *Store) save(f frame) bool {
 	if st.dir == "" {
 		return false
 	}
 	t := time.UnixMilli(f.At).UTC()
 	hour := t.Format(fileLayout)
-	if hour != st.lastHour {
+	rotate := hour != st.lastHour
+	if rotate {
 		if err := os.MkdirAll(st.dir, 0750); err != nil {
 			return false
 		}
 		files, _ := os.ReadDir(st.dir)
+		for _, archive := range st.tiers {
+			archive.prune(st.dir, files, f.At)
+		}
 		for _, p := range files {
 			if !p.Type().IsRegular() || !strings.HasSuffix(p.Name(), suffix) {
 				continue
@@ -167,21 +200,31 @@ func (st *Store) save(f frame) bool {
 				_ = os.Remove(filepath.Join(st.dir, p.Name()))
 			}
 		}
-		st.lastHour = hour
 	}
-	file, err := os.OpenFile(filepath.Join(st.dir, hour+suffix), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0640)
+	file, err := appendLog(filepath.Join(st.dir, hour+suffix), rotate)
 	if err != nil {
 		return false
 	}
 	err = json.NewEncoder(file).Encode(f)
-	return file.Close() == nil && err == nil
+	if file.Close() != nil || err != nil {
+		st.lastHour = ""
+		return false
+	}
+	st.lastHour = hour
+	return true
 }
 func (st *Store) Push(s telemetry.Snapshot) {
 	f := capture(s)
-	ok := st.save(f)
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	st.persist = ok
+	ok := true
+	for _, archive := range st.tiers {
+		archive.update(st.frames, &f, s.GPUs)
+		if st.dir != "" && !archive.save(st.dir) {
+			ok = false
+		}
+	}
+	st.persist = st.save(f) && ok
 	st.live = s
 	for len(st.frames) > 0 && st.frames[len(st.frames)-1].At >= f.At {
 		st.frames = st.frames[:len(st.frames)-1]
@@ -222,11 +265,12 @@ type Point struct {
 	Values telemetry.Metrics `json:"v"`
 }
 type Report struct {
-	Step     int64           `json:"step"`
-	Start    int64           `json:"start"`
-	Points   []Point         `json:"points"`
-	Stats    map[string]Stat `json:"stats"`
-	Insights Insights        `json:"insights"`
+	SourceStep int64           `json:"sourceStep"`
+	Step       int64           `json:"step"`
+	Start      int64           `json:"start"`
+	Points     []Point         `json:"points"`
+	Stats      map[string]Stat `json:"stats"`
+	Insights   Insights        `json:"insights"`
 }
 type Response struct {
 	Live       telemetry.Snapshot `json:"live"`
@@ -245,12 +289,8 @@ func (b *bucket) update(f *frame, index int, name string, reserved float32) {
 	for n := range f.Cards {
 		d := &f.Cards[n]
 		if d.Index == index && d.Name == name {
-			for i, x := range d.Values {
-				// v1.0.0 used NVML's original counter, including the driver reserve.
-				if !d.ExcludesReserved && keys[len(f.Host)+i] == "vram" && x >= 0 && reserved > 0 {
-					x = max(0, x-reserved)
-				}
-				b[len(f.Host)+i].add(x, f.At)
+			for i := range d.Values {
+				b[len(f.Host)+i].add(d.base(i, reserved), f.At)
 			}
 			for i, x := range d.Extra[:min(len(d.Extra), len(gpuExtra))] {
 				b[gpuOffset+i].add(x, f.At)
@@ -277,20 +317,14 @@ func report(frames []frame, end int64, seconds int, index int, name string, rese
 			}
 		}
 	}
-	h := Report{Start: start, Step: step, Points: make([]Point, 0, 182), Stats: map[string]Stat{}, Insights: insights}
+	h := Report{Start: start, SourceStep: 2000, Step: step, Points: make([]Point, 0, 182), Stats: map[string]Stat{}, Insights: insights}
 	var totals, bin bucket
 	var t int64
 	flush := func() {
 		if t == 0 {
 			return
 		}
-		p := Point{T: t, Values: telemetry.Metrics{}}
-		for i, s := range bin {
-			if s.Count > 0 {
-				p.Values[keys[i]] = rounded(s.Avg)
-			}
-		}
-		h.Points = append(h.Points, p)
+		h.point(t, &bin)
 		bin = bucket{}
 	}
 	for j := range frames {
@@ -303,6 +337,21 @@ func report(frames []frame, end int64, seconds int, index int, name string, rese
 		t = f.At
 	}
 	flush()
+	h.totals(&totals)
+	return h
+}
+
+func (h *Report) point(t int64, bin *bucket) {
+	p := Point{T: t, Values: telemetry.Metrics{}}
+	for i, s := range bin {
+		if s.Count > 0 {
+			p.Values[keys[i]] = rounded(s.Avg)
+		}
+	}
+	h.Points = append(h.Points, p)
+}
+
+func (h *Report) totals(totals *bucket) {
 	for i, v := range totals {
 		if v.Count > 0 {
 			v.Avg = rounded(v.Avg)
@@ -311,7 +360,17 @@ func report(frames []frame, end int64, seconds int, index int, name string, rese
 			h.Stats[keys[i]] = v
 		}
 	}
-	return h
+}
+
+func (st *Store) report(end int64, seconds, index int, name string, reserved float32) Report {
+	if seconds > int(Day/time.Second) {
+		for _, t := range st.tiers {
+			if int64(seconds)*1000 <= t.keep {
+				return t.report(st.frames, end, seconds, index, name)
+			}
+		}
+	}
+	return report(st.frames, end, seconds, index, name, reserved)
 }
 
 // Cache one immutable response per GPU and range between sensor samples.
@@ -341,7 +400,7 @@ func (st *Store) JSON(seconds int, index int) ([]byte, bool) {
 	if b := st.cache[key]; b != nil {
 		return b, true
 	}
-	resp := Response{s, report(st.frames, s.Time, seconds, index, name, reserved), st.persist}
+	resp := Response{s, st.report(s.Time, seconds, index, name, reserved), st.persist}
 	data, err := json.Marshal(resp)
 	if err != nil {
 		return nil, false

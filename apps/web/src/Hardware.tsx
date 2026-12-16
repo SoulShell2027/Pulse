@@ -6,6 +6,7 @@ import {
   CircuitBoard,
   ChevronRight,
   HardDrive,
+  History,
   MemoryStick,
   Network,
   Thermometer,
@@ -15,6 +16,7 @@ import { BoardExplorer } from './BoardExplorer'
 import { GraphicsBoard, MemoryModule, DriveModule, NetworkModule } from './PartVisuals'
 import {
   engines,
+  duration,
   fmt,
   metrics,
   percent,
@@ -25,10 +27,12 @@ import {
   type EngineValues,
   type GPU,
   type Metric,
+  type Sys,
 } from './model'
 import { Cooling, ProcessorMap, sensorState } from './Cooling'
 import { Rolling } from './Rolling'
 import type { View } from './Trends'
+import './hardware-details.css'
 
 export function quantity(n: number | undefined, unit: string, digits = 0) {
   return n == null ? '—' : fmt(n, digits) + (unit.startsWith('%') ? '' : ' ') + unit
@@ -242,14 +246,41 @@ function Graphics({ gpu, view }: { gpu: GPU; view: View }) {
       <EngineBars values={{ ...gpu.engines, encode: v.encode, decode: v.decode }} detail={view.detail} />
       <MetricStrip view={view} ids={['smClock', 'memClock', 'videoClock']} />
       <details className="readout">
-        <summary>{limited ? '限频信号已触发 · ' : ''}功耗、散热与纠错</summary>
-        <MetricStrip view={view} ids={['power', 'instant', 'memTemp']} />
+        <summary>显存与 PCIe 链路</summary>
+        <MetricStrip
+          view={view}
+          ids={['bus', 'pcieSpeed', 'pcieWidth']}
+          labels={{ pcieSpeed: '每通道速率' }}
+        />
         <Facts
           rows={[
-            ['功耗上限', quantity(gpu.limit || undefined, 'W')],
+            ['显存位宽', quantity(v.memBus, 'bit')],
+            ['最高显存频率', quantity(v.memClockMax, 'MHz')],
+            ['BAR1 已用', quantity(v.barUsed, 'GiB', 2)],
+            ['BAR1 总量', quantity(v.barTotal, 'GiB', 2)],
+            ['PCIe 累计重放', quantity(v.pcieReplays, '次')],
+          ]}
+        />
+        <p className="instrument-note">
+          显存活动率指发生读写的时间占比。BAR1 是主机访问显存的映射窗口，不计入额外显存。
+        </p>
+      </details>
+      <details className="readout">
+        <summary>{limited ? '限频信号已触发 · ' : ''}功耗、散热与纠错</summary>
+        <MetricStrip view={view} ids={['power', 'instant', 'memTemp']} />
+        <MetricStrip view={view} ids={['powerHeadroom', 'fanRPM']} labels={{ fanRPM: '风扇 · NVML' }} />
+        <Facts
+          rows={[
+            ['生效功耗上限', quantity(gpu.limit || undefined, 'W')],
+            ['默认功耗上限', quantity(v.powerDefault, 'W')],
+            [
+              '驱动允许范围',
+              v.powerMin == null || v.powerMax == null
+                ? '—'
+                : fmt(v.powerMin, 0) + '–' + quantity(v.powerMax, 'W'),
+            ],
             ['平均功耗 · 1 秒', quantity(v.average, 'W', 1)],
             ['性能状态', v.pstate != null ? 'P' + v.pstate : '—'],
-            ['风扇 · NVML', quantity(v.fanRPM, 'RPM')],
             ['功耗限频', flag(v.powerCap)],
             ['温度限频', flag(v.thermal)],
             ['外部供电限制', flag(v.powerBrake)],
@@ -302,6 +333,9 @@ const health: Record<string, string> = {
   Warning: '注意',
   Unknown: '未知',
 }
+function lifetimeSize(gib?: number) {
+  return gib != null && gib >= 1024 ? quantity(gib / 1024, 'TiB', 2) : quantity(gib, 'GiB', 2)
+}
 function Storage({ drive }: { drive: Drive }) {
   const v = drive.values
   return (
@@ -322,6 +356,28 @@ function Storage({ drive }: { drive: Drive }) {
           ['通电', quantity(v.hours, '小时')],
         ]}
       />
+      {v.spare != null || v.readGiB != null || v.writeGiB != null || v.mediaErrors != null ? (
+        <details className="readout">
+          <summary>
+            NVMe 寿命与错误{v.mediaErrors ? ' · 介质错误 ' + fmt(v.mediaErrors, 0) + ' 次' : ''}
+          </summary>
+          <Facts
+            rows={[
+              ['累计读取', lifetimeSize(v.readGiB)],
+              ['累计写入', lifetimeSize(v.writeGiB)],
+              ['剩余备用空间', quantity(v.spare, '%')],
+              ['控制器忙碌', quantity(v.busyMin, '分钟')],
+              ['通电次数', quantity(v.powerCycles, '次')],
+              ['非安全关机', quantity(v.unsafeShutdowns, '次')],
+              ['介质错误', quantity(v.mediaErrors, '次')],
+              ['错误日志', quantity(v.errorEntries, '条')],
+            ]}
+          />
+          <p className="instrument-note">
+            读写量来自控制器的主机数据计数。非安全关机代表设备断电前未收到关机通知。错误日志条数和介质错误次数分别统计。
+          </p>
+        </details>
+      ) : null}
     </div>
   )
 }
@@ -342,9 +398,81 @@ function Interface({ adapter }: { adapter: Adapter }) {
           ['发送链路', quantity(v.txLink, 'Mb/s')],
           ['下行占用', usage(v.rx, v.rxLink)],
           ['上行占用', usage(v.tx, v.txLink)],
+          ['累计接收错误', quantity(v.rxErrors, '包')],
+          ['累计发送错误', quantity(v.txErrors, '包')],
+          ['累计接收丢弃', quantity(v.rxDiscards, '包')],
+          ['累计发送丢弃', quantity(v.txDiscards, '包')],
         ]}
       />
     </div>
+  )
+}
+
+function MemorySlots({ sys }: { sys: Sys }) {
+  const temps = (sys.sensors ?? []).filter(
+    (s) =>
+      !s.rawOnly &&
+      s.unit === '°C' &&
+      /^\/memory\/dimm\/\d+\/temperature\/0$/i.test(s.id ?? '') &&
+      /^DIMM #\d+$/i.test(s.name),
+  )
+  if (!sys.modules?.length && !temps.length) return null
+  return (
+    <details className="readout">
+      <summary>内存条与插槽{sys.modules?.length ? ' · ' + sys.modules.length + ' 条' : ''}</summary>
+      {!!sys.modules?.length && (
+        <ul className="memory-slots">
+          {sys.modules.map((d, i) => (
+            <li key={i}>
+              <span>
+                {d.slot || '插槽未标注'}
+                <small>{d.model}</small>
+              </span>
+              <strong>{quantity(d.capacity, 'GiB', d.capacity % 1 ? 1 : 0)}</strong>
+              <span>{quantity(d.speed, 'MT/s')}</span>
+              <span>{quantity(d.millivolts, 'mV')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!!temps.length && <Facts rows={temps.map((s) => [s.name, quantity(s.value, '°C', 1)])} />}
+      <p className="instrument-note">
+        速率和电压取自固件配置。温度按传感器编号展示，与插槽的对应关系未经确认。
+      </p>
+    </details>
+  )
+}
+
+const eventNames = { 12: '系统已启动', 13: '系统开始关机', 41: '检测到上次未正常关机' }
+function SystemActivity({ sys }: { sys: Sys }) {
+  const events = sys.bootEvents
+  return (
+    <section className="panel instrument">
+      <SectionTitle icon={History} aside={<span>持续运行 {duration(sys.uptime)}</span>}>
+        开关机记录
+      </SectionTitle>
+      {events?.length ? (
+        <details className="readout">
+          <summary>Windows 系统事件 · 最近 {events.length} 条</summary>
+          <ol className="boot-events">
+            {events.map(({ id, at }, i) => (
+              <li key={i} data-warning={id === 41 || undefined}>
+                <strong>{eventNames[id]}</strong>
+                <small>事件 {id}</small>
+                <time dateTime={new Date(at).toISOString()}>
+                  {new Date(at).toLocaleString('zh-CN', { hourCycle: 'h23' })}
+                </time>
+              </li>
+            ))}
+          </ol>
+          <p className="instrument-note">
+            时间按当前浏览器时区显示。事件 41 记录下次启动时检测到异常的时刻，无法据此确定断电时间或原因。
+          </p>
+        </details>
+      ) : (
+        <p className="instrument-note">暂未读到 Windows 开关机事件。</p>
+      )}
+    </section>
   )
 }
 
@@ -352,6 +480,8 @@ export function Hardware(view: View) {
   const { data, gpu } = view,
     sys = data.live.system
   const used = sys.total > 0 && sys.values.ram != null ? sys.values.ram / sys.total : undefined
+  const measured = (...ids: Metric[]) => ids.filter((k) => sys.values[k] != null || data.history.stats[k])
+  const boardTemps = measured('pchTemp', 'vrmTemp')
   return (
     <>
       <BoardExplorer {...view} />
@@ -366,6 +496,13 @@ export function Hardware(view: View) {
             labels={{ cpu: 'CPU 负载', cpuMHz: '频率', cpuUtility: '性能利用率' }}
           />
           <ProcessorMap sys={sys} />
+          {!!measured('pLoad', 'eLoad').length && (
+            <MetricStrip
+              view={view}
+              ids={['pLoad', 'eLoad']}
+              labels={{ pLoad: '性能核 · P 组', eLoad: '能效核 · E 组' }}
+            />
+          )}
         </section>
         {gpu && <Graphics gpu={gpu} view={view} />}
       </div>
@@ -389,9 +526,10 @@ export function Hardware(view: View) {
         <MemoryModule used={used} view={view} />
         <MetricStrip
           view={view}
-          ids={['ram', 'available', 'cache', 'commit', 'commitLimit', 'pagesIn']}
+          ids={['ram', 'available', 'cache', 'commit', 'commitLimit', 'pagesIn', ...measured('dimmTemp')]}
           labels={{ ram: '已使用', available: '可用', cache: '缓存', commit: '已提交' }}
         />
+        <MemorySlots sys={sys} />
       </section>
       <section
         id="part-disk"
@@ -404,7 +542,7 @@ export function Hardware(view: View) {
         </SectionTitle>
         <MetricStrip
           view={view}
-          ids={['read', 'write', 'iops', 'latency', 'queue']}
+          ids={['read', 'write', 'iops', 'latency', 'queue', ...measured('driveTemp')]}
           labels={{ iops: '每秒操作', latency: '平均响应' }}
         />
         <div className="devices">
@@ -421,13 +559,13 @@ export function Hardware(view: View) {
       <div className="instruments">
         <section id="part-net" tabIndex={-1} className="panel instrument">
           <SectionTitle icon={Network}>网络接口</SectionTitle>
-          <MetricStrip view={view} ids={['rx', 'tx']} />
+          <MetricStrip view={view} ids={['rx', 'tx', ...measured('netErrors', 'netDiscards')]} />
           {sys.adapters?.map((a) => (
             <Interface key={a.name} adapter={a} />
           ))}
           <p className="instrument-note">
             {sys.adapters?.length
-              ? '累计量来自系统网卡计数器，重连或重启后可能重置。'
+              ? '累计量来自系统网卡计数器，重连或重启后可能重置。错误和丢弃仅反映本机网卡状态。'
               : '暂无活动物理网卡读数'}
           </p>
         </section>
@@ -444,9 +582,11 @@ export function Hardware(view: View) {
             sys.values.cpuPower != null ||
             data.history.stats.cpuTemp ||
             data.history.stats.cpuPower) && <MetricStrip view={view} ids={['cpuTemp', 'cpuPower']} />}
+          {!!boardTemps.length && <MetricStrip view={view} ids={boardTemps} />}
           <Cooling view={view} />
         </section>
       </div>
+      <SystemActivity sys={sys} />
     </>
   )
 }

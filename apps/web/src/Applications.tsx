@@ -28,6 +28,7 @@ import {
   protocolName,
   webStatus,
   type Actions,
+  type AppPanel,
   type Entry,
 } from './AppInspector'
 import {
@@ -53,6 +54,7 @@ import {
   type Order,
 } from './appCatalog'
 import './applications.css'
+import { StoppedApps } from './AppActivity'
 
 type Props = { data: Data; paused: boolean; offline: boolean }
 const scopes: Scope[] = ['loopback', 'interface', 'all']
@@ -234,6 +236,9 @@ function Card({ e, a }: { e: Entry; a: Actions }) {
   const row = e.rows[0],
     online = !!row
   const color = appIcons[e.icon].top
+  const connections = e.rows.every((r) => r.connections != null)
+    ? e.rows.reduce((s, r) => s + r.connections!, 0)
+    : undefined
   return (
     <article
       className="panel app-card"
@@ -257,7 +262,7 @@ function Card({ e, a }: { e: Entry; a: Actions }) {
           <button
             className="app-resource"
             aria-label={'查看关联进程 ' + row.pid + ' ' + e.name}
-            onClick={() => a.inspect(e)}
+            onClick={() => a.inspect(e, undefined, 'process')}
           >
             <span>PID {row.pid || '—'}</span>
             <i />
@@ -266,8 +271,19 @@ function Card({ e, a }: { e: Entry; a: Actions }) {
             <i />
             <span>{row.ram == null ? '—' : memory(row.ram)}</span>
           </button>
+          {(connections != null || row.runtime?.gpu != null || row.runtime?.vram != null) && (
+            <button
+              className="app-resource app-tree-line"
+              onClick={() => a.inspect(e)}
+              title="查看应用运行趋势"
+            >
+              {connections != null && <span>{connections} 个连接</span>}
+              {row.runtime?.gpu != null && <span>GPU {percent(row.runtime.gpu)}</span>}
+              {row.runtime?.vram != null && <span>显存 {memory(row.runtime.vram)}</span>}
+            </button>
+          )}
           <div className="app-card-footer">
-            <button className="app-routing" onClick={() => a.inspect(e)}>
+            <button className="app-routing" onClick={() => a.inspect(e, undefined, 'access')}>
               <span className="app-scope" data-scope={row.scope}>
                 {scopeNames[row.scope]} {e.rows.length > 1 ? ' · ' + e.rows.length + ' 绑定' : ''}
               </span>
@@ -309,11 +325,11 @@ function Bindings({ rows, a }: { rows: { e: Entry; r: Listener }[]; a: Actions }
               </small>
             </span>
           </button>
-          <button className="app-port" onClick={() => a.inspect(e, r)}>
+          <button className="app-port" onClick={() => a.inspect(e, r, 'access')}>
             <strong>{r.port}</strong>
             <small>{protocolName(e, r, a)}</small>
           </button>
-          <button className="app-bind" onClick={() => a.inspect(e, r)}>
+          <button className="app-bind" onClick={() => a.inspect(e, r, 'access')}>
             <span>{r.address}</span>
             <small className="app-scope" data-scope={r.scope}>
               {scopeNames[r.scope]}
@@ -346,7 +362,7 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
   const [unsaved, warn] = useState(false)
   const [query, search] = useState(''),
     [filter, setFilter] = useState<Filter>('any')
-  const [selected, pick] = useState<{ entry: Entry; preferred?: string }>()
+  const [selected, pick] = useState<{ entry: Entry; preferred?: string; panel?: AppPanel; id?: string }>()
   const [help, explain] = useState(false)
   const [page, turn] = useState(0)
   const [checks, setChecks] = useState<Record<string, Verification>>({})
@@ -396,7 +412,13 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
       persist(toggleFavorite(settings, e))
       flash(e.rank >= 0 ? '已取消收藏' : '已加入常用应用')
     },
-    inspect: (entry, r) => pick({ entry, preferred: r?.address }),
+    inspect: (entry, r, panel) =>
+      pick({
+        entry,
+        preferred: r?.address,
+        panel,
+        id: (r ?? entry.rows.find((l) => l.app?.monitor) ?? entry.rows[0])?.runtime?.id,
+      }),
     copy: async (text) => {
       try {
         if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text)
@@ -544,6 +566,7 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
         help={() => explain(true)}
         stale={stale || paused}
       />
+      {!!sample.stopped?.length && <StoppedApps rows={sample.stopped} paused={paused || stale} />}
       {error && (
         <div className="notice" role="alert">
           应用清单更新失败，显示上次结果。<button onClick={retry}>重试</button>
@@ -760,6 +783,8 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
           e={selectedEntry}
           a={actions}
           preferred={selected?.preferred}
+          initial={selected?.panel}
+          previousID={selected?.id}
           data={data}
           total={favorite.length}
           pending={pending}

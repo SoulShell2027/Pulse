@@ -55,6 +55,7 @@ try {
     $valid = $board + @(
         New-PulseReading '/intelcpu/0/temperature/0' 'CPU Package' 'Temperature' 50.25
         New-PulseReading '/intelcpu/0/power/0' 'CPU Package' 'Power' 62.5
+        New-PulseReading '/intelcpu/0/clock/1' 'P-Core #1' 'Clock' 5420
     )
     foreach ($row in $valid) { $items.Add($row) }
     $items.Add($board[0])
@@ -62,6 +63,8 @@ try {
     $items.Add((New-PulseReading '/controller/0/flow/1' 'Water' 'Flow' -1 'Cooler'))
     $items.Add((New-PulseReading '/gpu/PCI%2Ftest/temperature/0' 'GPU' 'Temperature' 45 'GPU'))
     $items.Add((New-PulseReading '/intelcpu/0/power/1' 'CPU Package' 'Power' 0))
+    $items.Add((New-PulseReading '/intelcpu/0/clock/2' 'E-Core #1' 'Clock' 0))
+    $items.Add((New-PulseReading '/gpu-nvidia/0/clock/1' 'GPU' 'Clock' 2250))
     $items.Add((New-PulseReading '/intelcpu/0/temperature/1' 'Core TjMax' 'Temperature' 64))
     $items.Add((New-PulseReading '/intelcpu/0/voltage/1' 'CPU' 'Voltage' ([float]::NaN)))
     $items.Add((New-PulseReading '/nvme/0/load/0' 'Load' 'Load' 55 'SSD'))

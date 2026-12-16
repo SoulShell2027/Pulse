@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 
-	"pulse.local/monitor/internal/applications"
 	"pulse.local/monitor/internal/history"
 )
 
@@ -52,9 +51,10 @@ func (a Access) accepts(r *http.Request) bool {
 	ip, err := netip.ParseAddr(host)
 	return err == nil && a.allowed(ip)
 }
-func Handler(st *history.Store, assets fs.FS, access Access, version string) http.Handler {
+func (m *Monitor) Handler(st *history.Store, assets fs.FS, access Access, version string) http.Handler {
 	mux := http.NewServeMux()
-	appRoutes(mux, access, applications.New(), hostAppRules())
+	m.appRoutes(mux, access, m.source, m.rules)
+	mux.HandleFunc("GET /api/devices", m.devices.serve)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if _, ok := st.JSON(300, 0); !ok {
@@ -65,7 +65,7 @@ func Handler(st *history.Store, assets fs.FS, access Access, version string) htt
 	})
 	mux.HandleFunc("GET /api/snapshot", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		seconds := map[string]int{"": 300, "5m": 300, "1h": 3600, "6h": 21600, "24h": 86400}[q.Get("range")]
+		seconds := map[string]int{"": 300, "5m": 300, "1h": 3600, "6h": 21600, "24h": 86400, "7d": 604800, "30d": 2592000, "1y": 31536000}[q.Get("range")]
 		index, err := strconv.Atoi(q.Get("gpu"))
 		if q.Get("gpu") == "" {
 			index = 0

@@ -26,12 +26,14 @@ type appBinding struct {
 	Target  string       `json:"target,omitempty"`
 	Current bool         `json:"current,omitempty"`
 	Check   string       `json:"check,omitempty"`
+	Runtime *appRuntime  `json:"runtime,omitempty"`
 }
 type appList struct {
 	Time      int64        `json:"time"`
 	Local     bool         `json:"local"`
 	Partial   bool         `json:"partial"`
 	Listeners []appBinding `json:"listeners"`
+	Stopped   []stoppedApp `json:"stopped,omitempty"`
 }
 
 // Use the actual transport addresses. Host and forwarding headers may refer to
@@ -87,8 +89,10 @@ func appView(r *http.Request, access Access, sample applications.Sample) appList
 }
 
 type webCheck struct {
-	Time int64 `json:"time"`
-	Code int   `json:"code,omitempty"`
+	Time    int64     `json:"time"`
+	Code    int       `json:"code,omitempty"`
+	Latency float64   `json:"latencyMs"`
+	Work    *workload `json:"work,omitempty"`
 }
 
 func checkBinding(ctx context.Context, b appBinding, scheme string) webCheck {
@@ -104,8 +108,10 @@ func checkBinding(ctx context.Context, b appBinding, scheme string) webCheck {
 	if err != nil {
 		return result
 	}
-	req.Header.Set("User-Agent", "Pulse/4.2 (local web check)")
+	req.Header.Set("User-Agent", "Pulse/5 (local web check)")
+	start := time.Now()
 	res, err := transport.RoundTrip(req)
+	result.Latency = float64(time.Since(start).Microseconds()) / 1000
 	if err == nil {
 		result.Code = res.StatusCode
 		res.Body.Close()
@@ -113,9 +119,10 @@ func checkBinding(ctx context.Context, b appBinding, scheme string) webCheck {
 	return result
 }
 
-func appRoutes(mux *http.ServeMux, access Access, source appSource, rules appRules) {
+func (m *Monitor) appRoutes(mux *http.ServeMux, access Access, source appSource, rules appRules) {
+	mux.HandleFunc("GET /api/apps/history", m.history)
 	mux.HandleFunc("GET /api/apps", func(w http.ResponseWriter, r *http.Request) {
-		sample, err := source.Snapshot()
+		sample, err := m.snapshot(source)
 		if err != nil {
 			http.Error(w, "applications unavailable", 503)
 			return
@@ -123,6 +130,7 @@ func appRoutes(mux *http.ServeMux, access Access, source appSource, rules appRul
 		w.Header().Set("Content-Type", "application/json")
 		view := appView(r, access, sample)
 		rules.annotate(view.Listeners)
+		m.annotate(&view)
 		json.NewEncoder(w).Encode(view)
 	})
 	// At most one manual check at a time. Re-read the OS listener table to

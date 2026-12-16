@@ -19,7 +19,24 @@ var memoryStatus = kernel.NewProc("GlobalMemoryStatusEx")
 var systemTimes = kernel.NewProc("GetSystemTimes")
 
 type cpuTimes struct{ idle, kernel, user uint64 }
-type network struct{ rx, tx uint64 }
+type network struct {
+	luid, rx, tx, rxErr, txErr, rxDrop, txDrop uint64
+}
+
+// Skip a first sample, interface reuse and counter resets. Interface
+// discards and errors have separate counters and are not end-to-end loss.
+func (n network) rates(old network, elapsed float64, m Metrics) {
+	if elapsed <= 0 || n.luid != old.luid {
+		return
+	}
+	if n.rxErr >= old.rxErr && n.txErr >= old.txErr {
+		m["netErrors"] += (float64(n.rxErr-old.rxErr) + float64(n.txErr-old.txErr)) / elapsed
+	}
+	if n.rxDrop >= old.rxDrop && n.txDrop >= old.txDrop {
+		m["netDiscards"] += (float64(n.rxDrop-old.rxDrop) + float64(n.txDrop-old.txDrop)) / elapsed
+	}
+}
+
 type Reader struct {
 	nv            nvidia
 	pdh           counters
@@ -41,6 +58,7 @@ func New() *Reader {
 func NewWithSensors(enabled, requestAdmin bool) *Reader {
 	host, _ := os.Hostname()
 	c := &Reader{host: host}
+	c.perf.classes = readCPUClasses()
 	c.aux.helper = newSensorWorker(enabled, requestAdmin)
 	c.aux.motherboard.info = readBoardInfo()
 	if k, err := registry.OpenKey(registry.LOCAL_MACHINE, `HARDWARE\DESCRIPTION\System\CentralProcessor\0`, registry.QUERY_VALUE); err == nil {
@@ -155,8 +173,13 @@ func (r *Reader) readNetwork(now time.Time, m Metrics) []Adapter {
 				}
 			}
 		}
-		latest[iface.Index] = network{row.InOctets, row.OutOctets}
-		stats := Metrics{"rxTotal": float64(row.InOctets) / GiB, "txTotal": float64(row.OutOctets) / GiB}
+		current := network{row.InterfaceLuid, row.InOctets, row.OutOctets, row.InErrors, row.OutErrors, row.InDiscards, row.OutDiscards}
+		latest[iface.Index] = current
+		stats := Metrics{
+			"rxTotal": float64(row.InOctets) / GiB, "txTotal": float64(row.OutOctets) / GiB,
+			"rxErrors": float64(row.InErrors), "txErrors": float64(row.OutErrors),
+			"rxDiscards": float64(row.InDiscards), "txDiscards": float64(row.OutDiscards),
+		}
 		if row.ReceiveLinkSpeed > 0 && row.ReceiveLinkSpeed != ^uint64(0) {
 			stats["rxLink"] = float64(row.ReceiveLinkSpeed) / 1e6
 		}
@@ -165,9 +188,10 @@ func (r *Reader) readNetwork(now time.Time, m Metrics) []Adapter {
 		}
 		adapters = append(adapters, Adapter{Name: iface.Name, Wireless: row.Type == windows.IF_TYPE_IEEE80211, Values: stats})
 		old, ok := r.io[iface.Index]
-		if !ok || elapsed <= 0 || row.InOctets < old.rx || row.OutOctets < old.tx {
+		if !ok || old.luid != current.luid || elapsed <= 0 || row.InOctets < old.rx || row.OutOctets < old.tx {
 			continue
 		}
+		current.rates(old, elapsed, m)
 		stats["rx"] = float64(row.InOctets-old.rx) / elapsed / MiB
 		stats["tx"] = float64(row.OutOctets-old.tx) / elapsed / MiB
 		rx += row.InOctets - old.rx

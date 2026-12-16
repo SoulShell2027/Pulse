@@ -60,7 +60,8 @@ func run(ctx context.Context, ready func()) error {
 	}
 	root, _ := fs.Sub(ui, "ui")
 	store := history.Open(*data)
-	app := &http.Server{Handler: dashboard.Handler(store, root, acl, version), ReadTimeout: 6 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 35 * time.Second, MaxHeaderBytes: 8192}
+	monitor := dashboard.NewMonitor(acl)
+	app := &http.Server{Handler: monitor.Handler(store, root, acl, version), ReadTimeout: 6 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 35 * time.Second, MaxHeaderBytes: 8192}
 	ln, err := net.Listen("tcp4", *listen)
 	if err != nil {
 		return err
@@ -79,7 +80,13 @@ func run(ctx context.Context, ready func()) error {
 	defer collector.Close()
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
-	store.Push(collector.Read())
+	sample := func() {
+		s := collector.Read()
+		monitor.ObserveGPU(s)
+		store.Push(s)
+	}
+	sample()
+	go monitor.Run(ctx)
 	if !*service && !*noOpen {
 		openBrowser("http://127.0.0.1:" + strconv.Itoa(ln.Addr().(*net.TCPAddr).Port) + "/")
 	}
@@ -95,7 +102,7 @@ func run(ctx context.Context, ready func()) error {
 			}
 			return e
 		case <-ticker.C:
-			store.Push(collector.Read())
+			sample()
 		}
 	}
 }

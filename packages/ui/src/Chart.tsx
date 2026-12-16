@@ -8,6 +8,7 @@ type Props = {
   start: number
   end: number
   step: number
+  aggregateLabel?: string
   color: string
   mini?: boolean
   title?: string
@@ -19,7 +20,7 @@ type Props = {
   peak?: { t: number; y: number }
   format: (v: number) => string
 }
-const clock = (t: number, seconds = false) =>
+const clockTime = (t: number, seconds = false) =>
   new Date(t).toLocaleTimeString('zh-CN', {
     hourCycle: 'h23',
     hour: '2-digit',
@@ -54,6 +55,7 @@ export function Chart({
   start,
   end,
   step,
+  aggregateLabel = '均值',
   color,
   mini = false,
   title = '',
@@ -65,6 +67,10 @@ export function Chart({
   peak,
   format,
 }: Props) {
+  const long = end - start >= 86400000
+  const calendar = (t: number) =>
+    new Date(t).toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' })
+  const clock = (t: number, seconds = false) => (long ? calendar(t) + ' ' : '') + clockTime(t, seconds)
   const ref = useRef<HTMLDivElement>(null),
     id = 'chart' + useId().replace(/[^a-zA-Z0-9]/g, '')
   const [dim, resize] = useState({ w: mini ? 220 : 640, h: mini ? 52 : 180, font: 12 })
@@ -181,12 +187,14 @@ export function Chart({
   const active = selected ?? last
   const interactive = !mini && !!last
   const describe = (p: XY) =>
-    clock(p.t, true) + '，' + format(p.y) + ' ' + unit + (step > 2000 ? '，区间均值' : '')
+    clock(p.t, true) + '，' + format(p.y) + ' ' + unit + (step > 2000 ? '，区间' + aggregateLabel : '')
   function scrub(e: PointerEvent<HTMLDivElement>) {
     const x = e.clientX - e.currentTarget.getBoundingClientRect().left
     hover(pts.reduce((best, p) => (Math.abs(p.x - x) < Math.abs(best.x - x) ? p : best)).t)
   }
-  const ticks = Math.max(2, Math.min(w < 370 ? 3 : w < 530 ? 4 : 6, Math.floor(width / (font * 6))))
+  const count = Math.max(2, Math.min(w < 370 ? 3 : w < 530 ? 4 : 6, Math.floor(width / (font * 6))))
+  // Keep date labels distinct while the first few days accumulate.
+  const ticks = long ? Math.min(count, Math.floor((end - start) / 86400000) + 1) : count
   const times = Array.from({ length: ticks }, (_, i) => i / (ticks - 1))
   const lines = Array.from({ length: 5 }, (_, i) => i / 4)
   const showSecs = end - start < (ticks - 1) * 59000
@@ -301,7 +309,9 @@ export function Chart({
               y={h - 3}
               textAnchor={f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}
             >
-              {clock(start + (end - start) * f, showSecs)}
+              {end - start >= (ticks - 1) * 86400000
+                ? calendar(start + (end - start) * f)
+                : clockTime(start + (end - start) * f, showSecs)}
             </text>
           ))}
         {annotate && gap && (
@@ -449,7 +459,7 @@ export function Chart({
         >
           <small>
             {clock(selected.t, true)}
-            {step > 2000 ? ' 均值' : ''}
+            {step > 2000 ? ' ' + aggregateLabel : ''}
           </small>
           <strong>
             {format(selected.y!)} {unit}

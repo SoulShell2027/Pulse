@@ -41,7 +41,8 @@ if (process.env.PULSE_HARDWARE_TEST === '1') {
     assert.ok(Array.isArray(frame.sensors))
     for (const { id, name, value, kind } of frame.sensors) {
       assert.ok(id && name && Number.isFinite(value))
-      assert.ok(['Temperature', 'Power', 'Voltage', 'Fan', 'Flow'].includes(kind))
+      assert.ok(['Temperature', 'Power', 'Voltage', 'Fan', 'Flow', 'Clock'].includes(kind))
+      if (kind === 'Clock') assert.ok(/^\/(intelcpu|amdcpu|cpu)\//i.test(id) && value > 0 && value <= 20000)
       if (kind === 'Fan' || kind === 'Flow') assert.ok(value >= 0)
       if (kind === 'Power' && /^\/(intelcpu|amdcpu|cpu)\//.test(id) && name.startsWith('CPU Package'))
         assert.ok(value > 0)

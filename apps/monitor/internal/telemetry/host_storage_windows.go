@@ -102,8 +102,32 @@ func parseNVMeHealth(data []byte, d *Drive) {
 		d.Values["temp"] = float64(kelvin) - 273
 	}
 	d.Values["wear"] = float64(log[5])
-	if hours := le.Uint64(log[128:]); le.Uint64(log[136:]) == 0 && hours < 1<<53 {
-		d.Values["hours"] = float64(hours)
+	if log[3] <= 100 && (log[3] > 0 || log[4] > 0 || log[0]&1 != 0) {
+		d.Values["spare"] = float64(log[3])
+	}
+	// NVME_HEALTH_INFO_LOG uses little-endian 128-bit counters. Omit
+	// values we can't carry exactly to a JSON number, including all-ones
+	// sentinels. A data unit is 1,000 × 512 bytes, rounded up by the drive.
+	for _, counter := range [...]struct {
+		offset int
+		key    string
+	}{
+		{32, "readGiB"}, {48, "writeGiB"}, {96, "busyMin"}, {112, "powerCycles"},
+		{128, "hours"}, {144, "unsafeShutdowns"}, {160, "mediaErrors"}, {176, "errorEntries"},
+	} {
+		at := counter.offset
+		n := le.Uint64(log[at:])
+		if le.Uint64(log[at+8:]) != 0 || n >= 1<<53 {
+			continue
+		}
+		x := float64(n)
+		if counter.key == "readGiB" || counter.key == "writeGiB" {
+			if n == 0 { // Zero data units can also mean the counter isn't reported.
+				continue
+			}
+			x *= 512000.0 / GiB
+		}
+		d.Values[counter.key] = x
 	}
 }
 

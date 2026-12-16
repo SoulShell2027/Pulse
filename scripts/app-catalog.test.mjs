@@ -298,6 +298,24 @@ test('verification belongs to one binding and scheme and expires at one minute',
   assert.equal(outcome(row({ current: true }), 'http', {}, now), '当前连接 · 本浏览器')
 })
 
+test('host results expire and cannot verify a different protocol or override a manual check', () => {
+  const probe = { time: 1000, code: 405, latencyMs: 12.3 }
+  const r = row({
+    check: 'test',
+    app: { name: 'Work', protocol: 'http', monitor: 'head' },
+    runtime: { probe },
+  })
+  assert.equal(outcome(r, 'http', {}, 2000), '主机 405 · 12 ms')
+  assert.equal(outcome(r, 'http', {}, 61000), '未验证')
+  assert.equal(outcome(r, 'https', {}, 2000), '未验证')
+  assert.equal(
+    outcome(r, 'http', { [verifyKey(r, 'http')]: { time: 1500, code: 200 } }, 2000),
+    '主机响应 · 200',
+  )
+  delete probe.code
+  assert.equal(outcome(r, 'http', {}, 2000), '主机未收到响应')
+})
+
 test('format numeric launch targets including IPv6 and preserve raw TCP socket syntax', () => {
   const ipv6 = row({ target: '2001:db8::a', port: 443 })
   assert.equal(socket('::1', 80), '[::1]:80')

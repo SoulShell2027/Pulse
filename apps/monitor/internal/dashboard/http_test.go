@@ -18,7 +18,7 @@ func TestEnergyEndpoint(t *testing.T) {
 	req := httptest.NewRequest("GET", "http://localhost/api/energy?from=1000&to=5000&gpu=0", nil)
 	req.RemoteAddr = "127.0.0.1:52000"
 	out := httptest.NewRecorder()
-	Handler(store, fstest.MapFS{}, a, "test").ServeHTTP(out, req)
+	(&Monitor{}).Handler(store, fstest.MapFS{}, a, "test").ServeHTTP(out, req)
 	var result struct{ EnergyWh float64 }
 	if out.Code != 200 || json.Unmarshal(out.Body.Bytes(), &result) != nil || result.EnergyWh != 1 {
 		t.Fatalf("%d: %s", out.Code, out.Body.String())
@@ -32,7 +32,7 @@ func TestAccess(t *testing.T) {
 	}
 	s := history.Open("")
 	s.Push(telemetry.Snapshot{Time: 123})
-	h := Handler(s, fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte("hello")}}, a, "test")
+	h := (&Monitor{}).Handler(s, fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte("hello")}}, a, "test")
 	for _, test := range []struct {
 		from, host, path, method string
 		want                     int
@@ -40,6 +40,12 @@ func TestAccess(t *testing.T) {
 		{"192.168.0.21", "192.168.0.49", "/", "GET", 200},
 		{"127.0.0.1", "localhost", "/api/health", "GET", 200},
 		{"192.168.0.21", "192.168.0.49", "/api/snapshot?range=1h", "GET", 200},
+		{"192.168.0.21", "192.168.0.49", "/api/snapshot?range=7d", "GET", 200},
+		{"192.168.0.21", "192.168.0.49", "/api/snapshot?range=30d", "GET", 200},
+		{"192.168.0.21", "192.168.0.49", "/api/snapshot?range=1y", "GET", 200},
+		{"192.168.0.21", "192.168.0.49", "/api/devices", "GET", 200},
+		{"192.168.1.2", "192.168.0.49", "/api/devices", "GET", 403},
+		{"192.168.1.2", "192.168.0.49", "/api/apps/history?id=1", "GET", 403},
 		{"192.168.0.21", "192.168.0.49", "/api/snapshot?range=bad", "GET", 400},
 		{"192.168.0.21", "192.168.0.49", "/api/snapshot", "POST", 405},
 		{"192.168.1.2", "192.168.0.49", "/api/snapshot", "GET", 403},

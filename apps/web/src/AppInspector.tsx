@@ -11,7 +11,8 @@ import {
   Activity,
   CircleHelp,
 } from 'lucide-react'
-import { Dialog } from '@pulse/ui'
+import { Dialog, Segment } from '@pulse/ui'
+import { AppActivity, Timeline } from './AppActivity'
 import { type Data, time, percent, memory } from './model'
 import { AppIcon, appIcons, identifyApp, type AppIconKey } from './AppIcons'
 import {
@@ -38,6 +39,7 @@ export type Entry = Group & {
   hint: boolean
   pref: Options
 }
+export type AppPanel = 'activity' | 'process' | 'access'
 export type Actions = {
   local: boolean
   stale: boolean
@@ -45,7 +47,7 @@ export type Actions = {
   now: number
   checks: Record<string, Verification>
   toggle: (e: Entry) => void
-  inspect: (e: Entry, row?: Listener) => void
+  inspect: (e: Entry, row?: Listener, panel?: AppPanel) => void
   copy: (text: string) => Promise<boolean>
 }
 export function address(row: Listener, entry: Entry, actions: Actions) {
@@ -54,8 +56,9 @@ export function address(row: Listener, entry: Entry, actions: Actions) {
 export function webStatus(e: Entry, row: Listener, a: Actions) {
   const url = address(row, e, a)
   if (a.stale) return '等待刷新'
-  if (!url) return row.scope === 'loopback' ? '仅主机可用 · 未验证' : '无可用地址 · 未验证'
-  return outcome(row, e.protocol, a.checks, a.now)
+  const result = outcome(row, e.protocol, a.checks, a.now)
+  if (!url) return (row.scope === 'loopback' ? '仅主机可用' : '无可用地址') + ' · ' + result
+  return result
 }
 export function protocolName(e: Entry, row: Listener, a: Actions) {
   const hint = e.hint && !recentCheck(row, e.protocol, a.checks, a.now)?.code
@@ -125,7 +128,7 @@ export function Launch({
       ) : (
         !small &&
         !inDialog && (
-          <button className="app-more" type="button" onClick={() => a.inspect(e, row)}>
+          <button className="app-more" type="button" onClick={() => a.inspect(e, row, 'access')}>
             详情
           </button>
         )
@@ -234,6 +237,8 @@ export function AppInspector({
   e,
   a,
   preferred,
+  initial,
+  previousID,
   close,
   total,
   move,
@@ -245,6 +250,8 @@ export function AppInspector({
   e: Entry
   a: Actions
   preferred?: string
+  initial?: AppPanel
+  previousID?: string
   close: () => void
   total: number
   move: (dir: number) => void
@@ -253,6 +260,7 @@ export function AppInspector({
   pending: string
 }) {
   const [editing, edit] = useState(false)
+  const [panel, setPanel] = useState<AppPanel>(initial ?? 'activity')
   const [notice, inform] = useState('')
   useEffect(() => {
     if (!notice) return
@@ -269,6 +277,7 @@ export function AppInspector({
     data.live.processes.find(
       (p) =>
         p.pid === first.pid &&
+        (!first.started || first.started <= data.live.time) &&
         p.name.toLowerCase().replace(/\.exe$/, '') === e.process.toLowerCase().replace(/\.exe$/, ''),
     )
   const owner = e.process || '未知进程'
@@ -327,92 +336,129 @@ export function AppInspector({
             </div>
           )}
           {!first ? (
-            <p className="app-note">
-              {a.stale ? '采集已中断，正在等待更新。' : '本次采样未发现该入口，重新监听后可再次访问。'}
-            </p>
+            <>
+              <p className="app-note">
+                {a.stale ? '采集已中断，正在等待更新。' : '本次采样未发现该入口，重新监听后可再次访问。'}
+              </p>
+              {previousID && <Timeline id={previousID} paused={a.paused || a.stale} />}
+            </>
           ) : (
             <>
-              <h3>
-                <Radio size={18} /> 监听与访问
-              </h3>
-              {rule && (
-                <p className="app-note">
-                  主机配置 · {rule.name} · {rule.protocol.toUpperCase()}。
-                  {(e.pref.name || e.pref.protocol) && '当前浏览器优先采用自定义设置。'}
-                  实际可达性请查看各地址的验证状态。
-                </p>
-              )}
-              {rows.map((r) => {
-                const link = address(r, e, a)
-                const scheme = e.protocol,
-                  check = recentCheck(r, scheme, a.checks, a.now)
-                return (
-                  <div className="app-endpoint" key={r.address}>
-                    <span className="app-scope" data-scope={r.scope}>
-                      {scopeNames[r.scope]}
-                      {r.adapter ? ' · ' + r.adapter : ''}
-                    </span>
-                    <div className="app-endpoint-line">
-                      <strong>{link ?? socket(r.address, r.port)}</strong>
-                      <Launch inDialog e={e} a={a} row={r} />
-                    </div>
-                    <p>
-                      绑定 {socket(r.address, r.port)} · {protocolName(e, r, a)}
+              <Segment
+                label="应用详情视图"
+                options={[
+                  ['activity', '运行记录'],
+                  ['process', '进程资源'],
+                  ['access', '监听与访问'],
+                ]}
+                value={panel}
+                onChange={setPanel}
+              />
+              {panel === 'access' && (
+                <>
+                  <h3>
+                    <Radio size={18} /> 监听与访问
+                  </h3>
+                  {rule && (
+                    <p className="app-note">
+                      主机配置 · {rule.name} · {rule.protocol.toUpperCase()}。
+                      {(e.pref.name || e.pref.protocol) && '当前浏览器优先采用自定义设置。'}
+                      实际可达性请查看各地址的验证状态。
                     </p>
-                    <div className="app-validation">
-                      <span>
-                        {webStatus(e, r, a)}
-                        {check && !a.stale ? ' · ' + time(check.time) : ''}
-                      </span>
-                      {r.check && link && scheme !== 'tcp' && a.local && (
-                        <button
-                          className="link"
-                          disabled={!!pending || a.paused || a.stale}
-                          onClick={async () => inform(await verify(r, scheme))}
-                        >
-                          {pending === verifyKey(r, scheme) ? '验证中…' : '从主机验证'}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )
-              })}
-              {notice && (
-                <p role="status" className="app-note">
-                  {notice}
-                </p>
+                  )}
+                  {rows.map((r) => {
+                    const link = address(r, e, a)
+                    const scheme = e.protocol,
+                      check = recentCheck(r, scheme, a.checks, a.now)
+                    return (
+                      <div className="app-endpoint" key={r.address}>
+                        <span className="app-scope" data-scope={r.scope}>
+                          {scopeNames[r.scope]}
+                          {r.adapter ? ' · ' + r.adapter : ''}
+                        </span>
+                        <div className="app-endpoint-line">
+                          <strong>{link ?? socket(r.address, r.port)}</strong>
+                          <Launch inDialog e={e} a={a} row={r} />
+                        </div>
+                        <p>
+                          绑定 {socket(r.address, r.port)} · {protocolName(e, r, a)}
+                        </p>
+                        <div className="app-validation">
+                          <span>
+                            {webStatus(e, r, a)}
+                            {check && !a.stale
+                              ? (check.code && check.latencyMs != null
+                                  ? ' · ' + Math.round(check.latencyMs) + ' ms'
+                                  : '') +
+                                ' · ' +
+                                time(check.time)
+                              : ''}
+                          </span>
+                          {r.check && link && scheme !== 'tcp' && a.local && (
+                            <button
+                              className="link"
+                              disabled={!!pending || a.paused || a.stale}
+                              onClick={async () => inform(await verify(r, scheme))}
+                            >
+                              {pending === verifyKey(r, scheme) ? '验证中…' : '从主机验证'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                  {notice && (
+                    <p role="status" className="app-note">
+                      {notice}
+                    </p>
+                  )}
+                  <p className="app-note">
+                    {e.protocol === 'tcp'
+                      ? 'TCP 监听未确认网页协议。已知提供网页时可在「自定义应用」中选择 HTTP 或 HTTPS。'
+                      : e.rows.some((r) => r.check) && a.local
+                        ? '手动验证只向主机自身的回环地址发送 HEAD 请求。响应码表示收到网页服务响应，结果保留 1 分钟。'
+                        : '未验证的地址可能无法从当前设备访问。'}{' '}
+                    监听全部网卡也可能受防火墙和路由限制。
+                  </p>
+                </>
               )}
-              <p className="app-note">
-                {e.protocol === 'tcp'
-                  ? 'TCP 监听未确认网页协议。已知提供网页时可在「自定义应用」中选择 HTTP 或 HTTPS。'
-                  : e.rows.some((r) => r.check) && a.local
-                    ? '验证只向主机自身的回环地址发送 HEAD 请求。响应码表示收到网页服务响应，结果保留 1 分钟。'
-                    : '未验证的地址可能无法从当前设备访问。'}{' '}
-                监听全部网卡也可能受防火墙和路由限制。
-              </p>
-              <h3>
-                <Activity size={18} /> 关联进程
-              </h3>
-              <dl className="app-facts">
-                <Pair name="进程">{owner}</Pair>
-                <Pair name="PID">{first.pid || '—'}</Pair>
-                <Pair name="CPU 占用">{percent(first.cpu, 2)}</Pair>
-                <Pair name="内存工作集">{first.ram == null ? '—' : memory(first.ram)}</Pair>
-                {process && (
-                  <>
-                    <Pair name="最忙 GPU 引擎">{percent(process.gpu)}</Pair>
-                    <Pair name="专用显存">{memory(process.memory)}</Pair>
-                  </>
-                )}
-                {first.started != null && (
-                  <Pair name="启动时间">
-                    {new Date(first.started).toLocaleString('zh-CN', { hour12: false })}
-                  </Pair>
-                )}
-              </dl>
-              <p className="app-note">
-                资源读数覆盖该进程的全部工作。不同端口可能属于同一进程，缺失读数显示为「—」。
-              </p>
+              {panel === 'process' && (
+                <>
+                  <h3>
+                    <Activity size={18} /> 关联进程
+                  </h3>
+                  <dl className="app-facts">
+                    <Pair name="进程">{owner}</Pair>
+                    <Pair name="PID">{first.pid || '—'}</Pair>
+                    <Pair name="CPU 占用">{percent(first.cpu, 2)}</Pair>
+                    <Pair name="内存工作集">{first.ram == null ? '—' : memory(first.ram)}</Pair>
+                    {process && (
+                      <>
+                        <Pair name="最忙 GPU 引擎">{percent(process.gpu)}</Pair>
+                        <Pair name="专用显存">{memory(process.memory)}</Pair>
+                      </>
+                    )}
+                    {first.started != null && (
+                      <Pair name="启动时间">
+                        {new Date(first.started).toLocaleString('zh-CN', { hour12: false })}
+                      </Pair>
+                    )}
+                  </dl>
+                  <p className="app-note">
+                    资源读数覆盖该进程的全部工作。不同端口可能属于同一进程，缺失读数显示为「—」。
+                  </p>
+                </>
+              )}
+              {panel !== 'access' && (
+                <AppActivity
+                  mode={panel}
+                  preferred={preferred}
+                  rows={rows}
+                  at={a.now}
+                  paused={a.paused}
+                  offline={a.stale}
+                />
+              )}
             </>
           )}
         </div>

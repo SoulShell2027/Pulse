@@ -8,6 +8,7 @@ import {
   value,
   metrics,
   time,
+  sampleTime,
   type Proc,
   type Data,
   type GPU,
@@ -148,7 +149,12 @@ export function HistoryBand({
   return (
     <Band label="同步读数">
       <div className="band-count">
-        <span>{point ? (data.history.step > 2000 ? '区间均值' : '回看采样') : '最近采样'}</span>
+        <span>
+          {point
+            ? (data.history.step > 2000 ? '区间均值' : '回看采样') +
+              (data.history.sourceStep > 2000 ? ' · ' + sampleTime(point.t, data).split(' ')[0] : '')
+            : '最近采样'}
+        </span>
         <strong>
           <Rolling text={time(point?.t ?? data.live.time)} />
         </strong>

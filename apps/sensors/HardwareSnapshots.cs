@@ -62,6 +62,7 @@ internal static class HardwareSnapshots
             "Power" => r.value >= 0 && (r.value > 0 || !Program.Frame.IsCpu(r.id) ||
                 !r.name.StartsWith("CPU Package", StringComparison.Ordinal)),
             "Fan" or "Flow" => r.value >= 0,
+            "Clock" => Program.Frame.IsCpu(r.id) && r.value > 0 && r.value <= 20000,
             "Voltage" => true,
             _ => false
         };

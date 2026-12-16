@@ -25,7 +25,7 @@ func TestTCPRows(t *testing.T) {
 	be.PutUint16(row[8:], 47381)
 	le.PutUint32(row[20:], 12345)
 	le.PutUint32(row[24:], 5) // Ignore an established connection.
-	got, err := parseTCP(v4, false)
+	got, err := parseTCP(v4, false, nil)
 	if err != nil || len(got) != 1 || got[0] != (endpoint{netip.MustParseAddr("127.1.2.3"), 47381, 12345}) {
 		t.Fatal("IPv4 row or network byte order", got, err)
 	}
@@ -38,17 +38,17 @@ func TestTCPRows(t *testing.T) {
 	be.PutUint16(row[20:], 65534)
 	le.PutUint32(row[48:], 2)
 	le.PutUint32(row[52:], 4321)
-	got, err = parseTCP(v6, true)
+	got, err = parseTCP(v6, true, nil)
 	if err != nil || len(got) != 1 || got[0] != (endpoint{netip.MustParseAddr("fe80::abcd%301"), 65534, 4321}) {
 		t.Fatal("IPv6 scope, state, PID or byte order", got, err)
 	}
 	copy(row, netip.MustParseAddr("::ffff:127.0.0.1").AsSlice())
-	got, err = parseTCP(v6, true)
+	got, err = parseTCP(v6, true, nil)
 	if err != nil || len(got) != 1 || got[0].addr.String() != "127.0.0.1" {
 		t.Fatal("mapped IPv4 retained a zone", got)
 	}
 	for _, bad := range [][]byte{nil, v6[:3], v6[:len(v6)-1], {255, 255, 255, 255}} {
-		if _, err := parseTCP(bad, true); err == nil {
+		if _, err := parseTCP(bad, true, nil); err == nil {
 			t.Fatal("accepted a truncated TCP table")
 		}
 	}
@@ -136,6 +136,19 @@ func TestLocalListener(t *testing.T) {
 			}
 			defer ln.Close()
 			addr := ln.Addr().(*net.TCPAddr).AddrPort()
+			client, err := net.DialTimeout(network, addr.String(), 2*time.Second)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer client.Close()
+			if err := ln.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
+				t.Fatal(err)
+			}
+			server, err := ln.AcceptTCP()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer server.Close()
 			c := New()
 			first, err := c.Snapshot()
 			if err != nil {
@@ -150,18 +163,33 @@ func TestLocalListener(t *testing.T) {
 				row.Started <= 0 || row.Started > first.Time || row.RAM == nil || *row.RAM <= 0 || row.CPU != nil {
 				t.Fatalf("own listener %v not captured correctly: %+v", network, row)
 			}
+			if row.Connections == nil || *row.Connections != 1 || row.TreeConnections == nil || *row.TreeConnections < 2 ||
+				row.TreeSize < 1 || len(row.TreePIDs) != row.TreeSize || row.TreePIDs[0] != os.Getpid() ||
+				len(row.TreeStarted) != row.TreeSize || row.TreeStarted[0] != row.Started ||
+				row.TreeThreads == nil || *row.TreeThreads < 1 || row.TreeHandles == nil || *row.TreeHandles < 1 ||
+				row.TreeRAM == nil || *row.TreeRAM < *row.RAM || row.TreeCPU != nil {
+				t.Fatalf("missing loopback socket or process-tree accounting: %+v", row)
+			}
 			raw, err := json.Marshal(row)
 			if err != nil || strings.Contains(string(raw), ":\\\\") || strings.Contains(string(raw), "\"cpu\"") {
 				t.Fatal("unexpected process metadata")
 			}
 			row.Process = "mutated"
 			*row.RAM = -1
+			*row.TreeRAM = -1
+			*row.TreeConnections, *row.Connections = -1, -1
+			*row.TreeThreads, *row.TreeHandles = -1, -1
+			row.TreePIDs[0] = -1
+			row.TreeStarted[0] = -1
 			var readers sync.WaitGroup
 			for range 6 {
 				readers.Go(func() {
 					cached, err := c.Snapshot()
 					got := findOwn(cached, addr)
-					if err != nil || got == nil || cached.Time != first.Time || got.Process == "mutated" || *got.RAM < 0 {
+					if err != nil || got == nil || cached.Time != first.Time || got.Process == "mutated" || *got.RAM < 0 ||
+						*got.TreeThreads < 1 || *got.TreeHandles < 1 ||
+						got.TreeStarted[0] != got.Started ||
+						*got.TreeRAM < 0 || *got.TreeConnections < 2 || *got.Connections != 1 || got.TreePIDs[0] != os.Getpid() {
 						t.Error("snapshot cache leaked caller mutations")
 					}
 				})
@@ -170,7 +198,8 @@ func TestLocalListener(t *testing.T) {
 			time.Sleep(280 * time.Millisecond)
 			second, err := c.Refresh()
 			got := findOwn(second, addr)
-			if err != nil || got == nil || got.Started != row.Started || got.CPU == nil || *got.CPU < 0 || *got.CPU > 100 {
+			if err != nil || got == nil || got.Started != row.Started || got.CPU == nil || *got.CPU < 0 || *got.CPU > 100 ||
+				got.TreeCPU == nil || *got.TreeCPU < *got.CPU || *got.TreeCPU > 100 {
 				t.Fatal("missing second process sample")
 			}
 			if err := ln.Close(); err != nil {

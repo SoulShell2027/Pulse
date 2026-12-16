@@ -2,7 +2,20 @@ import type { AppIconKey } from './AppIcons'
 
 export type Scope = 'all' | 'interface' | 'loopback'
 export type Protocol = 'http' | 'https' | 'tcp'
-export type HostApp = { name: string; protocol: 'http' | 'https' }
+export type HostApp = { name: string; protocol: 'http' | 'https'; monitor?: 'head' | 'get' | 'metrics' }
+export type Probe = Verification & {
+  latencyMs: number
+  work?: {
+    running?: number
+    queued?: number
+    progress?: number
+    completed?: number
+    lastSeconds?: number
+    rxBytes?: number
+    txBytes?: number
+  }
+}
+export type Stopped = { id: string; name: string; address: string; port: number; at: number }
 export type Listener = {
   address: string
   port: number
@@ -14,12 +27,26 @@ export type Listener = {
   cpu?: number
   ram?: number
   started?: number
+  connections?: number
+  treeSize?: number
+  treeThreads?: number
+  treeHandles?: number
+  treeCpu?: number
+  treeRam?: number
+  treeConnections?: number
+  runtime?: { id: string; gpu?: number; vram?: number; probe?: Probe }
   target?: string
   current?: boolean
   check?: string
   app?: HostApp
 }
-export type AppSample = { time: number; local: boolean; partial: boolean; listeners: Listener[] }
+export type AppSample = {
+  time: number
+  local: boolean
+  partial: boolean
+  listeners: Listener[]
+  stopped?: Stopped[]
+}
 export type Options = { name?: string; icon?: AppIconKey; protocol?: Protocol }
 export type Favorite = { key: string; process: string; product?: string; port: number }
 export type Settings = {
@@ -246,7 +273,7 @@ export function addressFor(row: Listener, protocol: Protocol, local: boolean) {
   }
 }
 
-export type Verification = { time: number; code?: number }
+export type Verification = { time: number; code?: number; latencyMs?: number }
 export function verifyKey(row: Listener, scheme: Protocol) {
   return row.check + '-' + scheme
 }
@@ -268,5 +295,8 @@ export function outcome(
 ) {
   if (row.current) return '当前连接 · 本浏览器'
   const v = recentCheck(row, protocol, checks, now)
+  const p = row.runtime?.probe
+  if (!v && p && row.app?.protocol === protocol && Math.abs(p.time - now) < 60000)
+    return p.code ? '主机 ' + p.code + ' · ' + Math.round(p.latencyMs) + ' ms' : '主机未收到响应'
   return v ? (v.code ? '主机响应 · ' + v.code : '主机未确认') : '未验证'
 }

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, type CSSProperties } from 'react'
 import { Chart, Dialog, Glyph, Popover } from '@pulse/ui'
 import { Check, ChevronDown, ChevronRight, Maximize2, Minimize2, Info } from 'lucide-react'
-import { metrics, keys, value, fmt, time, type Data, type Metric, type GPU } from './model'
+import { metrics, keys, value, fmt, sampleTime, type Data, type Metric, type GPU } from './model'
 import { HistoryBand } from './Band'
 import { Indicator } from './Indicator'
 import { Rolling } from './Rolling'
@@ -86,7 +86,10 @@ function Stats({ k, data, full = false }: ReadProps & { full?: boolean }) {
       ).map(
         ([key, label]) =>
           (full || key !== 'min') && (
-            <div key={key} title={key === 'max' && s?.peakAt ? '峰值时间 ' + time(s.peakAt) : undefined}>
+            <div
+              key={key}
+              title={key === 'max' && s?.peakAt ? '峰值时间 ' + sampleTime(s.peakAt, data) : undefined}
+            >
               <span>{label}</span>
               <strong>
                 {value(k, s?.[key], key === 'avg')}
@@ -303,7 +306,8 @@ export function MetricDetail({ k, data, gpu, close }: ReadProps & { close: () =>
       )}
       <p className="explain">{m.info}</p>
       <p className="hint">
-        {s?.peakAt && '峰值时间 ' + time(s.peakAt) + ' · '}当前区间共 {fmt(s?.n ?? 0, 0)} 次有效采样
+        {s?.peakAt && '峰值时间 ' + sampleTime(s.peakAt, data) + ' · '}当前区间共 {fmt(s?.n ?? 0, 0)}{' '}
+        次有效采样
       </p>
     </Dialog>
   )
@@ -326,11 +330,29 @@ const groups: Record<string, Metric[]> = {
     'fan',
     'powerCap',
     'thermal',
+    'fanRPM',
+    'powerHeadroom',
+    'powerBrake',
+    'pcieGen',
+    'pcieWidth',
+    'pcieSpeed',
   ],
   引擎: ['compute', 'graphics', 'copy', 'encode', 'decode', 'pcieRx', 'pcieTx'],
-  处理器: ['cpu', 'cpuUtility', 'cpuMHz', 'cpuTemp', 'cpuPower'],
-  内存: ['ram', 'available', 'commit', 'commitLimit', 'cache', 'pagesIn'],
-  存储与网络: ['read', 'write', 'iops', 'queue', 'latency', 'rx', 'tx'],
+  处理器: ['cpu', 'pLoad', 'eLoad', 'cpuUtility', 'cpuMHz', 'cpuTemp', 'cpuPower'],
+  内存: ['ram', 'available', 'commit', 'commitLimit', 'cache', 'pagesIn', 'dimmTemp'],
+  存储与网络: [
+    'read',
+    'write',
+    'driveTemp',
+    'iops',
+    'queue',
+    'latency',
+    'rx',
+    'tx',
+    'netErrors',
+    'netDiscards',
+  ],
+  温度: ['cpuTemp', 'temp', 'memTemp', 'dimmTemp', 'driveTemp', 'pchTemp', 'vrmTemp'],
 }
 export function History({ gpu, data, detail }: View) {
   const [category, filter] = useState('常用')
@@ -383,7 +405,7 @@ export function History({ gpu, data, detail }: View) {
                     <Reading k={k} data={data} gpu={gpu} at={at} />
                     {at != null && (
                       <span className="sample-stamp">
-                        {time(at)}
+                        {sampleTime(at, data)}
                         {data.history.step > 2000 ? ' 均值' : ''}
                       </span>
                     )}
