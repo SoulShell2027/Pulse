@@ -22,9 +22,9 @@ const ssh = [
   '-o',
   'ConnectTimeout=7',
 ]
-const run = (cmd, args, env = {}) =>
+const run = (cmd, args, env = {}, capture = false) =>
   execFileSync(cmd, args, {
-    stdio: 'inherit',
+    stdio: capture ? ['ignore', 'pipe', 'inherit'] : 'inherit',
     windowsHide: true,
     timeout: 180000,
     env: { ...process.env, ...env },
@@ -52,7 +52,20 @@ function check(os, host, peer) {
       ['build', '-trimpath', '-ldflags=-s -w', '-o', probe, join(root, 'scripts/hostcheck/main.go')],
       { GOOS: os, GOARCH: win ? 'amd64' : 'arm64', CGO_ENABLED: '0' },
     )
-    if (!host) return run(probe, [exe, ...args])
+    // PowerShell on a remote host can report a zero exit code even when
+    // launching the nested probe failed. Require its final result as well.
+    const verifyProbe = (cmd, argv) => {
+      const summary = run(cmd, argv, {}, true).toString('utf8').trimEnd()
+      console.log(summary)
+      const prefix = 'OK ' + release + ' ' + os + '/' + (win ? 'amd64' : 'arm64') + ': '
+      const result = summary.split(prefix)
+      if (
+        result.length !== 2 ||
+        !/^[1-9]\d* segments, \d+ GPUs, old sample \d+, restart \d+ -> \d+$/.test(result[1])
+      )
+        throw Error('Missing final host verification result')
+    }
+    if (!host) return verifyProbe(probe, [exe, ...args])
     if (!/^(?:[\w.-]+@)?[\w][\w.-]*$/.test(host) || host.startsWith('-')) throw Error('Invalid SSH host')
     // A private SSH home directory, no shared temp paths or legacy configuration.
     const stage = 'pulse-verify-' + randomUUID()
@@ -65,7 +78,9 @@ function check(os, host, peer) {
     )
     try {
       run('scp', ['-q', ...ssh, probe, exe, host + ':' + stage + '/'])
-      remote(
+      verifyProbe('ssh', [
+        ...ssh,
+        host,
         win
           ? powershell(
               "Set-Location -LiteralPath '" +
@@ -75,7 +90,7 @@ function check(os, host, peer) {
                 '; exit $LASTEXITCODE',
             )
           : 'cd ' + stage + ' && chmod 700 check pulse && ./check ./pulse ' + args.join(' '),
-      )
+      ])
     } finally {
       remote(
         win

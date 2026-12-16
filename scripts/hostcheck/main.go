@@ -5,6 +5,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -78,7 +79,7 @@ func snapshot(addr string) Snapshot {
 
 type Point struct {
 	T int64
-	V map[string]float64
+	V map[string]*float64
 }
 
 func replay(addr string, t int64, gpu string) Point {
@@ -88,12 +89,89 @@ func replay(addr string, t int64, gpu string) Point {
 	return r.Sample
 }
 func compare(want, got Point) {
+	check(want.T == got.T && want.T > 0, "replayed timestamp changed")
+	check(want.V["cpu"] != nil || want.V["ram"] != nil, "no host metrics in reference sample")
 	for _, metric := range []string{"cpu", "gpu", "ram"} {
 		a, have := want.V[metric]
 		b, ok := got.V[metric]
-		check(have == ok && a == b, "replayed value changed: "+metric)
+		check(have == ok && (!have || a != nil && b != nil && *a == *b), "replayed value missing or changed: "+metric)
 	}
 }
+
+type totals struct{ CPUSamples, GPUSamples int }
+type reviewDay struct {
+	Date  string
+	Stats totals
+}
+
+func review(addr, gpu string) []reviewDay {
+	var result struct{ Days []reviewDay }
+	get(addr, "review?gpu="+gpu, &result)
+	check(len(result.Days) == 14, "missing daily history")
+	for i, d := range result.Days {
+		_, err := time.Parse("2006-01-02", d.Date)
+		check(err == nil && (i == 0 || d.Date > result.Days[i-1].Date), "invalid review calendar")
+	}
+	return result.Days
+}
+
+// Today's aggregate is still changing. The oldest date can roll off at midnight.
+func checkReview(before, after []reviewDay) int {
+	check(len(before) >= 2 && len(before) == len(after), "unexpected number of review days")
+	check(after[0].Date == before[0].Date || after[0].Date == before[1].Date, "unexpected calendar shift")
+	count := 0
+	for _, d := range before[:len(before)-1] {
+		if d.Date < after[0].Date {
+			continue
+		}
+		match := false
+		for _, restored := range after {
+			if d.Date == restored.Date {
+				check(d.Stats == restored.Stats, "historical CPU/GPU counts changed")
+				match = true
+				if d.Stats.CPUSamples > 0 || d.Stats.GPUSamples > 0 {
+					count++
+				}
+				break
+			}
+		}
+		check(match, "missing historical day")
+	}
+	return count
+}
+
+// Compare the stopped instance's data before running the restored instance.
+// This is independent of the archive's own inventory and manifest checks.
+func digest(path string) [sha256.Size]byte {
+	info, err := os.Lstat(path)
+	must(err)
+	check(info.Mode().IsRegular(), "expected regular history file")
+	f, err := os.Open(path)
+	must(err)
+	defer f.Close()
+	hash := sha256.New()
+	n, err := io.Copy(hash, f)
+	must(err)
+	check(n == info.Size(), "history changed during verification")
+	return [sha256.Size]byte(hash.Sum(nil))
+}
+
+func checkRestore(src, dst string) int {
+	files, err := os.ReadDir(src)
+	must(err)
+	n := 0
+	for _, f := range files {
+		name := f.Name()
+		if !historyFile.MatchString(name) && name != ".pulse-health-v1.json" && name != ".pulse-devices-v1.json" && name != ".pulse-device-events-v1.json" {
+			continue
+		}
+		check(digest(filepath.Join(src, name)) == digest(filepath.Join(dst, name)), "restored file changed")
+		n++
+	}
+	check(n > 0, "no files checked after restore")
+	return n
+}
+
 func copyLog(src, dst string) {
 	f, err := os.Open(src)
 	must(err)
@@ -106,6 +184,9 @@ func copyLog(src, dst string) {
 	_, err = io.CopyN(o, f, info.Size())
 	must(err)
 }
+
+var historyFile = regexp.MustCompile("^[0-9]{8}(-[0-9]{2}[.]pulse|[.]pulse-(30s|5m|1h))-v1[.]jsonl$")
+
 func history(dir string) int {
 	var source string
 	switch runtime.GOOS {
@@ -120,10 +201,9 @@ func history(dir string) int {
 	}
 	files, err := os.ReadDir(source)
 	must(err)
-	re := regexp.MustCompile(`^[0-9]{8}(-[0-9]{2}[.]pulse|[.]pulse-(30s|5m|1h))-v1[.]jsonl$`)
 	n := 0
 	for _, f := range files {
-		if f.Type().IsRegular() && re.MatchString(f.Name()) {
+		if f.Type().IsRegular() && historyFile.MatchString(f.Name()) {
 			copyLog(filepath.Join(source, f.Name()), filepath.Join(dir, f.Name()))
 			n++
 		}
@@ -159,32 +239,52 @@ func taskFixture(bin string) func() {
 	return func() { server.Close(); must(os.Remove(path)) }
 }
 
+type tasks struct {
+	Time, At int64
+	Partial  bool
+	Current  []struct {
+		PID                     int
+		Adapter, Source, Status string
+		Work                    *struct{ Remaining *int }
+	}
+	Recent []json.RawMessage
+}
+
 func checkTasks(addr string) {
-	var report struct {
-		Time, At int64
-		Partial  bool
-		Current  []struct {
-			PID                     int
-			Adapter, Source, Status string
-			Work                    *struct{ Remaining *int }
+	for attempt := 0; attempt < 3; attempt++ {
+		if attempt > 0 {
+			time.Sleep(4100 * time.Millisecond)
 		}
-		Recent []json.RawMessage
-	}
-	get(addr, "tasks", &report)
-	check(report.Time > 0 && report.Current != nil && report.Recent != nil, "invalid task response")
-	if report.Partial {
-		fmt.Print("Task API partial, fixture skipped; ")
-		return
-	}
-	for _, row := range report.Current {
-		if row.PID == os.Getpid() {
-			check(row.Adapter == "comfyui" && row.Source == "native" && row.Status == "reported" && row.Work != nil && row.Work.Remaining != nil && *row.Work.Remaining == 0, "missing aggregate fixture")
+		var report tasks
+		get(addr, "tasks", &report)
+		check(report.Time > 0 && report.Current != nil && report.Recent != nil, "invalid task response")
+		if report.At <= 0 || report.At > report.Time || report.Time-report.At > 12000 {
+			continue
+		}
+		for _, row := range report.Current {
+			if row.PID != os.Getpid() {
+				continue
+			}
+			check(row.Adapter == "comfyui" && row.Source == "native", "wrong fixture process")
+			if report.Partial {
+				check(row.Status == "unverified" && row.Work == nil, "unverified work exposed")
+				if attempt == 2 {
+					fmt.Print("Task fixture: partial, unverified, no counts; ")
+					return
+				}
+				break
+			}
+			if row.Status == "pending" {
+				break
+			}
+			check(row.Status == "reported" && row.Work != nil && row.Work.Remaining != nil && *row.Work.Remaining == 0, "missing aggregate fixture")
 			fmt.Print("Task fixture: 0 remaining; ")
 			return
 		}
 	}
-	check(false, "fixture process absent")
+	check(false, "no fresh task sample with fixture process")
 }
+
 func audit(addr, gpu string, s Snapshot, restarted bool) {
 	sys := s.Live.System
 	withCapacity, withType := 0, 0
@@ -219,9 +319,6 @@ func audit(addr, gpu string, s Snapshot, restarted bool) {
 	for _, m := range r.Modules {
 		check(m.Type == "" && m.FormFactor == "", "shared module inventory")
 	}
-	var day struct{ Days []json.RawMessage }
-	get(addr, "review?gpu="+gpu, &day)
-	check(len(day.Days) == 14, "missing daily history")
 	var health struct {
 		Time                    int64
 		Profiles, Events, Parts []json.RawMessage
@@ -288,7 +385,15 @@ func audit(addr, gpu string, s Snapshot, restarted bool) {
 	}
 	fmt.Printf("Peer online, %d events; ", len(log.Events))
 }
-func session(bin, dir, version, gpu string, prior Point, restarted bool) Point {
+
+type reference struct {
+	point   Point
+	days    []reviewDay
+	gpus    int
+	unified bool
+}
+
+func session(bin, dir, version, gpu string, ref reference, prior Point, restarted bool) Point {
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	must(err)
 	addr := l.Addr().String()
@@ -308,11 +413,17 @@ func session(bin, dir, version, gpu string, prior Point, restarted bool) Point {
 	check(status.App == "pulse" && status.Version == version, "wrong version")
 	live := snapshot(addr)
 	check(live.Live.Time > prior.T, "new sample missing")
-	compare(prior, replay(addr, prior.T, gpu))
+	compare(ref.point, replay(addr, ref.point.T, gpu))
+	if restarted {
+		compare(prior, replay(addr, prior.T, gpu))
+	}
 	// Let the async drive inventory and a second application sample arrive.
 	time.Sleep(6500 * time.Millisecond)
 	fresh := snapshot(addr)
 	check(fresh.Live.Time > live.Live.Time, "no sampling progress")
+	check(len(fresh.Live.GPUs) == ref.gpus && fresh.Live.System.UnifiedMemory == ref.unified, "GPU count or memory architecture changed")
+	matched := checkReview(ref.days, review(addr, gpu))
+	fmt.Printf("Old sample OK, %d populated prior days matched; ", matched)
 	audit(addr, gpu, fresh, restarted)
 	return replay(addr, fresh.Live.Time, gpu)
 }
@@ -333,6 +444,7 @@ func main() {
 		gpu = strconv.Itoa(live.Live.GPUs[0].Index)
 	}
 	baseline := replay(original, live.Live.Time, gpu)
+	ref := reference{baseline, review(original, gpu), len(live.Live.GPUs), live.Live.System.UnifiedMemory}
 	n := history(dir)
 	removeFixture := taskFixture(bin)
 	defer removeFixture()
@@ -343,7 +455,7 @@ func main() {
 		must(err)
 		must(os.WriteFile(filepath.Join(dir, ".pulse-devices-v1.json"), data, 0600))
 	}
-	first := session(bin, dir, os.Args[2], gpu, baseline, false)
+	first := session(bin, dir, os.Args[2], gpu, ref, baseline, false)
 	backup, restored := filepath.Join(base, "backup"), filepath.Join(base, "restored")
 	for _, args := range [][]string{{"-data", dir, "-backup-to", backup}, {"-restore-from", backup, "-data", restored}} {
 		ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
@@ -353,8 +465,8 @@ func main() {
 		cancel()
 		must(err)
 	}
-	fmt.Print("Migration OK; ")
-	second := session(bin, restored, os.Args[2], gpu, first, true)
+	fmt.Printf("Migration OK, %d files identical; ", checkRestore(dir, restored))
+	second := session(bin, restored, os.Args[2], gpu, ref, first, true)
 	check(snapshot(original).Live.Time > baseline.T, "installed service stalled")
 	fmt.Printf("OK %s %s/%s: %d segments, %d GPUs, old sample %d, restart %d -> %d\n", os.Args[2], runtime.GOOS, runtime.GOARCH, n, len(live.Live.GPUs), baseline.T, first.T, second.T)
 }
