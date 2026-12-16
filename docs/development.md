@@ -38,7 +38,7 @@ Windows 的真实硬件读取测试需显式设置环境变量 `PULSE_HARDWARE_T
 
 ### 发布前核对
 
-1. 同步更新根目录、`apps/web` 和 `packages/ui` 的 `package.json` 及说明文件。[版本规则](../scripts/release.mjs)接受正式版和候选版。当前版本为 `7.1.0`，完整看板版本为 `7.1.0-organic`。
+1. 同步更新根目录、`apps/web` 和 `packages/ui` 的 `package.json` 及说明文件。[版本规则](../scripts/release.mjs)接受正式版和候选版。当前版本为 `7.2.0`，完整看板版本为 `7.2.0-organic`。
 2. 停止从同一输出目录启动的预览，再构建。核对 `Ready` 清单、同名 `.sha256` 与包内说明。旧文件可能仍在 `dist/`。
 3. [检查当前验证范围](platforms.md)。编译通过、实机启动、硬件读取和浏览器交互要分别记录。[旧版验证摘要](legacy-validation.md)仅作历史参考。
 
@@ -52,7 +52,7 @@ curl.exe --noproxy "*" -fsS "http://127.0.0.1:9610/api/snapshot?range=5m&gpu=0" 
 
 在 macOS 或 Linux 上将 `curl.exe` 换为 `curl`。若使用 `pnpm dev`，将端口改为 `9611`。
 
-用浏览器打开 `dist/Pulse-7.1.0-preview.html`。可切换场景、旋转和观察部件。预览只含采样快照和短趋势，不继续采集。导出脚本省略主机名、IP、进程和设备列表，保留平台、部分机型标识、部件型号与读数。分享前请核对画面内容。文件不会进入安装包。
+用浏览器打开 `dist/Pulse-7.2.0-preview.html`。可切换场景、旋转和观察部件。预览只含采样快照和短趋势，不继续采集。导出脚本省略主机名、IP、进程和设备列表，保留平台、部分机型标识、部件型号与读数。分享前请核对画面内容。文件不会进入安装包。
 
 ## 在哪里改代码
 
@@ -89,6 +89,7 @@ curl.exe --noproxy "*" -fsS "http://127.0.0.1:9610/api/snapshot?range=5m&gpu=0" 
 ### 设备和汇总
 
 - `GET /api/devices` 返回设备摘要、管理权限 `canManage` 与列表版本 `revision`。摘要缓存约 4 秒。可管理且已设置允许网段时，响应包含 `prefix`。
+- `GET /api/devices/events` 与 `GET /api/devices/discovery` 仅本机直连可读，不接受查询参数。前者按时间倒序返回设备动态，后者返回发现状态与未添加候选。通告不会触发 HTTP 请求，只有用户保存才会验证新设备。
 - `PUT /api/devices` 请求体包含最新 `revision` 和完整的 `devices` 数组。每项包含 `address`（私有 IPv4 与端口，以冒号分隔），可选 `alias`、`group`、`apps`、`history`。遇到 HTTP 409 时，重新读取列表并核对修改。上述两个接口均不接受查询参数。
 - `GET /api/fleet/apps` 与 `GET /api/fleet/history` 限本机直连。查询参数需包含已授权目标的 `address` 和当前列表的 `revision`。历史接口另需 `range`（`1h`、`24h`、`7d` 或 `30d`）和 `gpu`（0–31）。
 

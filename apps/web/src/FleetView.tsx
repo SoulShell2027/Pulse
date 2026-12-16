@@ -1,11 +1,10 @@
 import { useId, type ReactNode } from 'react'
 import { ArrowUpRight, ArrowDownWideNarrow, Check, LayoutGrid, List, Search, X } from 'lucide-react'
 import { Popover } from '@pulse/ui'
-import { leadingHost, orderTitles, type HostRow, type DeviceOrder } from './fleet'
+import { orderTitles, type HostRow, type DeviceOrder } from './fleet'
 import { fmt, percent, time, shortName } from './model'
-import { Rolling } from './Rolling'
 import './fleet-view.css'
-import { ClusterStatus } from './Hub'
+import { FleetOverview } from './FleetOverview'
 
 function Bridge() {
   const id = useId()
@@ -82,65 +81,25 @@ export function FleetControls({
   toggle,
   add,
 }: FleetControlsProps) {
-  const online = rows.filter((r) => r.online).length
-  const free = leadingHost(rows, 'free')
-  const busy = leadingHost(rows, 'gpu')
-  const absent = rows.length - online
-  const sharedOnly =
-    rows.some((r) => r.online && r.unified) && !rows.some((r) => r.online && r.dedicated.length)
   return (
     <>
-      <section className="fleet-summary panel" aria-label="全部设备概况" data-still={quiet}>
+      <FleetOverview
+        rows={rows}
+        eligible={eligible}
+        minimum={minimum}
+        paused={quiet}
+        missing={missing}
+        setMissing={setMissing}
+      >
         <Bridge />
-        <div>
-          <span>{quiet ? '上次在线' : '在线设备'}</span>
-          <strong>
-            {online}
-            <small> / {rows.length} 台</small>
-          </strong>
-          {absent || missing ? (
-            <button
-              className="fleet-attention"
-              aria-pressed={missing}
-              onClick={() => setMissing(!missing)}
-            >
-              {missing ? '查看全部设备' : absent + ' 台未更新'}
-            </button>
-          ) : (
-            <small>{quiet ? '更新已暂停' : '全部已连接'}</small>
-          )}
-        </div>
-        <div>
-          <span>单卡可用显存最多</span>
-          <strong>
-            <Rolling text={fmt(free?.free)} />
-            {free && <small> GiB</small>}
-          </strong>
-          <small>
-            {free
-              ? free.title + ' · GPU ' + free.largest?.index
-              : sharedOnly
-                ? '统一内存不计入'
-                : '暂无可用读数'}
-          </small>
-        </div>
-        <div>
-          <span>GPU 负载最高</span>
-          <strong>
-            <Rolling text={fmt(busy?.gpu)} />
-            {busy && <small> %</small>}
-          </strong>
-          <small>{busy?.title ?? '暂无可用读数'}</small>
-        </div>
-      </section>
-      <ClusterStatus rows={rows} eligible={eligible} minimum={minimum} paused={quiet} />
+      </FleetOverview>
       <div className="fleet-controls">
         <div className="fleet-filter">
           <Search size={16} aria-hidden />
           <input
             type="search"
             aria-label="搜索设备"
-            placeholder="名称、系统、IP 或型号"
+            placeholder="搜名称、IP 或型号"
             value={query}
             onChange={(e) => filter(e.target.value)}
           />

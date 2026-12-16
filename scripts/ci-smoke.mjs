@@ -80,6 +80,9 @@ async function checkDashboard(address, expectedVersion, signal, previous) {
   assert([profile.parts, profile.events, profile.profiles].every(Array.isArray), 'Invalid system profile')
   const devices = await api('devices')
   assert(devices.canManage && devices.devices?.length === 0, 'Expected a fresh local device list')
+  const nearby = await api('devices/discovery')
+  assert(!nearby.enabled && nearby.status === 'disabled' && nearby.candidates?.length === 0)
+  assert.deepEqual((await api('devices/events')).events, [])
   return { ...replay.sample, gpu: live.gpus?.[0]?.index ?? 0 }
 }
 

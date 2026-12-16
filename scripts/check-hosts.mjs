@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { isIPv4 } from 'node:net'
 import { join } from 'node:path'
 import { release, root } from './common.mjs'
 import { verifyArtifact } from './dmg.mjs'
@@ -29,7 +30,9 @@ const run = (cmd, args, env = {}) =>
     env: { ...process.env, ...env },
   })
 
-function check(os, host) {
+function check(os, host, peer) {
+  if (peer && !isIPv4(peer)) throw Error('Expected a single private IPv4 peer')
+  const args = [release, ...(peer ? [peer] : [])]
   const win = os === 'windows'
   const target = win ? 'windows-x64' : 'darwin-arm64'
   const filename = 'Pulse-' + release + '-' + target + (win ? '.zip' : '.tar.gz')
@@ -49,7 +52,7 @@ function check(os, host) {
       ['build', '-trimpath', '-ldflags=-s -w', '-o', probe, join(root, 'scripts/hostcheck/main.go')],
       { GOOS: os, GOARCH: win ? 'amd64' : 'arm64', CGO_ENABLED: '0' },
     )
-    if (!host) return run(probe, [exe, release])
+    if (!host) return run(probe, [exe, ...args])
     if (!/^(?:[\w.-]+@)?[\w][\w.-]*$/.test(host) || host.startsWith('-')) throw Error('Invalid SSH host')
     // A private SSH home directory, no shared temp paths or legacy configuration.
     const stage = 'pulse-verify-' + randomUUID()
@@ -68,10 +71,10 @@ function check(os, host) {
               "Set-Location -LiteralPath '" +
                 stage +
                 "' -ErrorAction Stop; .\\check.exe .\\pulse.exe " +
-                release +
+                args.join(' ') +
                 '; exit $LASTEXITCODE',
             )
-          : 'cd ' + stage + ' && chmod 700 check pulse && ./check ./pulse ' + release,
+          : 'cd ' + stage + ' && chmod 700 check pulse && ./check ./pulse ' + args.join(' '),
       )
     } finally {
       remote(
@@ -104,7 +107,7 @@ for (const name of process.argv.length > 2 ? process.argv.slice(2) : ['local']) 
     throw Error('Missing verification target ' + name)
   console.log('Checking', name)
   try {
-    check(...targets[name])
+    check(...targets[name], process.env['PULSE_PEER_' + name.toUpperCase()])
   } catch (err) {
     console.error('Host test failed:', name, err.message)
     process.exitCode = 1

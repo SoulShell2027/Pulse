@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, LoaderCircle, Share2, Trash2 } from 'lucide-react'
 import { Dialog } from '@pulse/ui'
+import { useFeed } from './useFeed'
 import {
   deviceChange,
   pastedAddress,
@@ -12,6 +13,59 @@ import {
 
 export type DeviceSelection = { fleet: Fleet; peer?: Peer }
 export type DeviceUpdate = { fleet: Fleet; address?: string; message: string }
+
+type Discovery = {
+  enabled: boolean
+  status: 'disabled' | 'no_lan' | 'starting' | 'listening' | 'unavailable'
+  candidates: { address: string; lastSeen: number }[]
+}
+
+function Nearby({
+  fleet,
+  saving,
+  fill,
+}: {
+  fleet: Fleet
+  saving: boolean
+  fill: (address: string) => void
+}) {
+  const { data, error } = useFeed<Discovery>('/api/devices/discovery', saving, 8000)
+  if (!data && !error) return null
+  const peers =
+    !error && data?.enabled && data.status === 'listening'
+      ? data.candidates.filter((p) => !validateDevice({ address: p.address }, fleet.devices))
+      : []
+  if (peers.length)
+    return (
+      <label className="fleet-nearby">
+        局域网内的 Pulse
+        <select
+          aria-label="选择附近的 Pulse 填入地址"
+          value=""
+          onChange={(e) => e.target.value && fill(e.target.value)}
+          disabled={saving}
+        >
+          <option value="">选择设备填入地址 · {peers.length} 台</option>
+          {peers.map((p) => (
+            <option key={p.address} value={p.address}>
+              {p.address}
+            </option>
+          ))}
+        </select>
+        <small>来自设备的自报地址。请核对后再验证并添加。</small>
+      </label>
+    )
+  const notes = {
+    disabled: '附近设备发现已关闭。可手动填写地址。',
+    no_lan: '没有可用于发现的授权局域网接口。',
+    starting: '正在等待局域网设备通告…',
+    listening: '还没有其他设备通告地址，可手动填写。',
+    unavailable: '附近设备发现暂不可用，可手动填写地址。',
+  }
+  return (
+    <small className="fleet-nearby-note">{notes[error || !data ? 'unavailable' : data.status]}</small>
+  )
+}
 
 export function DeviceEditor({
   selection: { fleet, peer },
@@ -123,6 +177,20 @@ export function DeviceEditor({
             </div>
           ) : (
             <>
+              {!peer && (
+                <Nearby
+                  fleet={fleet}
+                  saving={saving}
+                  fill={(value) => {
+                    const [ip, port] = value.split(':')
+                    setIP(ip)
+                    setPort(port)
+                    authorize({ address: '', apps: false, history: false })
+                    fail('')
+                    focus.current?.focus()
+                  }}
+                />
+              )}
               <div className="fleet-inputs">
                 <label>
                   局域网 IPv4 地址

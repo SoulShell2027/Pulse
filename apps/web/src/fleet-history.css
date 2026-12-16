@@ -1,0 +1,142 @@
+.fleet-meter {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+  padding: 18px 20px;
+  margin-top: 20px;
+  border-radius: 19px;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--aqua) 9%, transparent), var(--well));
+}
+.fleet-meter,
+.fleet-overlay {
+  font-variant-numeric: tabular-nums;
+}
+.fleet-meter > div {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.fleet-meter strong {
+  font-size: clamp(1.12rem, 1.6vw, 1.48rem);
+  font-weight: 610;
+  letter-spacing: -0.025em;
+}
+.fleet-meter > div:first-child strong {
+  color: var(--aqua);
+}
+.fleet-overlay {
+  margin: 22px 0 0;
+}
+.fleet-plot-title,
+.fleet-plot-dates,
+.fleet-plot-key,
+.fleet-plot-key button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.fleet-plot-title strong {
+  font-weight: 600;
+}
+.fleet-plot-box {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 9px 12px;
+  margin: 18px 4px 12px 0;
+  color: var(--secondary);
+  font-size: 0.74rem;
+}
+.fleet-plot-scale {
+  display: flex;
+  flex-direction: column;
+  text-align: right;
+  justify-content: space-between;
+  margin: -0.5em 0;
+}
+.fleet-plot {
+  position: relative;
+  min-width: 0;
+  height: clamp(130px, 14vw, 220px);
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+}
+.fleet-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.fleet-plot-pin {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--secondary) 52%, transparent);
+  pointer-events: none;
+}
+.fleet-plot-dates {
+  grid-column: 2;
+  justify-content: space-between;
+}
+.fleet-plot-key {
+  gap: 5px 8px;
+}
+.fleet-plot-key button {
+  flex-wrap: nowrap;
+  gap: 7px;
+  border-radius: 19px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 36px;
+  background: var(--well);
+  padding: 7px 12px;
+  color: var(--secondary);
+  font-size: 0.82rem;
+}
+.fleet-plot-key button:hover,
+.fleet-plot-key button[aria-pressed='true'] {
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--aqua) 36%, transparent);
+}
+.fleet-plot-key i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.fleet-plot-key b {
+  color: var(--ink);
+  min-width: 4.4em;
+  text-align: right;
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fleet-plot svg path {
+    transition:
+      opacity 0.2s,
+      stroke-width 0.2s;
+  }
+}
+@media (max-width: 760px) {
+  .fleet-meter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 15px;
+  }
+  .fleet-plot-key button {
+    min-height: 42px;
+  }
+}
+@media (max-width: 460px) {
+  .fleet-plot-box {
+    font-size: 0.68rem;
+    column-gap: 6px;
+  }
+  .fleet-plot-key {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fleet-plot-key b {
+    margin-left: auto;
+  }
+}

@@ -11,14 +11,11 @@
 }
 .hub-nav,
 .hub-title,
-.hub-strip,
-.hub-fit,
 .hub-tabs,
 .hub-issue,
 .hub-hint,
 .hub-entries a,
-.hub-empty,
-.hub-strip > span {
+.hub-empty {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -63,45 +60,15 @@
   background: color-mix(in srgb, var(--aqua) 12%, var(--panel));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--aqua) 20%, transparent);
 }
-.hub-strip {
-  flex-wrap: wrap;
-  gap: 8px 26px;
-  margin: 15px 3px 0;
-  color: var(--secondary);
-  font-size: 0.84rem;
-}
-.hub-strip > span {
-  gap: 7px;
-}
-.hub-strip b,
 .hub-entries strong {
   color: var(--ink);
   font-weight: 620;
 }
-.hub-strip svg,
 .hub-entries a > svg:last-child,
 .hub-issue > svg:last-child,
 .hub-empty svg {
   color: var(--aqua);
   flex: none;
-}
-.hub-fit {
-  flex: 1 0 100%;
-  padding: 13px 17px;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  border-radius: 18px;
-  background: linear-gradient(110deg, color-mix(in srgb, var(--aqua) 10%, transparent), var(--well));
-  overflow-wrap: anywhere;
-}
-.hub-fit strong {
-  color: var(--aqua);
-}
-.hub-fit small {
-  font-size: 0.8rem;
-}
-.hub-fit .inline-help {
-  margin-left: auto;
 }
 .hub-view {
   overflow-wrap: anywhere;
@@ -211,11 +178,6 @@
   font-size: 1.19rem;
   font-weight: 620;
 }
-.hub-trace {
-  height: 36px;
-  width: 100%;
-  color: var(--aqua);
-}
 .fleet-editor .hub-grant {
   min-width: 0;
   display: grid;
@@ -265,9 +227,6 @@
   .hub-trend {
     grid-template-columns: repeat(2, 1fr);
   }
-  .hub-strip {
-    gap: 10px 16px;
-  }
   .hub-view .hub-title .fleet-filter {
     flex-basis: 100%;
     max-width: none;
@@ -287,19 +246,6 @@
     font-size: clamp(0.72rem, 3.4vw, 0.85rem);
     padding: 0 2px;
     min-height: 39px;
-  }
-  .hub-strip {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px 6px;
-    font-size: 0.76rem;
-  }
-  .hub-strip > span {
-    flex-wrap: wrap;
-    gap: 3px;
-  }
-  .hub-fit {
-    grid-column: 1/-1;
   }
   .hub-host h3 small {
     display: block;

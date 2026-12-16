@@ -2,10 +2,13 @@ import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type Re
 import { ArrowUpRight, Check, CircuitBoard, PencilLine, Plus, Server, Timer } from 'lucide-react'
 import { version } from '../package.json'
 import { duration, fmt, percent, shortName, time, type Data } from './model'
+import { DeviceTimeline } from './DeviceTimeline'
 import { DeviceEditor, type DeviceSelection, type DeviceUpdate } from './DeviceEditor'
 import type { Fleet } from './deviceConfig'
 import { hostRow, matchingHosts, type DeviceOrder, type HostRow } from './fleet'
 import { CompareRow, FleetControls } from './FleetView'
+import { SpaceControl, useDeviceSpace } from './SpaceEditor'
+import { arrangeHosts, spaceKey } from './spaceOrder'
 import { quantity } from './Hardware'
 import { Rolling } from './Rolling'
 import { useFeed } from './useFeed'
@@ -248,6 +251,7 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
   const [query, filter] = useState('')
   const [minimum, setMinimum] = useState('')
   const [order, sort] = useState<DeviceOrder>('default')
+  const layout = useDeviceSpace()
   const [missing, setMissing] = useState(false)
   const [compact, toggle] = useState(() => {
     try {
@@ -288,7 +292,8 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
   const group = groups.includes(filterGroup) ? filterGroup : ''
   const scoped = group ? hosts.filter((r) => r.peer.group === group) : hosts
   const tab = peers.length ? section : 'hosts'
-  const matched = peers.length ? matchingHosts(scoped, query, minimum, order, missing) : hosts
+  const filtered = peers.length ? matchingHosts(scoped, query, minimum, order, missing) : hosts
+  const matched = arrangeHosts(filtered, layout.space.order, order)
   const list = compact && !!peers.length
 
   function resetFilters() {
@@ -316,6 +321,7 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
   function close(update?: DeviceUpdate) {
     edit(undefined)
     if (!update) return
+    if (selection?.peer) layout.changeAddress(selection.peer.address, update.address)
     replace(update.fleet)
     inform(update.message)
     resetFilters()
@@ -408,13 +414,26 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
                 }}
                 compact={compact}
                 toggle={changeView}
-                add={add}
+                add={
+                  <>
+                    <SpaceControl
+                      hosts={hosts}
+                      order={order}
+                      restoreOrder={() => sort('default')}
+                      layout={layout}
+                    />
+                    {add}
+                  </>
+                }
               />
             )}
-            <div className={list ? 'panel fleet-list' : 'fleet'}>
+            <div
+              className={list ? 'panel fleet-list' : 'fleet'}
+              data-density={peers.length ? layout.space.density : undefined}
+            >
               {matched.map((row) => (
                 <HostResult
-                  key={row.peer.address}
+                  key={spaceKey(row)}
                   row={row}
                   list={list}
                   quiet={paused || (!row.local && error)}
@@ -452,6 +471,13 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
                 </section>
               )}
             </div>
+            {canManage && fleet && peers.length > 0 && (
+              <DeviceTimeline
+                key={fleet.revision + ':' + group}
+                devices={group ? peers.filter((p) => p.group === group) : peers}
+                paused={paused || !!selection}
+              />
+            )}
           </>
         )}
       </div>

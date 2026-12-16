@@ -210,6 +210,14 @@
   min-width: 0;
   font-weight: 530;
 }
+.fleet-nearby small,
+.fleet-nearby-note {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 450;
+  line-height: 1.5;
+}
+.fleet-editor select,
 .fleet-editor input {
   padding: 11px 13px;
   min-width: 0;
@@ -221,6 +229,7 @@
   font-size: 1rem;
   font-weight: 450;
 }
+.fleet-editor select:focus,
 .fleet-editor input:focus {
   outline: 2px solid var(--aqua);
   outline-offset: 1px;

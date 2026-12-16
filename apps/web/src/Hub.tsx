@@ -7,25 +7,19 @@ import {
   Layers,
   LockKeyhole,
   Search,
-  Sparkles,
-  Zap,
 } from 'lucide-react'
 import { Popover } from '@pulse/ui'
 import { useHub, type HubResult, type HubTab } from './useHub'
-import { fleetStats, fittingCards, type HostRow } from './fleet'
+import type { HostRow } from './fleet'
 import { addressFor, protocolFor, hostAppFor, groupListeners, type AppSample } from './appCatalog'
 import { AppIcon, identifyApp } from './AppIcons'
 import { Help } from './Help'
-import { fmt, watts, percent, time, type Series } from './model'
+import { fmt, percent, time } from './model'
+import { FleetHistory, meteredEnergy, meteredTime } from './FleetHistoryPanel'
+import { fleetHistory, historyScope, historyPeriods, type HistorySpan } from './fleetHistory'
 import './hub.css'
 
 const sections = { hosts: '设备', apps: '统一应用', history: '历史对比', alerts: '异常中心' } as const
-const periods = [
-  ['1h', '1 小时'],
-  ['24h', '24 小时'],
-  ['7d', '7 天'],
-  ['30d', '30 天'],
-]
 
 export function HubNav({
   tab,
@@ -73,89 +67,6 @@ export function HubNav({
             </button>
           ))}
         </Popover>
-      )}
-    </div>
-  )
-}
-
-export function ClusterStatus({
-  rows,
-  eligible,
-  minimum,
-  paused,
-}: {
-  rows: HostRow[]
-  eligible: HostRow[]
-  minimum: string
-  paused: boolean
-}) {
-  const stats = fleetStats(rows)
-  const [candidate] = fittingCards(eligible, Number(minimum || 0))
-  const active = rows.filter((r) => r.online).length
-  const dedicated = rows.reduce((count, r) => count + (r.online ? r.dedicated.length : 0), 0)
-  return (
-    <div className="hub-strip">
-      <span>
-        <Zap size={15} />
-        {stats.cards} 个 GPU
-      </span>
-      <span>
-        GPU 功耗{' '}
-        <b>
-          {watts(stats.watts)}
-          {stats.powerCount > 0 ? ' W' : ''}
-        </b>
-        {stats.powerCount !== stats.cards && '（' + stats.powerCount + ' 个有读数）'}
-      </span>
-      {dedicated > 0 && (
-        <span>
-          已用专用显存{' '}
-          <b>
-            {fmt(stats.used)}
-            {stats.usedCount > 0 ? ' GiB' : ''}
-          </b>
-          {stats.usedCount !== dedicated && '（' + stats.usedCount + ' 个有读数）'}
-        </span>
-      )}
-      {stats.cards > dedicated && <span>{stats.cards - dedicated} 个 GPU 使用统一内存</span>}
-      <span>{active} 台有读数</span>
-      {minimum && (
-        <div className="hub-fit" role="status">
-          <Sparkles size={17} />
-          {paused ? (
-            '恢复采样后再推荐'
-          ) : !candidate ? (
-            '暂无符合条件的显卡'
-          ) : (
-            <>
-              <strong>
-                优先查看 {candidate.row.title} · GPU {candidate.card.index}
-              </strong>
-              <span>
-                可用 {fmt(candidate.free, 2)} GiB · 负载 {percent(candidate.gpu)} ·{' '}
-                {candidate.card.values.temp == null
-                  ? '温度未知'
-                  : fmt(candidate.card.values.temp) + ' °C'}
-              </span>
-            </>
-          )}
-          {!paused && (
-            <>
-              {candidate && <small>未检查模型兼容性</small>}
-              <Help
-                title="显卡推荐条件"
-                label={candidate ? '为什么推荐' : '筛选条件'}
-                hint="先看显存是否足够，再优先选择负载较低的显卡。"
-              >
-                <p>只比较可用显存达标且有负载读数的显卡。先选负载较低的，负载相同时选可用显存更多的。</p>
-                <p>统一内存由处理器和 GPU 共享，不计入单卡可用显存。</p>
-                <p>
-                  温度达到 85 °C 的显卡会被排除。温度未知的显卡仍可入选，使用前请核实散热和模型兼容性。
-                </p>
-              </Help>
-            </>
-          )}
-        </div>
       )}
     </div>
   )
@@ -211,47 +122,6 @@ function webEntries(row: HostRow, sample?: AppSample) {
   })
 }
 
-function Profile({ series }: { series: Series }) {
-  let last = 0
-  const start = series.points[0]?.t
-  const end = series.points.at(-1)?.t
-  if (!start || !end || end <= start) return <small>样本不足</small>
-  const path = series.points
-    .map((p) => {
-      if (p.v.gpu == null) {
-        last = 0
-        return ''
-      }
-      const point =
-        (last && p.t - last <= series.step * 2.3 ? 'L' : 'M') +
-        (((p.t - start) * 210) / (end - start)).toFixed(1) +
-        ' ' +
-        (37 - p.v.gpu * 0.34).toFixed(1)
-      last = p.t
-      return point
-    })
-    .join(' ')
-  return path ? (
-    <svg
-      className="hub-trace"
-      viewBox="0 0 210 40"
-      preserveAspectRatio="none"
-      aria-label="所选时段内有记录的 GPU 利用率，纵轴 0 至 100%"
-    >
-      <path d="M0 37H210" stroke="var(--border)" />
-      <path
-        d={path}
-        stroke="currentColor"
-        strokeWidth="1.7"
-        vectorEffect="non-scaling-stroke"
-        fill="none"
-        strokeLinejoin="round"
-      />
-    </svg>
-  ) : (
-    <small>暂无利用率读数</small>
-  )
-}
 function statusIssues(
   row: HostRow,
   apps: ReturnType<typeof webEntries>,
@@ -293,7 +163,7 @@ function statusIssues(
 }
 
 export function Hub({
-  rows,
+  rows: sources,
   tab,
   paused,
   revision,
@@ -307,10 +177,15 @@ export function Hub({
   manage: boolean
   health?: number
 }) {
-  const [span, setSpan] = useState('24h')
+  const scope = historyScope(sources)
+  const rows = tab === 'history' ? scope.rows : sources
+  const [span, setSpan] = useState<HistorySpan>('24h')
   const [selected, pick] = useState<Record<string, number>>({})
   const [query, filter] = useState('')
   const { results, expected } = useHub(rows, tab, revision, span, paused, selected)
+  const comparison = tab === 'history' ? fleetHistory(scope, results, span, selected) : undefined
+  const cards = new Map(comparison?.candidates.map((c) => [c.address, c]))
+  const traces = new Map(comparison?.lines.map((l) => [l.address, l]))
   const reports = new Map(results.map((r) => [r.kind + r.address, r]))
   const terms = query.toLowerCase().trim().split(/\s+/)
   const remote = rows.filter((r) => !r.local)
@@ -332,7 +207,14 @@ export function Hub({
   const busy = expected > results.length
   const count = sections.reduce(
     (n, s) =>
-      n + (tab === 'apps' ? s.matches.length : tab === 'alerts' ? s.issues.length : s.h?.trend ? 1 : 0),
+      n +
+      (tab === 'apps'
+        ? s.matches.length
+        : tab === 'alerts'
+          ? s.issues.length
+          : cards.has(s.address)
+            ? 1
+            : 0),
     0,
   )
   const failed = sections.filter((s) => s.a?.error || s.h?.error || s.a?.apps?.partial)
@@ -351,8 +233,18 @@ export function Hub({
             </Help>
           ) : tab === 'history' ? (
             <Help title="跨设备对比" hint="GPU 利用率达到 90% 计为高载。">
-              <p>按各设备的采样时间统计，曲线只显示已有读数。GPU 利用率达到 90% 的时段计入高载时长。</p>
-              <p>用电量根据功耗估算。比较前请核对各设备的有效计量时长。</p>
+              <p>
+                每台在线且已授权的设备选一张
+                GPU。利用率曲线按实际时间对齐，缺测留空。指向曲线或用方向键查看附近的读数。利用率达到 90%
+                计为高载。
+              </p>
+              <p>
+                用电量按各机所选周期内的有效功耗读数估算后相加。计量覆盖率为有效计量时长合计除以所选卡数与周期时长的乘积。缺测部分不推算。
+              </p>
+              <p>
+                汇总以本机的统计截止时间为准。分组内没有本机读数时取各机截止时间的中位数。相差超过 30
+                秒的设备只列单机数据。相同地址只计一次。
+              </p>
             </Help>
           ) : (
             <Help title="关注条件" hint="查看温度、显存、设备健康和应用的提示依据。">
@@ -378,7 +270,7 @@ export function Hub({
         )}
         {tab === 'history' && (
           <div className="hub-tabs">
-            {periods.map(([k, t]) => (
+            {historyPeriods.map(([k, t]) => (
               <button key={k} aria-pressed={k === span} onClick={() => setSpan(k)}>
                 {t}
               </button>
@@ -425,8 +317,11 @@ export function Hub({
               : '暂无可对比的历史读数'}
         </p>
       )}
-      {sections.map(({ row, address, h, a, issues, matches }) => {
-        const trend = h?.trend,
+      {comparison && <FleetHistory summary={comparison} />}
+      {sections.map(({ row, address, a, issues, matches }) => {
+        const report = cards.get(address)
+        const trace = traces.get(address)
+        const trend = report?.trend,
           s = trend?.history,
           info = s?.insights
         const gpus = row.peer.live?.gpus ?? []
@@ -479,7 +374,7 @@ export function Hub({
               ))}
             </div>
           ) : null
-        if (!s || !trend) return null
+        if (!s || !trend || !report) return null
         return (
           <div key={address} className="hub-trend">
             <div>
@@ -506,7 +401,7 @@ export function Hub({
             <div>
               <small>平均利用率</small>
               <b>{percent(s.stats.gpu?.avg)}</b>
-              <Profile series={s} />
+              <small>有效负载样本 {fmt(s.stats.gpu?.n, 0)}</small>
             </div>
             <div>
               <small>最高温度</small>
@@ -522,15 +417,19 @@ export function Hub({
             </div>
             <div>
               <small>高载时长</small>
-              <b>{info?.loadSec ? fmt(info.busySec / 60) + ' 分钟' : '—'}</b>
-              <small>有效负载样本 {fmt(s.stats.gpu?.n, 0)}</small>
+              <b>{info?.loadSec ? (info.busySec === 0 ? '0 分钟' : meteredTime(info.busySec)) : '—'}</b>
+              <small>
+                {!trace
+                  ? '时间偏差超过 30 秒'
+                  : info?.loadSec
+                    ? '有效观测 ' + meteredTime(info.loadSec)
+                    : '暂无负载读数'}
+              </small>
             </div>
             <div>
               <small>显卡用电估算</small>
-              <b>{info?.energyWh != null ? fmt(info.energyWh / 1000, 3) + ' kWh' : '—'}</b>
-              <small>
-                有效计量 {info?.energySec != null ? fmt(info.energySec / 3600, 2) + ' 小时' : '—'}
-              </small>
+              <b>{meteredEnergy(report.energy?.wh)}</b>
+              <small>有效计量 {meteredTime(report.energy?.sec)}</small>
             </div>
           </div>
         )

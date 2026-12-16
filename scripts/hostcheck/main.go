@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -123,7 +124,7 @@ func history(dir string) int {
 	check(n > 0, "empty history copy")
 	return n
 }
-func audit(addr, gpu string, s Snapshot) {
+func audit(addr, gpu string, s Snapshot, restarted bool) {
 	var day struct{ Days []json.RawMessage }
 	get(addr, "review?gpu="+gpu, &day)
 	check(len(day.Days) == 14, "missing daily history")
@@ -152,12 +153,44 @@ func audit(addr, gpu string, s Snapshot) {
 	check(apps.Local && apps.Listeners != nil, "missing application inventory")
 	var devices struct {
 		CanManage bool
-		Devices   []json.RawMessage
+		Devices   []struct {
+			Address       string
+			Apps, History bool
+			Live          *struct{ Time int64 }
+		}
 	}
 	get(addr, "devices", &devices)
-	check(devices.CanManage && len(devices.Devices) == 0, "unexpected device rules")
+	check(devices.CanManage && devices.Devices != nil, "unexpected device rules")
+	var nearby struct {
+		Enabled    bool
+		Status     string
+		Candidates []json.RawMessage
+	}
+	get(addr, "devices/discovery", &nearby)
+	check(!nearby.Enabled && nearby.Status == "disabled" && len(nearby.Candidates) == 0, "discovery must be opt-in")
+	var log struct {
+		Events  []struct{ Address, Kind string }
+		Warning string
+	}
+	get(addr, "devices/events", &log)
+	check(log.Warning == "" && log.Events != nil, "timeline unavailable")
+	if len(os.Args) == 3 {
+		check(len(devices.Devices) == 0 && len(log.Events) == 0, "unexpected configured peer")
+		return
+	}
+	check(len(devices.Devices) == 1, "missing temporary peer")
+	p := devices.Devices[0]
+	check(p.Address == os.Args[3]+":9610" && !p.Apps && !p.History && p.Live != nil && p.Live.Time > 0, "peer snapshot not available")
+	check(len(log.Events) > 0 && log.Events[len(log.Events)-1].Kind == "online", "missing initial connection")
+	for _, e := range log.Events {
+		check(e.Address == p.Address, "unrelated event")
+	}
+	if restarted {
+		check(len(log.Events) >= 2 && log.Events[0].Kind == "gap", "missing restart boundary")
+	}
+	fmt.Printf("Peer online, %d events; ", len(log.Events))
 }
-func session(bin, dir, version, gpu string, prior Point) Point {
+func session(bin, dir, version, gpu string, prior Point, restarted bool) Point {
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	must(err)
 	addr := l.Addr().String()
@@ -182,11 +215,11 @@ func session(bin, dir, version, gpu string, prior Point) Point {
 	time.Sleep(6500 * time.Millisecond)
 	fresh := snapshot(addr)
 	check(fresh.Live.Time > live.Live.Time, "no sampling progress")
-	audit(addr, gpu, fresh)
+	audit(addr, gpu, fresh, restarted)
 	return replay(addr, fresh.Live.Time, gpu)
 }
 func main() {
-	check(len(os.Args) == 3, "usage: check <isolated Pulse binary> <release>")
+	check(len(os.Args) == 3 || len(os.Args) == 4, "usage: check <isolated Pulse binary> <release> [authorized peer IPv4]")
 	bin, err := filepath.Abs(os.Args[1])
 	must(err)
 	dir, err := os.MkdirTemp("", "pulse-check-")
@@ -199,8 +232,15 @@ func main() {
 	}
 	baseline := replay(original, live.Live.Time, gpu)
 	n := history(dir)
-	first := session(bin, dir, os.Args[2], gpu, baseline)
-	second := session(bin, dir, os.Args[2], gpu, first)
+	if len(os.Args) == 4 {
+		ip, err := netip.ParseAddr(os.Args[3])
+		check(err == nil && ip.Is4() && ip.IsPrivate(), "peer must be a private IPv4 address")
+		data, err := json.Marshal([]map[string]string{{"address": ip.String() + ":9610"}})
+		must(err)
+		must(os.WriteFile(filepath.Join(dir, ".pulse-devices-v1.json"), data, 0600))
+	}
+	first := session(bin, dir, os.Args[2], gpu, baseline, false)
+	second := session(bin, dir, os.Args[2], gpu, first, true)
 	check(snapshot(original).Live.Time > baseline.T, "installed service stalled")
 	fmt.Printf("OK %s %s/%s: %d segments, %d GPUs, old sample %d, restart %d -> %d\n", os.Args[2], runtime.GOOS, runtime.GOARCH, n, len(live.Live.GPUs), baseline.T, first.T, second.T)
 }
