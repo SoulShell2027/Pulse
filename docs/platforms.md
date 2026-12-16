@@ -79,3 +79,18 @@ Windows、Linux、macOS 三个 7.0 看板的设备客户端在六个方向上都
 ### DMG 打包验证
 
 在 Windows x64 通过 SSH 调用 Mac mini M4，分别运行了 `pnpm package:dmg` 和 `pnpm package:all`。后者产出八个包，均通过 SHA-256 校验。两份镜像都在 Mac 上完成了只读挂载检查，覆盖启动器与采集程序的架构、应用版本、临时签名、中文说明、应用程序目录链接及命令行工具清单。未安装菜单栏应用，也未在 Intel Mac 上试运行。
+
+### 三维场景选择与验证
+
+场景由被监测设备决定。浏览器所在机器只负责绘制。Mac 依据完整机型标识匹配机身，参考 Apple 的 [Mac mini](https://support.apple.com/en-us/102852)、[Mac Studio](https://support.apple.com/en-us/102231)、[MacBook Air](https://support.apple.com/en-us/102869) 和 [MacBook Pro](https://support.apple.com/en-us/108052) 机型列表。接口、封装、内部位置和散热布局均为示意，不能据此判断真实接线、端口数量或维修位置。
+
+Linux 在启动时读取可选的 `/sys/class/dmi/id/chassis_type`，按 [SMBIOS 机箱类型](https://github.com/mirror/dmidecode/blob/master/dmidecode.c#L577-L603) 和产品名称选择工作站或服务器。容器和 WSL 优先使用虚拟算力舱。没有机箱信息时使用资源拓扑，多 GPU 可用机架示意逐卡观察。无需额外权限，也不要求服务器具有图形桌面。
+
+| 覆盖范围 | 验证方式 |
+| --- | --- |
+| Windows | 本机浏览器连接隔离的测试看板，验证显卡、活动图、三维整机、开放架和主板或显卡近看。 |
+| Mac mini M4 | 普通账户从实机回环接口取得采样，在 Windows Chrome 中回放，验证芯片与整机、部件近看、全屏切换、旋转、缩放和复位。未在 Mac Safari 验收。 |
+| 其他 Mac 与 Linux 机型 | 浏览器模拟 Mac Studio、MacBook、Linux 工作站、多卡服务器、容器和未知机型。模型通过交互检查，未核对这些机器的实物布局。 |
+| 兼容性 | 模拟 320 和 375 像素宽度、减少动态效果、WebGL 2 不可用。窄屏检查使用浏览器视口，未在触屏实机验证手势。 |
+
+`pnpm test` 包含场景判定、机型匹配、多卡、缺测与零值测试。手动交互回归可在本机运行 `pnpm dev`，确认开发看板使用 5173 端口，再用支持 WebGL 2 的 Playwright CLI 浏览器运行 `playwright-cli open --browser chrome` 和 `playwright-cli run-code --filename=scripts/check-scenes.js`。脚本只为测试标签页替换采样响应，不写入主机配置。

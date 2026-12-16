@@ -10,7 +10,8 @@ export function SignalTrace({ data, metric }: { data: Data; metric: Metric }) {
   const end = data.live.time
   const left = Math.max(start, Math.min(end - 15 * step, points[0]?.t ?? end))
   const readings = points.flatMap((p) => p.v[metric] ?? [])
-  if (readings.length < 2 || end <= left) return <svg className="signal-trace" aria-hidden />
+  if (readings.length < 2 || end <= left)
+    return <svg className="signal-trace" viewBox="0 0 120 26" aria-hidden />
   const lo = Math.min(...readings),
     hi = Math.max(...readings)
   const floor =

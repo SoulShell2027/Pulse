@@ -14,19 +14,19 @@ import (
 // Counters are private to a single Reader. A newly observed CPU, interface or
 // disk has no rate until the next sample. Never reuse maps sent to history.
 type Reader struct {
-	health                     healthArchive
-	enabled                    bool
-	hostname, model, container string
-	last                       time.Time
-	cpu                        map[string]linuxCPU
-	network                    map[int]linuxNIC
-	block                      map[int]linuxBlock
-	energy                     map[string]uint64
-	disks                      []Disk
-	nextMountRead              time.Time
-	smi                        string
-	gpuRetry                   time.Time
-	gpuStatus                  string
+	health                              healthArchive
+	enabled                             bool
+	hostname, model, container, chassis string
+	last                                time.Time
+	cpu                                 map[string]linuxCPU
+	network                             map[int]linuxNIC
+	block                               map[int]linuxBlock
+	energy                              map[string]uint64
+	disks                               []Disk
+	nextMountRead                       time.Time
+	smi                                 string
+	gpuRetry                            time.Time
+	gpuStatus                           string
 }
 
 func New() *Reader { return NewWithSensors(true, false) }
@@ -37,7 +37,20 @@ func NewWithSensors(enabled, _ bool) *Reader {
 	if strings.Contains(strings.ToLower(linuxText("/proc/sys/kernel/osrelease")), "wsl2") {
 		model = "WSL 2"
 	}
-	return &Reader{hostname: name, model: model, container: linuxContainer(), enabled: enabled}
+	return &Reader{hostname: name, model: model, container: linuxContainer(), enabled: enabled,
+		chassis: linuxChassis(linuxText("/sys/class/dmi/id/chassis_type"))}
+}
+
+// SMBIOS Type 3. A missing or unrecognized code says nothing about the enclosure.
+func linuxChassis(code string) string {
+	switch code {
+	case "3", "4", "6", "7":
+		return "desktop"
+	case "17", "23", "28", "29":
+		return "server"
+	default:
+		return ""
+	}
 }
 
 func (r *Reader) Close() { r.health.close() }
@@ -47,7 +60,7 @@ func (r *Reader) Read() Snapshot {
 	elapsed := now.Sub(r.last).Seconds()
 	r.last = now
 	sys := System{
-		Name: r.hostname, Model: r.model, Container: r.container, Platform: "linux", Architecture: runtime.GOARCH,
+		Name: r.hostname, Model: r.model, Container: r.container, Chassis: r.chassis, Platform: "linux", Architecture: runtime.GOARCH,
 		Threads: runtime.NumCPU(), Values: Metrics{}, SensorSource: "hwmon",
 		Capabilities: map[string]string{
 			"cpu": "unavailable", "memory": "unavailable", "disk": "unavailable", "network": "unavailable",

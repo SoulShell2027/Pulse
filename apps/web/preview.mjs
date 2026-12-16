@@ -1,5 +1,4 @@
-// Supply a Pulse snapshot on stdin. Only retain public component names,
-// module counts and the four displayed traces in the offline preview.
+// Retain only the hardware descriptors and readings needed by the local scenes.
 import { build } from 'vite'
 import react from '@vitejs/plugin-react'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
@@ -7,14 +6,29 @@ import { fileURLToPath } from 'node:url'
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url)))
 const { live, history } = JSON.parse(readFileSync(0, 'utf8').replace(/^\uFEFF/, ''))
-const {
-  system: sys,
-  gpus: [gpu],
-} = live
+const { system: sys, gpus } = live
 const readings = (values, keys) =>
   Object.fromEntries(keys.filter((k) => Number.isFinite(values[k])).map((k) => [k, values[k]]))
-const sysKeys = ['cpu', 'cpuTemp', 'ram', 'read', 'rx']
-const gpuKeys = ['gpu', 'temp', 'fanRPM', 'fan']
+const sysKeys = [
+  'cpu',
+  'cpuTemp',
+  'ram',
+  'read',
+  'write',
+  'rx',
+  'tx',
+  'cpuPower',
+  'anePower',
+  'pCores',
+  'eCores',
+  'pLoad',
+  'eLoad',
+]
+const gpuKeys = ['gpu', 'temp', 'fanRPM', 'fan', 'gpuCores', 'vram', 'power']
+// Omit free-form VM/DMI strings. A guest's product name may be user-defined.
+const model = /^(?:Mac(?:mini|Studio|Book(?:Air|Pro)?)?\d+,\d+|WSL 2)$/i.test(sys.model)
+  ? sys.model
+  : undefined
 const data = {
   live: {
     time: live.time,
@@ -23,6 +37,13 @@ const data = {
     system: {
       name: 'Pulse ' + version,
       ip: '',
+      platform: sys.platform,
+      model,
+      architecture: sys.architecture,
+      chassis: sys.chassis,
+      container: sys.container,
+      unifiedMemory: sys.unifiedMemory,
+      capabilities: { ane: sys.capabilities?.ane },
       cpu: sys.cpu,
       board: { product: sys.board?.product },
       total: sys.total,
@@ -43,19 +64,16 @@ const data = {
         .map(({ value }) => ({ name: 'Fan', unit: 'RPM', value })),
       values: readings(sys.values, sysKeys),
     },
-    gpus: gpu
-      ? [
-          {
-            name: gpu.name,
-            index: 0,
-            driver: '',
-            total: gpu.total,
-            maxClock: 0,
-            limit: 0,
-            values: readings(gpu.values, gpuKeys),
-          },
-        ]
-      : [],
+    gpus: gpus.map((gpu) => ({
+      name: gpu.name,
+      index: gpu.index,
+      unified: gpu.unified,
+      driver: '',
+      total: gpu.total,
+      maxClock: 0,
+      limit: 0,
+      values: readings(gpu.values, gpuKeys),
+    })),
   },
   history: {
     points: history.points

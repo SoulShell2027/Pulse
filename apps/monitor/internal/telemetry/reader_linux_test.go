@@ -10,6 +10,14 @@ func linuxSample() System {
 	return System{Values: Metrics{}, Capabilities: map[string]string{}}
 }
 
+func TestLinuxChassis(t *testing.T) {
+	for code, want := range map[string]string{"": "", "0": "", "2": "", "10": "", "7": "desktop", "17": "server", "23": "server", "28": "server"} {
+		if got := linuxChassis(code); got != want {
+			t.Errorf("chassis %q: got %q, want %q", code, got, want)
+		}
+	}
+}
+
 func TestLinuxCPU(t *testing.T) {
 	sys := linuxSample()
 	first := linuxCPUStats(&sys, "cpu 100 0 10 500 5 0 0 0 100 0\ncpu0 10 0 0 2 0\ncpu1 1 2 3 invalid 4", nil)

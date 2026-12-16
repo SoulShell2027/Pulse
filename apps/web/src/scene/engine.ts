@@ -2,8 +2,11 @@ import * as T from 'three'
 import { intensity } from './edition'
 import { createArtwork } from './artwork'
 import type { Enclosure } from './pcCase'
+import type { Activity } from './scenePlan'
 
 export interface Signal {
+  part?: string
+  activity?: Activity
   load: number
   heat: number
   fan: number
@@ -62,7 +65,15 @@ export function mountScene(
     aimX = 0,
     aimY = 0,
     hoverX = 0,
-    hoverY = 0
+    hoverY = 0,
+    zoom = 1,
+    targetZoom = 1
+  const touches = new Map<number, { x: number; y: number }>()
+  let pinch = 0
+  const span = () => {
+    const [a, b] = touches.values()
+    return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
+  }
   let drag: { id: number; x: number; y: number; a: number; b: number } | undefined
   function request() {
     if (alive && visible && !document.hidden && !raf) raf = requestAnimationFrame(render)
@@ -87,6 +98,12 @@ export function mountScene(
     const follow = still ? 1 : 1 - Math.exp(-dt * (drag ? 23 : 6.5))
     yaw += (aimX + (still ? 0 : hoverX) - yaw) * follow
     pitch += (aimY + (still ? 0 : hoverY) - pitch) * follow
+    zoom += (targetZoom - zoom) * follow
+    if (Math.abs(zoom - targetZoom) < 0.0001) zoom = targetZoom
+    if (camera.zoom !== zoom) {
+      camera.zoom = zoom
+      camera.updateProjectionMatrix()
+    }
     const approach = still ? 1 : 1 - Math.exp(-dt * 1.9)
     load += (signal.load - load) * approach
     heat += (signal.heat - heat) * approach
@@ -133,25 +150,60 @@ export function mountScene(
     invalidate()
   })
   function start(e: PointerEvent) {
-    if (e.button !== 0 || drag) return
+    if (e.button !== 0 || touches.size >= 2) return
     canvas.setPointerCapture(e.pointerId)
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (touches.size === 2) {
+      pinch = span()
+      drag = undefined
+      return
+    }
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, a: yaw, b: pitch }
     hoverX = hoverY = 0
     invalidate()
   }
   function move(e: PointerEvent) {
+    if (touches.has(e.pointerId)) {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (touches.size === 2) {
+        const distance = span()
+        zoomBy(distance / pinch)
+        pinch = distance
+        return
+      }
+    }
     if (drag && e.pointerId === drag.id) {
       aimX = drag.a + ((e.clientX - drag.x) * 5) / canvas.clientWidth
       aimY = clamp(drag.b + ((e.clientY - drag.y) * 2.4) / canvas.clientHeight, -1.24, 1.24)
     } else if (!drag && e.pointerType === 'mouse') {
       const box = canvas.getBoundingClientRect()
-      const drift = signal.enclosure ? 0.22 : 1
+      const drift = signal.enclosure || signal.part ? 0.22 : 1
       hoverX = ((e.clientX - box.x) / box.width - 0.5) * 0.42 * drift
       hoverY = ((e.clientY - box.y) / box.height - 0.5) * 0.24 * drift
     }
     invalidate()
   }
-  function release() {
+  function zoomBy(factor: number) {
+    targetZoom = clamp(targetZoom * factor, 0.65, 2.5)
+    invalidate()
+  }
+  function wheel(e: WheelEvent) {
+    // Leave normal page scrolling alone until the model owns the view or focus.
+    if (!canvas.closest('.is-expanded') && document.activeElement !== canvas && !e.ctrlKey) return
+    e.preventDefault()
+    const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvas.clientHeight : 1)
+    zoomBy(Math.exp(-clamp(pixels, -200, 200) * (e.ctrlKey ? 0.007 : 0.002)))
+  }
+  function release(e?: PointerEvent) {
+    if (e) {
+      if (e.type === 'pointerleave' && canvas.hasPointerCapture(e.pointerId)) return
+      touches.delete(e.pointerId)
+      if (touches.size === 1) {
+        const [[id, p]] = touches
+        drag = { id, ...p, a: yaw, b: pitch }
+        return
+      }
+    } else touches.clear()
     drag = undefined
     hoverX = hoverY = 0
     invalidate()
@@ -160,6 +212,7 @@ export function mountScene(
     // Return along the shortest arc after multiple turns.
     yaw %= Math.PI * 2
     if (Math.abs(yaw) > Math.PI) yaw -= Math.sign(yaw) * Math.PI * 2
+    targetZoom = 1
     aimX = aimY = 0
     release()
   }
@@ -177,6 +230,14 @@ export function mountScene(
       case 'ArrowDown':
         aimY = clamp(aimY + 0.18, -1.24, 1.24)
         break
+      case '+':
+      case '=':
+        zoomBy(1.2)
+        break
+      case '-':
+        zoomBy(1 / 1.2)
+        break
+      case '0':
       case 'Home':
         reset()
         break
@@ -196,6 +257,7 @@ export function mountScene(
   canvas.addEventListener('pointermove', move)
   canvas.addEventListener('lostpointercapture', release)
   canvas.addEventListener('pointerleave', release)
+  canvas.addEventListener('wheel', wheel, { passive: false })
   canvas.addEventListener('dblclick', reset)
   canvas.addEventListener('keydown', key)
   canvas.addEventListener('webglcontextlost', lost)
@@ -203,6 +265,7 @@ export function mountScene(
   document.addEventListener('visibilitychange', invalidate)
   return {
     reset,
+    zoomBy,
     update: (next: Signal) => {
       signal = next
       invalidate()
@@ -216,6 +279,7 @@ export function mountScene(
       canvas.removeEventListener('pointermove', move)
       canvas.removeEventListener('lostpointercapture', release)
       canvas.removeEventListener('pointerleave', release)
+      canvas.removeEventListener('wheel', wheel)
       canvas.removeEventListener('dblclick', reset)
       canvas.removeEventListener('keydown', key)
       canvas.removeEventListener('webglcontextlost', lost)

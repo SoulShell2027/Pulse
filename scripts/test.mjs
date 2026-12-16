@@ -14,6 +14,7 @@ run(process.execPath, [
   'scripts/device-readings.test.mjs',
   'scripts/dmg.test.mjs',
   'scripts/history-compare.test.mjs',
+  'scripts/scene-plan.test.mjs',
   'scripts/sensor-display.test.mjs',
   'scripts/tower.test.mjs',
 ])

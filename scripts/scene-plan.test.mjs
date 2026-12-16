@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  machineFor,
+  macFamily,
+  sceneSpec,
+  sceneActivity,
+  parts,
+} from '../apps/web/src/scene/scenePlan.ts'
+
+const mac = {
+  platform: 'darwin',
+  model: 'Mac16,10',
+  architecture: 'arm64',
+  cpu: 'Apple M4',
+  total: 24,
+  unifiedMemory: true,
+  values: { pCores: 4, eCores: 6 },
+}
+const gpu = { index: 0, name: 'Apple M4', unified: true, values: { gpuCores: 10, gpu: 0 } }
+const linux = { platform: 'linux', cpu: 'EPYC', values: {} }
+const discrete = { index: 1, name: 'H100', values: { gpu: 75 } }
+const keys = (spec) => parts(spec).map(([key]) => key)
+
+test('Apple Silicon exposes chip and machine independently of the current load', () => {
+  const chip = sceneSpec(mac, [gpu], gpu, false)
+  assert.equal(chip.kind, 'chip')
+  assert.deepEqual(keys(chip), ['all', 'cpu', 'gpu', 'ane', 'memory'])
+  assert.deepEqual([chip.p, chip.e, chip.gpuCores, chip.memoryGiB, chip.unified], [4, 6, 10, 24, true])
+  const body = sceneSpec(mac, [gpu], gpu, true)
+  assert.equal(body.kind, 'mini')
+  assert.deepEqual(keys(body), ['all', 'ports', 'inside', 'chip'])
+  const busy = { ...gpu, values: { ...gpu.values, gpu: 99 } }
+  assert.deepEqual(
+    sceneSpec({ ...mac, values: { ...mac.values, cpu: 87, anePower: 1 } }, [busy], busy, false),
+    chip,
+  )
+})
+test('Mac family requires the full model identifier and a known enclosure', () => {
+  for (const [model, kind] of [
+    ['Macmini9,1', 'mini'],
+    ['Mac13,1', 'studio'],
+    ['Mac16,9', 'studio'],
+    ['MacBookPro18,1', 'notebook'],
+    ['Mac16,13', 'notebook'],
+    ['Mac Studio', 'studio'],
+    ['Mac16,100', 'generic'],
+    ['Mac99,5', 'generic'],
+    ['', 'generic'],
+  ]) {
+    assert.equal(machineFor({ ...mac, model }, 1), kind, model)
+  }
+  assert.equal(macFamily('Mac16,12'), 'MacBook Air')
+  const intel = sceneSpec(
+    { ...mac, unifiedMemory: false, architecture: 'amd64', cpu: 'Intel', model: 'MacBookPro15,1' },
+    [],
+    undefined,
+    false,
+  )
+  assert.equal(intel.apple, false)
+  assert.deepEqual(keys(intel), ['all', 'cpu', 'memory'])
+})
+test('virtual guests override physical chassis hints and never show a discrete card model', () => {
+  for (const guest of [{ container: 'Docker' }, { model: 'WSL 2' }, { model: 'Virtual Machine' }]) {
+    const sys = { ...linux, chassis: 'server', ...guest }
+    assert.equal(machineFor(sys, 4), 'virtual')
+    assert.equal(sceneSpec(sys, [discrete], discrete, false).kind, 'chip')
+  }
+})
+test('workstations, rack systems, unknown hosts and legacy Windows snapshots', () => {
+  assert.equal(machineFor({ ...linux, chassis: 'desktop' }, 2), 'tower')
+  assert.equal(machineFor({ ...linux, chassis: 'server' }, 0), 'rack')
+  assert.equal(machineFor({ ...linux, model: 'PowerEdge R760' }, 1), 'rack')
+  assert.equal(machineFor(linux, 2), 'rack')
+  const rack = sceneSpec(linux, [discrete, { ...discrete, index: 5 }], discrete, true)
+  assert.deepEqual(
+    rack.gpus.map((g) => g.index),
+    [1, 5],
+  )
+  assert.equal(machineFor(linux, 1), 'generic')
+  assert.equal(sceneSpec(linux, [discrete], discrete, false).kind, 'card')
+  assert.deepEqual(keys(sceneSpec(linux, [], undefined, true)), ['all', 'cpu', 'memory', 'io'])
+  for (const platform of ['windows', undefined]) {
+    const sys = { ...linux, platform }
+    assert.equal(sceneSpec(sys, [discrete], discrete, false).kind, 'card')
+    assert.equal(sceneSpec(sys, [discrete], discrete, true).kind, 'tower')
+    assert.equal(sceneSpec(sys, [gpu], gpu, true).kind, 'generic')
+  }
+})
+test('activity keeps zeroes, missing data and per-card readings distinct', () => {
+  const a = sceneActivity(
+    { ...mac, values: { cpu: 0, pLoad: 33, eLoad: 100, ram: 12, read: 0, rx: null } },
+    [gpu, discrete, { values: {} }],
+    gpu,
+  )
+  assert.deepEqual(
+    [a.cpu, a.p, a.e, a.memory, a.disk, a.network, a.gpu, a.anePower],
+    [0, 0.33, 1, 0.5, 0, undefined, 0, undefined],
+  )
+  assert.deepEqual(a.gpus, [0, 0.75, undefined])
+  assert.equal(sceneActivity({ ...mac, values: { anePower: 0 } }, []).anePower, 0)
+  assert.equal(sceneActivity({ ...mac, values: { cpu: NaN } }, []).cpu, undefined)
+})

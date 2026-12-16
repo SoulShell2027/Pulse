@@ -1,0 +1,386 @@
+/* The centre stays available for orbiting the model, including on short screens. */
+.scene-modes,
+.scene-zoom {
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 99px;
+  background: #091d21a8;
+  box-shadow:
+    inset 0 0 0 1px #d1fff225,
+    inset 0 1px #fff1;
+  backdrop-filter: blur(17px);
+}
+.stage .scene-modes button,
+.scene-zoom button {
+  display: grid;
+  place-items: center;
+  border-radius: 99px;
+  height: 34px;
+  min-height: 0;
+  padding-inline: 14px;
+  min-width: 0;
+  color: #b3c8ca;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  font-size: 0.84rem;
+  font-weight: 540;
+}
+.stage .scene-modes button[aria-pressed='true'] {
+  color: #b5fff0;
+  background: linear-gradient(145deg, #1e635d, #164b49);
+  box-shadow:
+    inset 0 0 0 1px #9affea36,
+    0 2px 6px #020c0c52;
+}
+.scene-zoom {
+  position: absolute;
+  z-index: 2;
+  bottom: 17px;
+  right: 3.5%;
+  opacity: 0.88;
+  transition: opacity 0.3s;
+}
+.scene-zoom button {
+  width: 32px;
+  height: 30px;
+  padding: 0;
+}
+.scene-zoom button:hover,
+.stage .scene-modes button:hover {
+  background-color: #ffffff12;
+  color: white;
+}
+.scene-zoom button:active {
+  transform: scale(0.94);
+}
+.stage.is-expanded .scene-zoom {
+  bottom: 4%;
+  right: 3.6%;
+}
+.stage[data-pc] .scene-zoom {
+  bottom: calc(4% + 44px);
+}
+.stage[data-pc] .pc-hint {
+  font-size: 0.75rem;
+}
+.stage.fusion[data-model] {
+  background:
+    radial-gradient(ellipse 40% 60% at 45% 48%, #156e6654, transparent),
+    radial-gradient(ellipse 34% 45% at 71% 47%, #b5714024, transparent),
+    linear-gradient(160deg, #091c20, #071219);
+}
+.stage.fusion[data-model] .artwork,
+.stage.fusion[data-scene='tower']:not(.is-expanded) .artwork {
+  inset: 48px 0 auto;
+  width: 64%;
+  height: calc(100% - 110px);
+  margin-inline: auto;
+  transform: none;
+  mask-image:
+    linear-gradient(transparent, #000 5% 95%, transparent),
+    linear-gradient(90deg, transparent, #000 10% 90%, transparent);
+  mask-composite: intersect;
+  touch-action: pan-y;
+}
+.stage.fusion.is-expanded[data-model] .artwork {
+  top: 8%;
+  width: 79%;
+  height: 76%;
+  max-height: none;
+  touch-action: none;
+}
+.scene-label,
+.scene-fallback {
+  position: absolute;
+  color: #a3baba;
+  bottom: 26px;
+  left: 3.6%;
+  font-size: 0.745rem;
+  font-weight: 500;
+  line-height: 1.45;
+  pointer-events: none;
+}
+.stage[data-model] .mood,
+.stage[data-scene='tower']:not(.is-expanded) .mood {
+  inset: 64px auto auto 3.5%;
+  font-size: 0.73rem;
+  color: #bed1d1;
+  transform: none;
+}
+.stage[data-model].is-expanded .mood {
+  top: max(77px, calc(env(safe-area-inset-top) + 52px));
+}
+.scene-inspector {
+  position: absolute;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94%;
+  text-align: center;
+  pointer-events: none;
+}
+.scene-readout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 25px;
+  margin: 0 auto 7px;
+  color: #d7edeb;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.scene-readout strong {
+  max-width: min(100%, 50vw);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  text-shadow: 0 2px 6px #020b0c;
+  font-weight: 510;
+}
+.scene-readout button {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  background: #defff00e;
+}
+.scene-readout button:hover {
+  background: #defff026;
+}
+.stage:not(.is-expanded) .scene-inspector .scene-readout {
+  font-size: 0.74rem;
+  height: 20px;
+  margin-bottom: 3px;
+}
+.stage[data-part='all']:not(.is-expanded) .scene-readout {
+  display: none;
+}
+.stage:not(.is-expanded) .scene-parts button {
+  padding: 0 14px;
+  font-size: 0.79rem;
+  min-height: 32px;
+}
+.stage .scene-parts {
+  pointer-events: auto;
+}
+.scene-parts button[aria-pressed='true'] {
+  color: #a8ffed;
+}
+.stage.is-expanded .scene-inspector {
+  bottom: max(4%, env(safe-area-inset-bottom));
+}
+.stage.is-expanded .scene-label {
+  bottom: calc(4% + 8px);
+}
+.stage.is-expanded .scene-readout {
+  font-size: clamp(0.84rem, 1.09vw, 1.08rem);
+  margin-bottom: 12px;
+}
+.stage:not(.is-expanded)[data-scene='tower'] .pc-detail {
+  bottom: 13px;
+}
+.stage:not(.is-expanded)[data-scene='tower'] .pc-detail strong {
+  display: none;
+}
+@media (min-width: 741px) and (min-aspect-ratio: 4/5) {
+  .stage[data-model]:not(.is-expanded):not([data-part='all']) .artwork {
+    height: calc(100% - 133px);
+  }
+}
+.quiet :is(.scene-zoom, .scene-parts, .scene-readout button) {
+  opacity: 0;
+  visibility: hidden;
+}
+.stage[data-fallback] .scene-fallback {
+  bottom: 10px;
+}
+@media (max-width: 1080px) {
+  .stage .scene-modes button {
+    padding-inline: 10px;
+  }
+  .stage:not(.is-expanded) .scene-label {
+    font-size: 0.67rem;
+  }
+  .stage[data-pc] .pc-hint {
+    display: none;
+  }
+}
+@media (max-width: 740px), (max-aspect-ratio: 4/5) {
+  .stage[data-model],
+  .stage[data-model].is-expanded {
+    --tray: 113px;
+  }
+  .stage .scene-modes button {
+    font-size: 0.76rem;
+    padding-inline: 10px;
+    height: 36px;
+  }
+  .stage.fusion[data-model] .artwork,
+  .stage.fusion[data-scene='tower']:not(.is-expanded) .artwork {
+    width: 98%;
+    top: 59px;
+    height: calc(100% - var(--tray, 113px) - 138px);
+  }
+  .stage.fusion[data-model].is-expanded .artwork {
+    top: calc(65px + env(safe-area-inset-top));
+    height: calc(100% - var(--tray) - 183px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  .stage[data-model] .scene-inspector,
+  .stage[data-scene='tower']:not(.is-expanded) .pc-detail {
+    bottom: calc(var(--tray, 113px) + env(safe-area-inset-bottom));
+  }
+  .stage .scene-label {
+    top: 60px;
+    bottom: auto;
+    left: 5%;
+    font-size: 0.67rem;
+  }
+  .stage.is-expanded .scene-label {
+    top: max(74px, calc(env(safe-area-inset-top) + 54px));
+  }
+  .stage[data-model] .mood,
+  .stage[data-scene='tower']:not(.is-expanded) .mood {
+    display: none;
+  }
+  .stage .scene-readout strong {
+    max-width: calc(100% - 2px);
+  }
+  .stage .scene-readout {
+    font-size: 0.76rem;
+  }
+  .stage .scene-parts button {
+    padding-inline: 11px;
+    min-height: 35px;
+  }
+  .stage .scene-zoom,
+  .stage.is-expanded .scene-zoom,
+  .stage[data-pc] .scene-zoom {
+    top: 64px;
+    bottom: auto;
+    right: 4%;
+  }
+  .stage.is-expanded .scene-zoom {
+    top: calc(72px + env(safe-area-inset-top));
+  }
+  .stage[data-fallback] .scene-fallback {
+    inset: 64px auto auto 5%;
+    font-size: 0.71rem;
+  }
+  .stage[data-model] .vitals {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}
+/* The enclosure picker occupies the second row on narrow tower views. */
+@media (max-width: 850px), (max-aspect-ratio: 11/10) {
+  .stage.is-expanded[data-pc] .scene-zoom {
+    top: calc(116px + env(safe-area-inset-top));
+    bottom: auto;
+  }
+}
+@media (max-width: 440px) {
+  .stage[data-model]:not(.is-expanded),
+  .stage[data-scene='tower']:not(.is-expanded) {
+    height: 530px;
+    --tray: 184px;
+  }
+  .stage[data-model].is-expanded {
+    --tray: 200px;
+  }
+  .stage .stage-controls .scene-modes button {
+    padding-inline: 8px;
+    font-size: 0.72rem;
+    width: auto;
+    min-width: 0;
+    height: 33px;
+  }
+  .stage .scene-inspector .scene-parts button {
+    padding-inline: clamp(6px, 2.3vw, 10px);
+    font-size: 0.74rem;
+  }
+  .stage[data-model].is-expanded .vitals {
+    bottom: calc(22px + env(safe-area-inset-bottom));
+  }
+  .stage:not(.is-expanded) .scene-zoom {
+    top: 60px;
+  }
+  .stage .stage-head {
+    gap: 5px;
+  }
+  .stage.is-expanded .stage-controls button:not([aria-pressed]) {
+    min-width: 34px;
+    height: 38px;
+  }
+  .stage .stage-controls {
+    gap: 4px;
+  }
+  .stage[data-model] .vitals strong {
+    font-size: clamp(1.2rem, 5.75vw, 1.6rem);
+  }
+  .stage .scene-readout strong {
+    font-size: 0.71rem;
+  }
+  .stage[data-model]:not(.is-expanded) .artwork {
+    top: 86px;
+    height: 211px;
+  }
+  .stage[data-model]:not(.is-expanded):not([data-part='all']) .artwork {
+    height: 192px;
+  }
+  .stage[data-model].is-expanded .artwork {
+    top: calc(92px + env(safe-area-inset-top));
+    height: calc(100% - 393px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 360px) {
+  .stage .stage-controls .scene-modes button {
+    padding-inline: 6px;
+    font-size: 0.69rem;
+  }
+  .stage .scene-inspector .scene-parts button {
+    padding-inline: 7px;
+    font-size: 0.72rem;
+  }
+  .stage .stage-head .identity > svg {
+    display: none;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .stage.is-expanded .scene-zoom,
+  .stage.is-expanded .scene-label,
+  .stage.is-expanded .mood {
+    display: none;
+  }
+  .stage[data-model].is-expanded .vitals {
+    inset: 50% 3% auto;
+    transform: translateY(-50%);
+    grid-template-columns: max-content max-content;
+    grid-auto-flow: column;
+    grid-template-rows: 1fr 1fr;
+    gap: 20px;
+  }
+  .stage.fusion[data-model].is-expanded .artwork {
+    top: 46px;
+    height: calc(100% - 112px);
+    width: 71%;
+  }
+  .stage[data-model].is-expanded .stage-head {
+    top: 6px;
+  }
+  .stage[data-model].is-expanded .scene-inspector {
+    bottom: 6px;
+  }
+  .stage[data-model].is-expanded .scene-readout {
+    font-size: 0.69rem;
+    height: 17px;
+    margin-bottom: 4px;
+  }
+  .stage[data-model].is-expanded .scene-parts button {
+    min-height: 26px;
+    padding-inline: 10px;
+  }
+}

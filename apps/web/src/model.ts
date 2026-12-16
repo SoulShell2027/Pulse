@@ -1,3 +1,4 @@
+import { macFamily } from './scene/scenePlan.ts'
 import {
   Activity,
   Cpu,
@@ -491,6 +492,7 @@ export type HardwareHealth = {
 }
 export type Sys = {
   platform?: 'windows' | 'darwin' | 'linux'
+  chassis?: 'desktop' | 'server'
   architecture?: string
   model?: string
   unifiedMemory?: boolean
@@ -526,7 +528,7 @@ export type Sys = {
   values: Values
 }
 export function hostModel(sys: Sys) {
-  if (sys.platform === 'darwin' && sys.model === 'Mac16,10') return 'Mac mini'
+  if (sys.platform === 'darwin') return macFamily(sys.model) || sys.model || sys.name
   return sys.model || sys.name
 }
 export type Stat = { min: number; max: number; avg: number; n: number; peakAt?: number }
