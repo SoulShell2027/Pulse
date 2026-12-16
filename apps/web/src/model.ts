@@ -519,6 +519,9 @@ export type Data = {
 export const fmt = (n?: number | null, p = 1) =>
   n == null ? '—' : n.toLocaleString('en-US', { maximumFractionDigits: p, minimumFractionDigits: p })
 export const percent = (n?: number | null, p = 1) => (n == null ? '—' : fmt(n, p) + '%')
+export function quantity(n: number | undefined, unit: string, digits = 0) {
+  return n == null ? '—' : fmt(n, digits) + (unit.startsWith('%') ? '' : ' ') + unit
+}
 export const value = (k: Metric, n?: number, avg = false) =>
   fmt(n, avg ? Math.max(1, metrics[k].places) : metrics[k].places)
 export const time = (n: number) => new Date(n).toLocaleTimeString('zh-CN', { hourCycle: 'h23' })

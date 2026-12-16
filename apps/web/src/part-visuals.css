@@ -141,9 +141,6 @@
 .part-network svg:first-child {
   color: var(--green);
 }
-.part-bus + .transfer i {
-  display: none;
-}
 .part-bus + .transfer > div:first-child svg {
   color: var(--blue);
 }

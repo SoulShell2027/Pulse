@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Activity, ChevronRight, History, Radio } from 'lucide-react'
 import { Chart, Dialog } from '@pulse/ui'
 import { Help } from './Help'
-import { duration, fmt, memory, percent, time } from './model'
+import { Readout } from './Readout'
+import { type Proc, fmt, memory, percent, time } from './model'
 import {
   responseStats,
   socket,
@@ -51,6 +52,22 @@ const charts = {
   restartCount: ['重启', '次'],
 } as const
 type Field = keyof typeof charts
+
+function Stats({ rows }: { rows: [string, number | string | undefined][] }) {
+  const readings = rows.filter(([, value]) => value != null)
+  if (!readings.length) return null
+  return (
+    <dl className="app-facts" data-count={readings.length}>
+      {readings.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 function measure(point: Reading, k: Field) {
   if (k === 'listeningRate') return point.samples ? (100 * point.listening) / point.samples : undefined
   if (k === 'restartCount') return point.restarts ?? 0
@@ -141,15 +158,14 @@ export function Timeline({ id, paused }: { id: string; paused: boolean }) {
         </div>
       </div>
       {probes.length > 0 && (
-        <p className="app-note">
-          主机检查 {probes.length} 次 · 响应 {received} 次
-          {mean != null && p95 != null && (
-            <>
-              {' '}
-              · 平均 {fmt(mean, 1)} ms · P95 {fmt(p95, 1)} ms
-            </>
-          )}
-        </p>
+        <Stats
+          rows={[
+            ['主机检查', probes.length + ' 次'],
+            ['收到响应', received + ' 次'],
+            ['平均耗时', mean == null ? undefined : fmt(mean, 1) + ' ms'],
+            ['P95 耗时', p95 == null ? undefined : fmt(p95, 1) + ' ms'],
+          ]}
+        />
       )}
       {field && (
         <>
@@ -205,17 +221,28 @@ export function Timeline({ id, paused }: { id: string; paused: boolean }) {
   )
 }
 
-export function StoppedApps({ rows, paused }: { rows: Stopped[]; paused: boolean }) {
+type StoppedProps = { rows: Stopped[]; paused: boolean }
+
+export function StoppedApps(props: StoppedProps) {
+  return (
+    <Readout label="已停止监听" meta={props.rows.length + ' 个绑定'}>
+      <StoppedBindings {...props} />
+    </Readout>
+  )
+}
+
+function StoppedBindings({ rows, paused }: StoppedProps) {
   const [view, show] = useState<Stopped>()
   return (
-    <details className="readout app-stopped">
-      <summary>已停止监听 · {rows.length} 个绑定</summary>
+    <div className="app-stopped">
       {rows.map((row) => (
-        <button key={row.id} onClick={() => show(row)}>
-          <strong>{row.name}</strong>
-          <span>{socket(row.address, row.port)}</span>
+        <button key={row.id} type="button" aria-haspopup="dialog" onClick={() => show(row)}>
+          <span>
+            <strong>{row.name}</strong>
+            <small>{socket(row.address, row.port)}</small>
+          </span>
           <time>{time(row.at)}</time>
-          <ChevronRight size={14} />
+          <ChevronRight size={15} aria-hidden />
         </button>
       ))}
       {view && (
@@ -227,21 +254,13 @@ export function StoppedApps({ rows, paused }: { rows: Stopped[]; paused: boolean
           </div>
         </Dialog>
       )}
-    </details>
+    </div>
   )
 }
 
 function Work({ probe }: { probe: Probe }) {
   const w = probe.work
   if (!w) return null
-  const items = [
-    ['正在执行', w.running],
-    ['队列等待', w.queued],
-    ['已完成', w.completed],
-    ['最近任务', w.lastSeconds == null ? undefined : fmt(w.lastSeconds) + ' 秒'],
-    ['累计接收', w.rxBytes == null ? undefined : memory(w.rxBytes / 1048576)],
-    ['累计发送', w.txBytes == null ? undefined : memory(w.txBytes / 1048576)],
-  ].filter(([, v]) => v != null)
   return (
     <div className="app-work">
       {w.progress != null && (
@@ -250,14 +269,20 @@ function Work({ probe }: { probe: Probe }) {
           <progress value={w.progress} max={100} aria-label="任务进度" />
         </>
       )}
-      <dl className="app-facts">
-        {items.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <Stats
+        rows={[
+          ['正在执行', w.running],
+          ['队列等待', w.queued],
+          ['已完成', w.completed],
+          ['最近任务', w.lastSeconds == null ? undefined : fmt(w.lastSeconds) + ' 秒'],
+        ]}
+      />
+      <Stats
+        rows={[
+          ['累计接收', w.rxBytes == null ? undefined : memory(w.rxBytes / 1048576)],
+          ['累计发送', w.txBytes == null ? undefined : memory(w.txBytes / 1048576)],
+        ]}
+      />
     </div>
   )
 }
@@ -266,6 +291,7 @@ export function AppActivity({
   mode,
   preferred,
   rows,
+  process,
   at,
   paused,
   offline,
@@ -273,6 +299,7 @@ export function AppActivity({
   mode: 'process' | 'activity'
   preferred?: string
   rows: Listener[]
+  process?: Proc
   at: number
   paused: boolean
   offline?: boolean
@@ -280,27 +307,14 @@ export function AppActivity({
   const [addr, select] = useState<string | undefined>(preferred)
   const row = rows.find((r) => r.address === addr) ?? rows.find((r) => r.app?.monitor) ?? rows[0]
   const runtime = row.runtime
-  const uptime = row.started && at >= row.started ? (at - row.started) / 1000 : undefined
   const probe = runtime?.probe
   const available = probe && !offline && Math.abs(at - probe.time) < 60000
-  const fields = [
-    ['主进程已运行', uptime == null ? '—' : uptime >= 60 ? duration(uptime) : Math.floor(uptime) + ' 秒'],
-    ['进程数', row.treeSize ?? '—'],
-    ['CPU 合计', percent(row.treeCpu, 2)],
-    ['内存工作集合计', row.treeRam == null ? '—' : memory(row.treeRam)],
-    ['最忙 GPU 引擎', percent(runtime?.gpu)],
-    ['专用显存合计', runtime?.vram == null ? '—' : memory(runtime.vram)],
-    ['线程', fmt(row.treeThreads, 0)],
-    ['句柄', fmt(row.treeHandles, 0)],
-    ['此绑定的 TCP 连接', row.connections ?? '—'],
-    ['进程树 TCP 连接', row.treeConnections ?? '—'],
-  ]
   return (
     <>
       {mode === 'process' && (
         <h3>
           <Activity size={18} />
-          进程树
+          资源占用
         </h3>
       )}
       {rows.length > 1 && (
@@ -318,19 +332,59 @@ export function AppActivity({
       )}
       {mode === 'process' ? (
         <>
-          <dl className="app-facts">
-            {fields.map(([label, n]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{n}</dd>
-              </div>
-            ))}
-          </dl>
+          <table className="app-usage" aria-label="关联进程与进程树资源对比">
+            <thead>
+              <tr>
+                <th scope="col">指标</th>
+                <th scope="col">关联进程</th>
+                <th scope="col">进程树</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">CPU 占用</th>
+                <td>{percent(row.cpu, 2)}</td>
+                <td>{percent(row.treeCpu, 2)}</td>
+              </tr>
+              <tr>
+                <th scope="row">内存工作集</th>
+                <td>{row.ram == null ? '—' : memory(row.ram)}</td>
+                <td>{row.treeRam == null ? '—' : memory(row.treeRam)}</td>
+              </tr>
+              <tr>
+                <th scope="row">最忙 GPU 引擎</th>
+                <td>{percent(process?.gpu)}</td>
+                <td>{percent(runtime?.gpu)}</td>
+              </tr>
+              <tr>
+                <th scope="row">专用显存</th>
+                <td>{process ? memory(process.memory) : '—'}</td>
+                <td>{runtime?.vram == null ? '—' : memory(runtime.vram)}</td>
+              </tr>
+            </tbody>
+          </table>
           {runtime?.residentSince && !offline && (
             <p className="app-note app-resident">
               自 {time(runtime.residentSince)} 起，GPU 活动较低，显存仍有占用，可能是模型缓存。
             </p>
           )}
+          <h3>
+            <Radio size={18} />
+            进程树与连接
+          </h3>
+          <Stats
+            rows={[
+              ['进程数', row.treeSize ?? '—'],
+              ['线程', fmt(row.treeThreads, 0)],
+              ['句柄', fmt(row.treeHandles, 0)],
+            ]}
+          />
+          <Stats
+            rows={[
+              ['此绑定的 TCP 连接', row.connections ?? '—'],
+              ['进程树 TCP 连接', row.treeConnections ?? '—'],
+            ]}
+          />
         </>
       ) : (
         <>
@@ -340,18 +394,21 @@ export function AppActivity({
                 <Radio size={18} />
                 主机定时检查
               </h3>
-              <p className="app-note">
-                {row.app.protocol.toUpperCase()} ·{' '}
-                {row.app.monitor === 'metrics'
-                  ? 'GET /pulse-metrics'
-                  : row.app.monitor.toUpperCase() + ' /'}{' '}
-                ·{' '}
-                {available
-                  ? (probe.code ? probe.code + ' · ' + fmt(probe.latencyMs, 1) + ' ms' : '未收到响应') +
-                    ' · ' +
-                    time(probe.time)
-                  : '等待检查'}
-              </p>
+              <div className="app-probe">
+                <span>
+                  {row.app.protocol.toUpperCase()} ·{' '}
+                  {row.app.monitor === 'metrics'
+                    ? 'GET /pulse-metrics'
+                    : row.app.monitor.toUpperCase() + ' /'}
+                </span>
+                {available && <time>{time(probe.time)}</time>}
+              </div>
+              <div className="app-probe">
+                <strong>
+                  {!available ? '等待检查' : probe.code ? 'HTTP ' + probe.code : '未收到响应'}
+                </strong>
+                {available && !!probe.code && <span>{fmt(probe.latencyMs, 1)} ms</span>}
+              </div>
               {available && <Work probe={probe} />}
             </>
           )}

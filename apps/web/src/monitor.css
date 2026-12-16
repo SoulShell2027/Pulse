@@ -72,7 +72,6 @@
 }
 .instrument-title > span,
 .instrument-note,
-.readout,
 .hardware-facts dt,
 .time-labels,
 .constraint-row,
@@ -355,38 +354,6 @@
   transition: width 0.7s var(--ease);
   border-radius: 6px;
 }
-.readout {
-  border-top: 1px solid var(--border);
-  margin-top: 14px;
-}
-.readout summary {
-  padding: 16px 0 0;
-  cursor: pointer;
-  color: var(--link);
-  font-weight: 550;
-  list-style: none;
-}
-.readout summary::-webkit-details-marker {
-  display: none;
-}
-.readout summary:after {
-  content: '';
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-right: 1.5px solid;
-  border-bottom: 1.5px solid;
-  margin-left: 9px;
-  vertical-align: 3px;
-  transform: rotate(45deg);
-  transition: transform 0.25s;
-}
-.readout[open] summary:after {
-  transform: translateY(3px) rotate(225deg);
-}
-.readout[open] summary ~ * {
-  animation: open-page 0.37s var(--ease);
-}
 .insight-grid {
   align-items: stretch;
 }
@@ -495,36 +462,6 @@
   font-size: 0.93rem;
   font-weight: 580;
   margin-left: auto;
-}
-.transfer i {
-  overflow: hidden;
-  position: absolute;
-  bottom: 0;
-  width: 100%;
-  height: 3px;
-  background: var(--track);
-  border-radius: 8px;
-  color: var(--aqua);
-}
-.transfer i::after {
-  opacity: var(--signal);
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, currentColor, transparent);
-  animation: flow-transfer var(--travel) linear infinite;
-}
-.transfer > div + div i::after {
-  color: var(--iris);
-  animation-direction: reverse;
-}
-@keyframes flow-transfer {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(100%);
-  }
 }
 .energy-hero {
   display: grid;
@@ -699,8 +636,7 @@
   .core-matrix button:hover {
     background-color: var(--switch);
   }
-  .strip button:hover:not(:disabled) :is(span, strong),
-  .readout summary:hover {
+  .strip button:hover:not(:disabled) :is(span, strong) {
     color: var(--link);
   }
 }
@@ -855,9 +791,6 @@
   .instrument-title {
     margin-bottom: 10px;
   }
-  .readout summary {
-    padding-top: 14px;
-  }
   .link-rate strong {
     font-size: 1.25rem;
   }
@@ -881,13 +814,11 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .core-matrix button::before,
-  .stream-line,
-  .transfer i::after {
+  .stream-line {
     animation: none !important;
   }
 }
 body:has(dialog[open]) .panel .core-matrix button::before,
-body:has(dialog[open]) .panel .transfer i::after,
 body:has(dialog[open]) .panel .stream-line,
 [data-asleep] .panel .stream-line,
 [data-offscreen] .stream-line,

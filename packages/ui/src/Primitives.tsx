@@ -188,12 +188,16 @@ export function Dialog({
   children,
   close,
   busy = false,
+  toolbar,
+  scrollKey,
 }: {
   title: string
   color?: string
   children: ReactNode | ((dismiss: () => void) => ReactNode)
   close: () => void
   busy?: boolean
+  toolbar?: ReactNode
+  scrollKey?: string
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
@@ -249,7 +253,7 @@ export function Dialog({
     const trigger = document.activeElement as HTMLElement | null
     origin.current =
       trigger?.closest<HTMLElement>(
-        '.mini-card,.resource,.history-card,.allocation,tr,.band button,.vitals button',
+        '.mini-card,.resource,.history-card,.allocation,tr,.band button,.vitals button,[data-detail-origin]',
       ) ?? trigger
     d.showModal()
     const area = viewport.current!
@@ -263,6 +267,9 @@ export function Dialog({
       d.close()
     }
   }, [])
+  useLayoutEffect(() => {
+    if (scrollKey != null) viewport.current?.scrollTo({ top: 0, behavior: 'instant' })
+  }, [scrollKey])
   return (
     <dialog
       ref={dialog}
@@ -270,6 +277,7 @@ export function Dialog({
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault()
+        e.stopPropagation()
         if (!busy) dismiss()
       }}
       onClick={(e) => {
@@ -290,6 +298,7 @@ export function Dialog({
             </svg>
           </button>
         </header>
+        {toolbar}
         <div className="dialog-scroll" ref={viewport} role="region" aria-label={title + '内容'}>
           <div className="dialog-content">
             {typeof children === 'function' ? children(dismiss) : children}

@@ -1,7 +1,5 @@
 import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import {
-  ArrowDown,
-  ArrowUp,
   Cpu,
   CircuitBoard,
   ChevronRight,
@@ -14,17 +12,19 @@ import {
 } from 'lucide-react'
 import { BoardExplorer } from './BoardExplorer'
 import { Help } from './Help'
-import { GraphicsBoard, MemoryModule, DriveModule, NetworkModule } from './PartVisuals'
+import { Readout } from './Readout'
+import { GraphicsBoard, MemoryModule } from './PartVisuals'
+import { StorageDevices, NetworkDevices } from './HardwareDevices'
+import { hasNvmeReadings } from './deviceReadings'
 import {
   engines,
   duration,
+  quantity,
   fmt,
   metrics,
   percent,
   shortName,
   value,
-  type Adapter,
-  type Drive,
   type EngineValues,
   type GPU,
   type Metric,
@@ -37,9 +37,7 @@ import { Rolling } from './Rolling'
 import type { View } from './Trends'
 import './hardware-details.css'
 
-export function quantity(n: number | undefined, unit: string, digits = 0) {
-  return n == null ? '—' : fmt(n, digits) + (unit.startsWith('%') ? '' : ' ') + unit
-}
+export { quantity }
 const style = (vars: Record<string, string | number>) => vars as CSSProperties
 const bounded = (n: number) => Math.max(0, Math.min(1, n))
 
@@ -235,6 +233,13 @@ function Graphics({ gpu, view }: { gpu: GPU; view: View }) {
   const v = gpu.values
   const flag = (n?: number) => (n == null ? '—' : n ? '已触发' : '未触发')
   const limited = v.powerCap || v.thermal || v.powerBrake
+  const thermals = gpuThermals(gpu)
+  const warnings = [
+    limited ? '限频信号已触发' : '',
+    v.eccUncorrected ? '未纠正错误 ' + fmt(v.eccUncorrected, 0) + ' 次' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return (
     <section
       id="part-gpu"
@@ -253,71 +258,138 @@ function Graphics({ gpu, view }: { gpu: GPU; view: View }) {
       />
       <EngineBars values={{ ...gpu.engines, encode: v.encode, decode: v.decode }} detail={view.detail} />
       <MetricStrip view={view} ids={['smClock', 'memClock', 'videoClock']} />
-      <details className="readout gpu-readout">
-        <summary>显存与 PCIe 链路</summary>
-        <span className="readout-help">
+      <Readout
+        label="显存与 PCIe 链路"
+        meta={
+          v.pcieGen != null && v.pcieWidth != null
+            ? 'PCIe ' + v.pcieGen + '.0 ×' + v.pcieWidth
+            : undefined
+        }
+      >
+        <div className="gpu-readout-source">
+          <span>
+            GPU {gpu.index} · {shortName(gpu.name)}
+          </span>
           <Help title="显存与 PCIe 链路" hint="显存活动率反映读写时长，BAR1 表示映射窗口。">
             <p>显存活动率是采样期间显存发生读写的时间占比。查看已用容量，请看「显存占用」。</p>
             <p>BAR1 是主机访问显存的映射窗口。计算显存占用时无需加上 BAR1 已用量。</p>
           </Help>
-        </span>
+        </div>
         <MetricStrip
           view={view}
           ids={['bus', 'pcieSpeed', 'pcieWidth']}
           labels={{ pcieSpeed: '每通道速率' }}
         />
-        <Facts
-          rows={[
-            ['显存位宽', quantity(v.memBus, 'bit')],
-            ['最高显存频率', quantity(v.memClockMax, 'MHz')],
-            ['BAR1 已用', quantity(v.barUsed, 'GiB', 2)],
-            ['BAR1 总量', quantity(v.barTotal, 'GiB', 2)],
-            ['PCIe 累计重放', quantity(v.pcieReplays, '次')],
-          ]}
-        />
-      </details>
-      <details className="readout gpu-readout">
-        <summary>{limited ? '限频信号已触发 · ' : ''}功耗、散热与纠错</summary>
-        <span className="readout-help">
+        <section className="readout-group">
+          <h3>显存与映射窗口</h3>
+          <Facts
+            rows={[
+              ['显存位宽', quantity(v.memBus, 'bit')],
+              ['最高显存频率', quantity(v.memClockMax, 'MHz')],
+              ['BAR1 已用', quantity(v.barUsed, 'GiB', 2)],
+              ['BAR1 总量', quantity(v.barTotal, 'GiB', 2)],
+            ]}
+          />
+        </section>
+        <section className="readout-group">
+          <h3>PCIe 链路</h3>
+          <Facts
+            rows={[
+              ['当前代际', v.pcieGen == null ? '—' : 'PCIe ' + v.pcieGen + '.0'],
+              ['最高代际', v.pcieGenMax == null ? '—' : 'PCIe ' + v.pcieGenMax + '.0'],
+              ['累计重放', quantity(v.pcieReplays, '次')],
+            ]}
+          />
+        </section>
+      </Readout>
+      <Readout label="功耗、散热与纠错" meta={warnings || undefined} alert={!!warnings}>
+        <div className="gpu-readout-source">
+          <span>
+            GPU {gpu.index} · {shortName(gpu.name)}
+          </span>
           <Help title="功耗、散热与纠错" hint="是否触发限频以驱动报告为准。">
             <p>温度上限由设备报告。判断是否已经限频，请看驱动报告的功耗限频、温度限频和外部供电限制。</p>
             <p>计算和图形上下文都包含空闲进程。同一进程可能同时出现在两组中。</p>
             <p>驱动重新加载后，累计值可能重置。没有读数的指标显示为「—」或隐藏。</p>
           </Help>
-        </span>
-        <MetricStrip view={view} ids={['power', 'instant', 'memTemp']} />
-        <MetricStrip view={view} ids={['powerHeadroom', 'fanRPM']} labels={{ fanRPM: '风扇 1 · NVML' }} />
-        <Facts
-          rows={[
-            ['生效功耗上限', quantity(gpu.limit || undefined, 'W')],
-            ['默认功耗上限', quantity(v.powerDefault, 'W')],
-            [
-              '驱动允许范围',
-              v.powerMin == null || v.powerMax == null
-                ? '—'
-                : fmt(v.powerMin, 0) + '–' + quantity(v.powerMax, 'W'),
-            ],
-            ['平均功耗 · 1 秒', quantity(v.average, 'W', 1)],
-            ...gpuThermals(gpu),
-            ['性能状态', v.pstate != null ? 'P' + v.pstate : '—'],
-            ['功耗限频', flag(v.powerCap)],
-            ['温度限频', flag(v.thermal)],
-            ['外部供电限制', flag(v.powerBrake)],
-            ['累计功耗限频', quantity(v.powerCapSec, '秒', 1)],
-            ['累计供电限制', quantity(v.powerBrakeSec, '秒', 1)],
-            ['累计软件温度限频', quantity(v.thermalSec, '秒', 1)],
-            ['累计硬件温度限频', quantity(v.hwThermalSec, '秒', 1)],
-            ['驱动累计能耗', quantity(v.energyWh, 'Wh', 1)],
-            ['编码会话', quantity(v.encoderSessions, '个')],
-            ['编码帧率', quantity(v.encoderFPS, 'fps')],
-            ['编码延迟', quantity(v.encoderLatency, 'ms', 2)],
-            ['计算上下文', quantity(v.computeContexts, '个进程')],
-            ['图形上下文', quantity(v.graphicsContexts, '个进程')],
-            ['ECC 纠错', v.ecc == null ? '—' : v.ecc ? '已开启' : '已关闭'],
-            ['已纠正 / 未纠正', fmt(v.eccCorrected, 0) + ' / ' + fmt(v.eccUncorrected, 0)],
-          ]}
-        />
-      </details>
+        </div>
+        {!!warnings && <p className="gpu-readout-alert">{warnings}</p>}
+        <section className="readout-group">
+          <h3>功耗与能耗</h3>
+          <MetricStrip view={view} ids={['power', 'instant', 'powerHeadroom']} />
+          <Facts
+            rows={[
+              ['平均功耗 · 1 秒', quantity(v.average, 'W', 1)],
+              ['生效功耗上限', quantity(gpu.limit || undefined, 'W')],
+              ['默认功耗上限', quantity(v.powerDefault, 'W')],
+              [
+                '驱动允许范围',
+                v.powerMin == null || v.powerMax == null
+                  ? '—'
+                  : fmt(v.powerMin, 0) + '–' + quantity(v.powerMax, 'W'),
+              ],
+              ['驱动累计能耗', quantity(v.energyWh, 'Wh', 1)],
+            ]}
+          />
+        </section>
+        <section className="readout-group">
+          <h3>温度与转速</h3>
+          <MetricStrip
+            view={view}
+            ids={['temp', 'memTemp', 'fanRPM']}
+            labels={{ temp: '核心温度', fanRPM: '风扇 1 · NVML' }}
+          />
+          {!!thermals.length && <Facts rows={thermals} />}
+        </section>
+        <section className="readout-group">
+          <h3>当前限频状态</h3>
+          <Facts
+            rows={[
+              ['性能状态', v.pstate != null ? 'P' + v.pstate : '—'],
+              ['功耗限频', flag(v.powerCap)],
+              ['温度限频', flag(v.thermal)],
+              ['外部供电限制', flag(v.powerBrake)],
+            ]}
+          />
+        </section>
+        <section className="readout-group">
+          <h3>累计限频时长</h3>
+          <Facts
+            rows={[
+              ['功耗限频', quantity(v.powerCapSec, '秒', 1)],
+              ['供电限制', quantity(v.powerBrakeSec, '秒', 1)],
+              ['软件温度限频', quantity(v.thermalSec, '秒', 1)],
+              ['硬件温度限频', quantity(v.hwThermalSec, '秒', 1)],
+            ]}
+          />
+        </section>
+        <section className="readout-group">
+          <h3>ECC 纠错</h3>
+          {v.ecc || v.eccCorrected != null || v.eccUncorrected != null ? (
+            <Facts
+              rows={[
+                ['纠错状态', v.ecc == null ? '—' : v.ecc ? '已开启' : '已关闭'],
+                ['已纠正', quantity(v.eccCorrected, '次')],
+                ['未纠正', quantity(v.eccUncorrected, '次')],
+              ]}
+            />
+          ) : (
+            <p className="instrument-note">{v.ecc == null ? '驱动未报告 ECC 状态' : '已关闭'}</p>
+          )}
+        </section>
+        <section className="readout-group">
+          <h3>编码与上下文</h3>
+          <Facts
+            rows={[
+              ['编码会话', quantity(v.encoderSessions, '个')],
+              ['编码帧率', quantity(v.encoderFPS, 'fps')],
+              ['编码延迟', quantity(v.encoderLatency, 'ms', 2)],
+              ['计算上下文', quantity(v.computeContexts, '个进程')],
+              ['图形上下文', quantity(v.graphicsContexts, '个进程')],
+            ]}
+          />
+        </section>
+      </Readout>
     </section>
   )
 }
@@ -336,137 +408,6 @@ function gpuThermals(gpu: GPU): [string, string][] {
   return rows
 }
 
-function Transfers({ left, right, names }: { left?: number; right?: number; names: [string, string] }) {
-  return (
-    <div className="transfer">
-      {[left, right].map((n, i) => (
-        <div key={i}>
-          {i ? <ArrowUp size={15} /> : <ArrowDown size={15} />}
-          <span>{names[i]}</span>
-          <strong>{quantity(n, 'MiB/s', 2)}</strong>
-          <i
-            aria-hidden
-            style={style({
-              '--signal': n ? 1 : 0,
-              '--travel': 3.5 - bounded(Math.log1p(n ?? 0) / 8) * 3 + 's',
-            })}
-          />
-        </div>
-      ))}
-    </div>
-  )
-}
-const health: Record<string, string> = {
-  Healthy: '正常',
-  Unhealthy: '异常',
-  Warning: '注意',
-  Unknown: '未知',
-}
-function lifetimeSize(gib?: number) {
-  return gib != null && gib >= 1024 ? quantity(gib / 1024, 'TiB', 2) : quantity(gib, 'GiB', 2)
-}
-function nvmeWarnings(flags: number) {
-  const warnings = ['备用空间不足', '温度越界', '可靠性下降', '只读状态', '易失性存储备份异常']
-  const active = warnings.filter((_, i) => (flags & (1 << i)) !== 0)
-  if (flags & ~31) active.push('其他控制器警告')
-  return active.join('、')
-}
-function hasNvmeReadings({ values: v }: Drive) {
-  return (
-    v.spare != null ||
-    v.readGiB != null ||
-    v.writeGiB != null ||
-    v.mediaErrors != null ||
-    v.criticalWarning != null
-  )
-}
-function Storage({ drive }: { drive: Drive }) {
-  const v = drive.values
-  return (
-    <div className="device-unit">
-      <h3>
-        磁盘 {drive.name} <small>{drive.model}</small>
-      </h3>
-      <DriveModule drive={drive} />
-      <Transfers left={v.read} right={v.write} names={['读取', '写入']} />
-      <Facts
-        rows={[
-          ['操作', quantity(v.iops, 'IOPS')],
-          ['响应', quantity(v.latency, 'ms', 2)],
-          ['队列', quantity(v.queue, '项', 1)],
-          ['状态', health[drive.health ?? ''] ?? '—'],
-          ['温度', quantity(v.temp, '°C')],
-          ['已磨损', quantity(v.wear, '%')],
-          ['通电', quantity(v.hours, '小时')],
-        ]}
-      />
-      {!!v.criticalWarning && (
-        <p className="instrument-note drive-warning">{nvmeWarnings(v.criticalWarning)}</p>
-      )}
-      {hasNvmeReadings(drive) && (
-        <details className="readout">
-          <summary>
-            NVMe 寿命与错误{v.mediaErrors ? ' · 介质错误 ' + fmt(v.mediaErrors, 0) + ' 次' : ''}
-          </summary>
-          <Facts
-            rows={[
-              ['累计读取', lifetimeSize(v.readGiB)],
-              ['累计写入', lifetimeSize(v.writeGiB)],
-              ['剩余备用空间', quantity(v.spare, '%')],
-              ['备用空间阈值', quantity(v.spareThreshold, '%')],
-              ['控制器忙碌', quantity(v.busyMin, '分钟')],
-              ['通电次数', quantity(v.powerCycles, '次')],
-              ['非安全关机', quantity(v.unsafeShutdowns, '次')],
-              ['介质错误', quantity(v.mediaErrors, '次')],
-              ['错误日志', quantity(v.errorEntries, '条')],
-              ...(drive.thermometers ?? []).map((t): [string, string] => [
-                '温度探头 ' + t.number,
-                quantity(t.degrees, '°C'),
-              ]),
-              ...(v.warningMinutes == null
-                ? []
-                : [['警告温度累计', quantity(v.warningMinutes, '分钟')] as [string, string]]),
-              ...(v.criticalMinutes == null
-                ? []
-                : [['临界温度累计', quantity(v.criticalMinutes, '分钟')] as [string, string]]),
-            ]}
-          />
-        </details>
-      )}
-    </div>
-  )
-}
-function Interface({ adapter }: { adapter: Adapter }) {
-  const v = adapter.values
-  const usage = (n?: number, link?: number) =>
-    percent(n == null || !link ? undefined : (n * 8 * 1024 * 1024) / 10000 / link, 2)
-  return (
-    <div className="device-unit">
-      <h3>{adapter.name}</h3>
-      <NetworkModule adapter={adapter} />
-      <Transfers left={v.rx} right={v.tx} names={['下行', '上行']} />
-      <Facts
-        rows={[
-          ['累计接收', quantity(v.rxTotal, 'GiB', 2)],
-          ['累计发送', quantity(v.txTotal, 'GiB', 2)],
-          ['接收链路', quantity(v.rxLink, 'Mb/s')],
-          ['发送链路', quantity(v.txLink, 'Mb/s')],
-          ['接收包速率', quantity(v.rxPackets, '包/秒', 1)],
-          ['发送包速率', quantity(v.txPackets, '包/秒', 1)],
-          ['下行占用', usage(v.rx, v.rxLink)],
-          ['上行占用', usage(v.tx, v.txLink)],
-          ['收发错误', quantity(v.netErrors, '包/秒', 2)],
-          ['收发丢弃', quantity(v.netDiscards, '包/秒', 2)],
-          ['累计接收错误', quantity(v.rxErrors, '包')],
-          ['累计发送错误', quantity(v.txErrors, '包')],
-          ['累计接收丢弃', quantity(v.rxDiscards, '包')],
-          ['累计发送丢弃', quantity(v.txDiscards, '包')],
-        ]}
-      />
-    </div>
-  )
-}
-
 function MemorySlots({ sys }: { sys: Sys }) {
   const temps = (sys.sensors ?? []).filter(
     (s) =>
@@ -477,30 +418,35 @@ function MemorySlots({ sys }: { sys: Sys }) {
   )
   if (!sys.modules?.length && !temps.length) return null
   return (
-    <details className="readout">
-      <summary>内存条与插槽{sys.modules?.length ? ' · ' + sys.modules.length + ' 条' : ''}</summary>
+    <Readout
+      label="内存条与插槽"
+      meta={sys.modules?.length ? sys.modules.length + ' 条' : temps.length + ' 项温度'}
+    >
       {!!sys.modules?.length && (
-        <ul className="memory-slots">
-          {sys.modules.map((d, i) => (
-            <li key={i}>
-              <span>
-                {d.slot || '插槽未标注'}
-                <small>{d.model}</small>
-              </span>
-              <strong>{quantity(d.capacity, 'GiB', d.capacity % 1 ? 1 : 0)}</strong>
-              <span>{quantity(d.speed, 'MT/s')}</span>
-              <span>{quantity(d.millivolts, 'mV')}</span>
-            </li>
-          ))}
-        </ul>
+        <section className="readout-group">
+          <h3>固件配置</h3>
+          <ul className="memory-slots">
+            {sys.modules.map((d, i) => (
+              <li key={i}>
+                <strong>{d.slot || '插槽未标注'}</strong>
+                <strong>{quantity(d.capacity, 'GiB', d.capacity % 1 ? 1 : 0)}</strong>
+                <small>{d.model || '型号未标注'}</small>
+                <small>
+                  {quantity(d.speed, 'MT/s')} · {quantity(d.millivolts, 'mV')}
+                </small>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {!!temps.length && (
-        <>
+        <section className="readout-group">
+          <h3>温度传感器</h3>
           <Facts rows={temps.map((s) => [s.name, quantity(s.value, '°C', 1)])} />
           <p className="instrument-note">温度传感器与插槽的对应关系尚未确认。</p>
-        </>
+        </section>
       )}
-    </details>
+    </Readout>
   )
 }
 
@@ -526,8 +472,7 @@ function SystemActivity({ sys }: { sys: Sys }) {
         开关机记录
       </SectionTitle>
       {events?.length ? (
-        <details className="readout">
-          <summary>Windows 系统事件 · 最近 {events.length} 条</summary>
+        <Readout label="Windows 系统事件" meta={'最近 ' + events.length + ' 条'}>
           <ol className="boot-events">
             {events.map(({ id, at }, i) => (
               <li key={i} data-warning={id === 41 || undefined}>
@@ -539,7 +484,7 @@ function SystemActivity({ sys }: { sys: Sys }) {
               </li>
             ))}
           </ol>
-        </details>
+        </Readout>
       ) : (
         <p className="instrument-note">暂未读到 Windows 开关机事件。</p>
       )}
@@ -663,11 +608,7 @@ export function Hardware(view: View) {
           ids={['read', 'write', 'iops', 'latency', 'queue', ...measured('driveTemp')]}
           labels={{ iops: '每秒操作', latency: '平均响应' }}
         />
-        <div className="devices">
-          {sys.drives?.map((d) => (
-            <Storage key={d.id} drive={d} />
-          ))}
-        </div>
+        <StorageDevices key={sys.name} drives={sys.drives ?? []} />
         {!sys.drives?.length && (
           <p className="instrument-note">物理磁盘读数尚不可用。各卷容量见设备信息。</p>
         )}
@@ -697,22 +638,7 @@ export function Hardware(view: View) {
             网络接口
           </SectionTitle>
           <MetricStrip view={view} ids={['rx', 'tx', ...measured('netErrors', 'netDiscards')]} />
-          {tcp && (
-            <details className="readout">
-              <summary>主机 TCP 连接与重传</summary>
-              <Facts
-                rows={[
-                  ['IPv4 已连接', quantity(sys.values.tcp4Connections, '条')],
-                  ['IPv6 已连接', quantity(sys.values.tcp6Connections, '条')],
-                  ['IPv4 重传', quantity(sys.values.tcp4Retransmits, '段/秒', 2)],
-                  ['IPv6 重传', quantity(sys.values.tcp6Retransmits, '段/秒', 2)],
-                ]}
-              />
-            </details>
-          )}
-          {sys.adapters?.map((a) => (
-            <Interface key={a.name} adapter={a} />
-          ))}
+          <NetworkDevices key={sys.name} sys={sys} tcp={tcp} />
           {!sys.adapters?.length && <p className="instrument-note">暂无活动物理网卡读数</p>}
         </section>
         <section

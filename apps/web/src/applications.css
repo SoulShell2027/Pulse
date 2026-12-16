@@ -191,8 +191,7 @@
 .app-toolbar,
 .app-section-header,
 .app-card-footer,
-.app-endpoint-line,
-.app-validation {
+.app-endpoint-line {
   justify-content: space-between;
   gap: 10px;
 }
@@ -594,6 +593,9 @@
 .app-editor {
   overflow-wrap: anywhere;
 }
+.app-inspector {
+  container: app-inspector / inline-size;
+}
 .app-inspector > .app-identity h2 {
   font-size: 1.2rem;
 }
@@ -627,8 +629,17 @@
   background: var(--switch);
   margin-top: 9px;
 }
-.app-endpoint .app-scope {
+.app-endpoint-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   font-size: 0.83rem;
+  color: var(--secondary);
+}
+.app-endpoint .app-scope {
+  color: var(--ink);
 }
 .app-endpoint-line {
   margin: 4px 0;
@@ -640,10 +651,18 @@
   user-select: all;
 }
 .app-validation {
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  border-top: 1px solid var(--border);
+  padding-top: 9px;
   margin-top: 10px;
   min-height: 25px;
 }
+.app-validation > :first-child {
+  color: var(--ink);
+}
 .app-validation .link {
+  margin-inline-start: auto;
   font-size: inherit;
   flex: none;
 }
@@ -652,16 +671,58 @@
   margin-top: 12px;
   line-height: 1.65;
 }
+.app-process-info {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.app-process-info > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 14px;
+}
+.app-process-info dd {
+  margin: 0;
+  text-align: end;
+  font-weight: 520;
+  font-size: 0.9rem;
+}
+.app-usage :is(th, td) {
+  height: auto;
+  padding: 9px 4px;
+}
+.app-usage th:first-child {
+  padding-left: 0;
+  text-align: start;
+  white-space: normal;
+}
+.app-usage :is(th, td):last-child {
+  padding-right: 0;
+}
+.app-usage tbody th {
+  border-top: 1px solid var(--border);
+}
 .app-facts {
   margin: 0;
   display: grid;
-  gap: 13px;
+  gap: 12px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.app-facts[data-count='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.app-facts + .app-facts,
+.activity-stats + .app-facts {
+  margin-top: 14px;
+}
 .app-facts > div {
+  display: grid;
+  grid-template-rows: 1fr auto;
   border-top: 1px solid var(--border);
   padding-top: 10px;
 }
+.app-process-info dt,
 .app-facts dt {
   font-size: 0.82rem;
   color: var(--secondary);
@@ -669,6 +730,24 @@
 .app-facts dd {
   margin: 3px 0 0;
   font-weight: 540;
+  text-wrap: balance;
+}
+@container app-inspector (min-width: 26rem) {
+  .app-facts[data-count='4'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container app-inspector (max-width: 19rem) {
+  .app-usage {
+    table-layout: auto;
+  }
+  .app-usage :is(th, td) {
+    padding-inline: 2px;
+    font-size: 0.8rem;
+  }
+  .app-process-info dd {
+    font-size: 0.84rem;
+  }
 }
 .app-edit-head {
   display: flex;

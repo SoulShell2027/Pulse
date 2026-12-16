@@ -7,27 +7,17 @@
 .instrument-heading h2 {
   min-width: 0;
 }
-/* The help button sits beside the summary, outside its disclosure target. */
-.gpu-readout {
-  position: relative;
-}
-.gpu-readout.readout > summary {
-  margin-inline-end: 44px;
-  min-height: 44px;
+.gpu-readout-source {
   display: flex;
   align-items: center;
-  padding-block: 4px;
+  gap: 4px;
+  color: var(--secondary);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
 }
-.gpu-readout > summary::after {
-  flex: none;
-}
-.gpu-readout[open] > .readout-help {
-  position: absolute;
-  inset-inline-end: 0;
-  inset-block-start: 0;
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
+.gpu-readout-alert {
+  font-size: 0.875rem;
+  color: var(--orange);
 }
 .cpu-layer .segment.switcher:has(button:nth-child(3)) {
   width: min(100%, 21rem);
@@ -37,9 +27,6 @@
 }
 .cpu-layer .segment.switcher:has(button:nth-child(4)) button {
   padding-inline: 3px;
-}
-.instrument-note.drive-warning {
-  color: var(--orange);
 }
 .clock-source {
   display: flex;
@@ -56,7 +43,8 @@
 .boot-events {
   list-style: none;
   padding: 0;
-  margin: 12px 0 0;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 .memory-slots li,
 .boot-events li {
@@ -67,12 +55,12 @@
   border-bottom: 1px solid var(--border);
 }
 .memory-slots li {
-  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 4px;
 }
-.memory-slots li > :not(:first-child) {
-  text-align: right;
+.memory-slots li > :where(:nth-child(even)) {
+  text-align: end;
 }
-.memory-slots li > :first-child,
 .memory-slots strong,
 .boot-events strong {
   color: var(--ink);
@@ -83,10 +71,6 @@
   font-size: 0.78rem;
   color: var(--muted);
   font-weight: 450;
-}
-.memory-slots small {
-  display: block;
-  margin-top: 3px;
 }
 .boot-events li {
   grid-template-columns: auto 1fr auto;
@@ -108,15 +92,6 @@
   background: var(--orange);
 }
 @media (max-width: 600px) {
-  .memory-slots li {
-    grid-template-columns: auto 1fr auto;
-  }
-  .memory-slots li > :first-child {
-    grid-column: 1/-1;
-  }
-  .memory-slots li strong:nth-child(2) {
-    text-align: left;
-  }
   .boot-events li {
     grid-template-columns: 1fr auto;
   }
@@ -126,6 +101,10 @@
   }
 }
 @media (max-width: 410px) {
+  .memory-slots li > small {
+    grid-column: 1 / -1;
+    text-align: start;
+  }
   .cpu-layer .segment button {
     padding-inline: 3px;
     font-size: 0.76rem;

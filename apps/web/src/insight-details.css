@@ -1,0 +1,88 @@
+.hour-selection {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.hour-selection button {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--link);
+  background: var(--well);
+}
+.hour-selection button:hover:not(:disabled) {
+  background: var(--switch);
+}
+.hour-selection button:disabled {
+  color: var(--muted);
+}
+.hour-selection strong {
+  color: var(--aqua);
+  font-size: clamp(1.2rem, 5.4vw, 1.9rem);
+  font-weight: 610;
+  letter-spacing: -0.035em;
+}
+.hour-selection span {
+  display: block;
+  margin-top: 4px;
+  color: var(--secondary);
+  font-size: 0.82rem;
+}
+.hour-detail .hour-bars {
+  justify-content: center;
+  height: clamp(88px, 18dvh, 144px);
+}
+.hour-detail .hour-bars button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--iris);
+}
+@media (forced-colors: active) {
+  .hour-detail .hour-bars button[aria-pressed='true'] {
+    outline: 2px solid Highlight;
+  }
+}
+
+/* An event list can be narrower than the viewport inside a dialog. */
+.incident-list {
+  container: incidents / inline-size;
+}
+.incident-list li .link {
+  min-height: 40px;
+  min-width: 44px;
+  justify-content: end;
+  white-space: nowrap;
+}
+.incident-list li {
+  padding-block: 6px;
+}
+@container incidents (max-width: 38rem) {
+  .incident-list li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 4px 10px;
+    padding-block: 10px;
+  }
+  .incident-list li small {
+    margin-left: 0;
+    text-align: left;
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  .incident-list li .link {
+    grid-area: 1 / 3 / 3 / 4;
+  }
+}
+@container incidents (max-width: 19rem) {
+  .incident-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .incident-list li small {
+    grid-row: 3;
+  }
+  .incident-list li .link {
+    grid-column: 2;
+  }
+}

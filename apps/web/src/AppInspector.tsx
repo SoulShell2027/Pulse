@@ -13,7 +13,7 @@ import {
 import { Dialog, Segment } from '@pulse/ui'
 import { AppActivity, Timeline } from './AppActivity'
 import { Help } from './Help'
-import { type Data, time, percent, memory } from './model'
+import { type Data, duration, time } from './model'
 import { AppIcon, appIcons, identifyApp, type AppIconKey } from './AppIcons'
 import {
   scopeNames,
@@ -283,6 +283,7 @@ export function AppInspector({
         p.name.toLowerCase().replace(/\.exe$/, '') === e.process.toLowerCase().replace(/\.exe$/, ''),
     )
   const owner = e.process || '未知进程'
+  const uptime = first?.started && a.now >= first.started ? (a.now - first.started) / 1000 : undefined
   return (
     <Dialog title={editing ? '自定义应用' : '应用详情'} close={close}>
       {editing ? (
@@ -385,32 +386,33 @@ export function AppInspector({
                   )}
                   {rows.map((r) => {
                     const link = address(r, e, a)
+                    const binding = socket(r.address, r.port)
                     const scheme = e.protocol,
                       check = recentCheck(r, scheme, a.checks, a.now)
                     return (
                       <div className="app-endpoint" key={r.address}>
-                        <span className="app-scope" data-scope={r.scope}>
-                          {scopeNames[r.scope]}
-                          {r.adapter ? ' · ' + r.adapter : ''}
-                        </span>
+                        <div className="app-endpoint-head">
+                          <span className="app-scope" data-scope={r.scope}>
+                            {scopeNames[r.scope]}
+                            {r.adapter ? ' · ' + r.adapter : ''}
+                          </span>
+                          <span>{protocolName(e, r, a)}</span>
+                        </div>
                         <div className="app-endpoint-line">
-                          <strong>{link ?? socket(r.address, r.port)}</strong>
+                          <strong>{link ?? binding}</strong>
                           <Launch inDialog e={e} a={a} row={r} />
                         </div>
-                        <p>
-                          绑定 {socket(r.address, r.port)} · {protocolName(e, r, a)}
-                        </p>
+                        {link && link !== binding && <p>绑定 {binding}</p>}
                         <div className="app-validation">
-                          <span>
-                            {webStatus(e, r, a)}
-                            {check && !a.stale
-                              ? (check.code && check.latencyMs != null
-                                  ? ' · ' + Math.round(check.latencyMs) + ' ms'
-                                  : '') +
-                                ' · ' +
-                                time(check.time)
-                              : ''}
-                          </span>
+                          <span>{webStatus(e, r, a)}</span>
+                          {check && !a.stale && (
+                            <>
+                              {!!check.code && check.latencyMs != null && (
+                                <span>{Math.round(check.latencyMs)} ms</span>
+                              )}
+                              <time>{time(check.time)}</time>
+                            </>
+                          )}
                           {r.check && link && scheme !== 'tcp' && a.local && (
                             <button
                               className="link"
@@ -456,26 +458,25 @@ export function AppInspector({
                       </p>
                     </Help>
                   </h3>
-                  <dl className="app-facts">
+                  <dl className="app-process-info">
                     <Pair name="进程">{owner}</Pair>
                     <Pair name="PID">{first.pid || '—'}</Pair>
                     {runtimeHint(first.process) && (
                       <Pair name="运行环境推测">{runtimeHint(first.process)}</Pair>
                     )}
                     {first.fileVersion && <Pair name="进程文件版本">{first.fileVersion}</Pair>}
-                    <Pair name="CPU 占用">{percent(first.cpu, 2)}</Pair>
-                    <Pair name="内存工作集">{first.ram == null ? '—' : memory(first.ram)}</Pair>
-                    {process && (
-                      <>
-                        <Pair name="最忙 GPU 引擎">{percent(process.gpu)}</Pair>
-                        <Pair name="专用显存">{memory(process.memory)}</Pair>
-                      </>
-                    )}
                     {first.started != null && (
                       <Pair name="启动时间">
                         {new Date(first.started).toLocaleString('zh-CN', { hour12: false })}
                       </Pair>
                     )}
+                    <Pair name="主进程已运行">
+                      {uptime == null
+                        ? '—'
+                        : uptime >= 60
+                          ? duration(uptime)
+                          : Math.floor(uptime) + ' 秒'}
+                    </Pair>
                   </dl>
                 </>
               )}
@@ -484,6 +485,7 @@ export function AppInspector({
                   mode={panel}
                   preferred={preferred}
                   rows={rows}
+                  process={process}
                   at={a.now}
                   paused={a.paused}
                   offline={a.stale}

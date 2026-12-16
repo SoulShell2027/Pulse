@@ -4,6 +4,8 @@ import {
   ArrowUpRight,
   BatteryCharging,
   CalendarClock,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Clock,
   MemoryStick,
@@ -24,10 +26,12 @@ import {
 } from './model'
 import { SectionTitle, quantity } from './Hardware'
 import { Help } from './Help'
+import { Readout } from './Readout'
 import { Trend, type View } from './Trends'
 import { Rolling } from './Rolling'
 import { Replay } from './Replay'
 import { RunReview } from './RunReview'
+import './insight-details.css'
 
 function elapsed(sec: number) {
   const n = Math.round(sec)
@@ -217,36 +221,64 @@ function stamp(t: number) {
   return new Date(t).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' }) + ' ' + time(t)
 }
 
-function Hours({ report, long }: { report: InsightsData; long: boolean }) {
+function Hours({ report: { hours }, long }: { report: InsightsData; long: boolean }) {
   const [hour, setHour] = useState<number>()
-  const last = report.hours.at(-1)
-  if (!last) return null
-  const selected = report.hours.find((h) => h.t === hour) ?? last
-  const peak = Math.max(0.001, ...report.hours.map((h) => h.wh))
+  const chosen = hours.findIndex((h) => h.t === hour)
+  const index = chosen < 0 ? hours.length - 1 : chosen
+  const selected = hours[index]
+  const peak = Math.max(0.001, ...hours.map((h) => h.wh))
   return (
-    <details className="readout">
-      <summary>
-        分时用电 · {long ? '近 24 小时 · ' : ''}
-        {report.hours.length} 个小时段
-      </summary>
-      <div className="hour-bars">
-        {report.hours.map((h) => (
-          <button
-            key={h.t}
-            onClick={() => setHour(h.t)}
-            aria-pressed={h.t === selected.t}
-            aria-label={h.date + ' ' + h.label + ' ' + energy(h.wh)}
-            title={h.date + ' ' + h.label + ' · ' + energy(h.wh)}
-          >
-            <i style={{ height: Math.max(1, (h.wh / peak) * 100) + '%' }} />
-          </button>
-        ))}
-      </div>
-      <p className="instrument-note">
-        主机时间 {selected.date} {selected.label} 所在时段 · {energy(selected.wh)} · 有效{' '}
-        {elapsed(selected.sec)}
-      </p>
-    </details>
+    <Readout
+      label="分时用电"
+      showTrigger={hours.length > 0}
+      meta={(long ? '近 24 小时 · ' : '') + hours.length + ' 个时段'}
+    >
+      {selected ? (
+        <div className="hour-detail">
+          <div className="hour-selection">
+            <button
+              type="button"
+              aria-label="上一时段"
+              disabled={index === 0}
+              onClick={() => setHour(hours[index - 1].t)}
+            >
+              <ChevronLeft size={18} />
+            </button>
+            <div>
+              <strong>{energy(selected.wh)}</strong>
+              <span aria-live="polite" aria-atomic="true">
+                主机时间 {selected.date} {selected.label} 所在时段
+              </span>
+              <span>有效采样 {elapsed(selected.sec)}</span>
+            </div>
+            <button
+              type="button"
+              aria-label="下一时段"
+              disabled={index === hours.length - 1}
+              onClick={() => setHour(hours[index + 1].t)}
+            >
+              <ChevronRight size={18} />
+            </button>
+          </div>
+          <div className="hour-bars" role="group" aria-label="按小时选择用电记录">
+            {hours.map((h) => (
+              <button
+                type="button"
+                key={h.t}
+                onClick={() => setHour(h.t)}
+                aria-pressed={h.t === selected.t}
+                aria-label={h.date + ' ' + h.label + ' ' + energy(h.wh)}
+                title={h.date + ' ' + h.label + ' · ' + energy(h.wh)}
+              >
+                <i style={{ height: Math.max(1, (h.wh / peak) * 100) + '%' }} />
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <p className="instrument-note">当前时段没有有效功耗采样。</p>
+      )}
+    </Readout>
   )
 }
 const events = {
@@ -271,6 +303,36 @@ function reason(e: Incident) {
     .join(' · ')
 }
 
+function EventRows({ rows, replay }: { rows: Incident[]; replay: (time: number) => void }) {
+  return (
+    <ol className="event-list incident-list">
+      {rows.map((e) => (
+        <li key={e.kind + e.start} data-detail-origin>
+          <span>{stamp(e.start)}</span>
+          <strong>{events[e.kind]}</strong>
+          <small>{reason(e)}</small>
+          <button
+            type="button"
+            className="link"
+            aria-haspopup="dialog"
+            aria-label={
+              e.kind === 'gap'
+                ? '回放恢复点 ' + stamp(e.end)
+                : '回放 ' + stamp(e.start) + ' ' + events[e.kind]
+            }
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true })
+              replay(e.kind === 'gap' ? e.end : e.start)
+            }}
+          >
+            {e.kind === 'gap' ? '回放恢复点' : '回放'}
+          </button>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
 function Findings({
   report,
   long,
@@ -283,12 +345,27 @@ function Findings({
   gpu?: GPU
 }) {
   const [at, open] = useState<number>()
-  const [all, toggle] = useState(false)
   const list = report.events
+  const empty = <p className="explain">{long ? '近 24 小时' : '所选时段'}的有效采样中没有记录到事件。</p>
   return (
     <section className="panel instrument">
       <SectionTitle
         icon={ClipboardList}
+        help={
+          <Help title="事件如何判定" hint="限频由驱动报告，高温和显存紧张按持续时间判定。">
+            <p>
+              <strong>功耗限频和温度限频</strong> 根据显卡驱动的实时报告记录。
+            </p>
+            <p>
+              <strong>持续高温</strong> 指 GPU 核心温度连续 30 秒达到或超过 85 °C。
+              <strong>显存紧张</strong> 指可用显存连续 10 秒不超过总量的 5%。这两项是看板提醒。
+            </p>
+            <p>
+              相邻采样间隔超过 4.6 秒时记录为<strong>采样中断</strong>
+              。缺失的指标不参与判断，每个时段最多显示最近 50 项。
+            </p>
+          </Help>
+        }
         aside={
           <span>
             {long ? '近 24 小时 · ' : ''}最近 {list.length} 项
@@ -297,40 +374,15 @@ function Findings({
       >
         事件记录
       </SectionTitle>
-      {list.length ? (
-        <ol className="event-list">
-          {list.slice(0, all ? 50 : 4).map((e) => (
-            <li key={e.kind + e.start}>
-              <span>{stamp(e.start)}</span>
-              <strong>{events[e.kind]}</strong>
-              <small>{reason(e)}</small>
-              <button
-                className="link"
-                aria-haspopup="dialog"
-                aria-label={'回放 ' + stamp(e.start) + ' ' + events[e.kind]}
-                onClick={() => open(e.kind === 'gap' ? e.end : e.start)}
-              >
-                {e.kind === 'gap' ? '回放恢复点' : '回放'}
-              </button>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <p className="explain">{long ? '近 24 小时' : '所选时段'}的有效采样中没有记录到事件。</p>
-      )}
-      {list.length > 4 && (
-        <button className="link" onClick={() => toggle(!all)}>
-          {all ? '收起' : '查看全部记录'}
-        </button>
-      )}
-      <details className="readout">
-        <summary>事件如何判定</summary>
-        <p className="instrument-note">
-          限频使用驱动报告的状态。GPU 核心达到 85 °C 持续 30 秒，或可用显存不高于 5% 持续 10
-          秒时记录。这些是看板提醒阈值。相邻采样间隔超过 4.6 秒记为中断。每个区间最多展示最近 50
-          项，缺失指标不参与判断。
-        </p>
-      </details>
+      {list.length ? <EventRows rows={list.slice(0, 4)} replay={open} /> : empty}
+      <Readout
+        label="查看全部记录"
+        title="事件记录"
+        showTrigger={list.length > 4}
+        meta={list.length + ' 项'}
+      >
+        {list.length ? <EventRows rows={list} replay={open} /> : empty}
+      </Readout>
       {at != null && <Replay data={data} gpu={gpu} initial={at} close={() => open(undefined)} />}
     </section>
   )

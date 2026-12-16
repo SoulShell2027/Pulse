@@ -17,6 +17,7 @@ export default defineConfig({
       output: {
         // Keep geometry and math separate from the lazy WebGL renderer.
         manualChunks(id) {
+          if (id.includes('/lucide-react/')) return 'icons'
           if (id.endsWith('/three/build/three.core.js')) return 'three-core'
         },
       },
