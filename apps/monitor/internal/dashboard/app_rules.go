@@ -1,0 +1,111 @@
+package dashboard
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"log"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// An operator may label a real listener. No configuration field can specify
+// an open URL, add a listener, alter the access policy or initiate a probe.
+type appIdentity struct {
+	Name     string `json:"name"`
+	Protocol string `json:"protocol"`
+}
+
+type appKey struct {
+	process string
+	address netip.Addr
+	port    int
+}
+
+type appRules map[appKey]*appIdentity
+
+func hostAppRules() appRules {
+	exe, err := os.Executable()
+	if err != nil {
+		return nil
+	}
+	rules, err := readAppRules(filepath.Join(filepath.Dir(exe), "apps.json"))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		log.Printf("Pulse: ignoring apps.json: %v", err)
+	}
+	return rules
+}
+
+func readAppRules(path string) (appRules, error) {
+	const limit = 64 << 10
+	invalid := errors.New("expected a JSON array of distinct application rules")
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > limit {
+		return nil, invalid
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > limit || !utf8.Valid(data) {
+		return nil, invalid
+	}
+	data = bytes.TrimPrefix(data, []byte{0xef, 0xbb, 0xbf})
+	var input []struct {
+		Process string `json:"process"`
+		Address string `json:"address"`
+		Port    int    `json:"port"`
+		appIdentity
+	}
+	d := json.NewDecoder(bytes.NewReader(data))
+	d.DisallowUnknownFields()
+	if d.Decode(&input) != nil || input == nil || d.Decode(new(any)) != io.EOF {
+		return nil, invalid
+	}
+	out := make(appRules, len(input))
+	for _, r := range input {
+		process := strings.ToLower(strings.TrimSpace(r.Process))
+		name := strings.TrimSpace(r.Name)
+		ip, err := netip.ParseAddr(r.Address)
+		if err != nil || ip.Zone() != "" || ip.IsMulticast() || r.Port < 1 || r.Port > 65535 ||
+			process == "" || len(process) > 255 || strings.ContainsAny(process, "/\\:*?") || strings.IndexFunc(process, unicode.IsControl) >= 0 ||
+			name == "" || utf8.RuneCountInString(name) > 48 || strings.IndexFunc(name, unicode.IsControl) >= 0 ||
+			(r.Protocol != "http" && r.Protocol != "https") {
+			return nil, invalid
+		}
+		key := appKey{process, ip.Unmap(), r.Port}
+		if out[key] != nil {
+			return nil, invalid
+		}
+		out[key] = &appIdentity{Name: name, Protocol: r.Protocol}
+	}
+	return out, nil
+}
+
+func (rules appRules) annotate(bindings []appBinding) {
+	if len(rules) == 0 {
+		return
+	}
+	for i := range bindings {
+		b := &bindings[i]
+		if b.Current || b.PID <= 4 {
+			continue
+		}
+		if ip, err := netip.ParseAddr(b.Address); err == nil {
+			b.App = rules[appKey{strings.ToLower(b.Process), ip.Unmap(), b.Port}]
+		}
+	}
+}

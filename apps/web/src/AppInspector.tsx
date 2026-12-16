@@ -21,6 +21,7 @@ import {
   addressFor,
   verifyKey,
   recentCheck,
+  hostAppFor,
   protocolFor,
   type Protocol,
   type Listener,
@@ -134,7 +135,8 @@ export function Launch({
 }
 
 function Editor({ e, save, back }: { e: Entry; save: (pref: Options) => void; back: () => void }) {
-  const original = identifyApp(e.process, e.product)
+  const rule = hostAppFor(e)
+  const original = identifyApp(e.process, e.product, rule?.name)
   const [name, setName] = useState(e.pref.name ?? '')
   const [icon, choose] = useState(e.pref.icon)
   const [protocol, setProtocol] = useState(e.pref.protocol)
@@ -170,7 +172,9 @@ function Editor({ e, save, back }: { e: Entry; save: (pref: Options) => void; ba
               setProtocol(event.target.value === 'auto' ? undefined : (event.target.value as Protocol))
             }
           >
-            <option value="auto">自动识别 · {protocolFor(e, {}).protocol.toUpperCase()}</option>
+            <option value="auto">
+              {rule ? '主机配置' : '自动识别'} · {protocolFor(e, {}).protocol.toUpperCase()}
+            </option>
             <option value="http">HTTP</option>
             <option value="https">HTTPS</option>
             <option value="tcp">TCP · 仅查看</option>
@@ -259,6 +263,7 @@ export function AppInspector({
     (x, y) => Number(y.address === preferred) - Number(x.address === preferred),
   )
   const first = rows[0]
+  const rule = hostAppFor(e)
   const process =
     first &&
     data.live.processes.find(
@@ -330,6 +335,13 @@ export function AppInspector({
               <h3>
                 <Radio size={18} /> 监听与访问
               </h3>
+              {rule && (
+                <p className="app-note">
+                  主机配置 · {rule.name} · {rule.protocol.toUpperCase()}。
+                  {(e.pref.name || e.pref.protocol) && '当前浏览器优先采用自定义设置。'}
+                  实际可达性请查看各地址的验证状态。
+                </p>
+              )}
               {rows.map((r) => {
                 const link = address(r, e, a)
                 const scheme = e.protocol,
@@ -423,7 +435,7 @@ export function AppHelp({ close }: { close: () => void }) {
         </h3>
         <p>
           读取主机上的 TCP
-          监听表和进程信息。同一进程在一个端口的多个绑定合成一张卡片，列表保留各个地址。应用名称和图标来自进程或产品名，可在详情中自定义。
+          监听表和进程信息。同一进程在一个端口的多个绑定合成一张卡片，列表保留各个地址。匹配主机配置时，采用配置中的名称和协议。你可以在详情中自定义，设置仅在当前浏览器生效。
         </p>
         <p>
           根据端口或进程推测的网页协议带有「推测」标记。已知协议时可自行修改。列表里的地址是实际绑定，打开网页时使用可用的具体地址。

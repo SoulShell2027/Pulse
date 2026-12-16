@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   addressFor,
+  appSearch,
   defaults,
   groupListeners,
+  hostAppFor,
   moveFavorite,
   outcome,
   protocolFor,
@@ -11,6 +13,7 @@ import {
   socket,
   toggleFavorite,
   verifyKey,
+  webRank,
 } from '../apps/web/src/appCatalog.ts'
 
 // Synthetic bindings only. These tests never open a connection.
@@ -197,6 +200,87 @@ test('web and TLS port hints yield to an explicit scheme, except for the active 
   assert.deepEqual(choose({ port: 443 }, 'http'), { protocol: 'http', hint: false })
   assert.deepEqual(choose({ port: 43123 }, 'https'), { protocol: 'https', hint: false })
   assert.deepEqual(choose({ current: true }, 'https'), { protocol: 'http', hint: false })
+})
+
+test('a host rule on either binding names the whole entry, preserves shortcuts and never verifies it', () => {
+  const app = { name: 'Image editor', protocol: 'https' }
+  const v4 = row({ process: 'python.exe', port: 32084 })
+  const v6 = { ...v4, target: '2001:db8::1', address: '::' }
+  const [original] = groupListeners([v4, v6])
+  const [configured] = groupListeners([{ ...v6, app }, v4])
+  assert.deepEqual(hostAppFor(configured), app)
+  assert.equal(configured.key, original.key)
+  assert.equal(configured.rows[0].app, undefined)
+  assert.deepEqual(protocolFor(configured, {}), { protocol: 'https', hint: false })
+  assert.equal(outcome(v4, 'https', {}, 1000), '未验证')
+  assert.equal(addressFor(v4, 'https', false), 'https://192.0.2.10:32084')
+  assert.deepEqual(protocolFor(configured, { protocol: 'tcp' }), { protocol: 'tcp', hint: false })
+  assert.deepEqual(protocolFor(configured, { protocol: 'http' }), { protocol: 'http', hint: false })
+  assert.equal(toggleFavorite(defaults, configured).favorites[0].key, original.key)
+  assert.equal(JSON.stringify(toggleFavorite(defaults, configured)).includes(app.name), false)
+  assert.equal(protocolFor(original, {}).protocol, 'tcp')
+  assert.equal(protocolFor(card({ app }), {}).protocol, 'https')
+  const current = groupListeners([
+    { ...v6, app },
+    { ...v4, current: true },
+  ])[0]
+  assert.equal(hostAppFor(current), undefined)
+  assert.deepEqual(protocolFor(current, { protocol: 'tcp' }), { protocol: 'http', hint: false })
+})
+
+test('ambiguous or malformed host metadata cannot enable launches', () => {
+  const bare = row({ port: 32084 })
+  const app = { name: 'Demo', protocol: 'http' }
+  const v6 = { ...bare, address: '::', target: '2001:db8::1', app }
+  for (const other of [
+    { ...app, protocol: 'file' },
+    { ...app, name: ' ' },
+    { ...app, name: 123 },
+    { ...app, protocol: 'https' },
+    { ...app, name: 'Other' },
+  ]) {
+    const [group] = groupListeners([v6, { ...bare, app: other }])
+    assert.equal(hostAppFor(group), undefined)
+    assert.equal(protocolFor(group, {}).protocol, 'tcp')
+  }
+})
+
+test('configured web entries precede port guesses without promoting TCP overrides', () => {
+  const rank = (group, options = {}) => webRank({ ...group, ...protocolFor(group, options) })
+  const rule = card({ port: 50041, app: { name: 'Editor', protocol: 'http' } })
+  assert.ok(rank(rule) < rank(card({ port: 80 })))
+  assert.ok(rank(rule, { protocol: 'tcp' }) > rank(card({ port: 80 })))
+})
+
+test('address queries match the binding or actual host and port, never the URL path or another host', () => {
+  const query = (q, overrides = {}) => {
+    const entry = card(overrides)
+    return appSearch(q)({ ...entry, name: 'Library', protocol: 'http' }, entry.rows[0])
+  }
+  for (const q of [
+    '192.0.2.10:8080',
+    '192.0.2.10:8080/path?test#tab',
+    'HTTP://192.0.2.10:8080/docs?id=abc#state',
+    '0.0.0.0:8080',
+    'https://192.0.2.10:8080/',
+    'library',
+    '8080',
+    'demo.exe',
+  ])
+    assert.equal(query(q), true, q)
+  for (const q of [
+    '192.0.2.1:8080',
+    '192.0.2.10:808',
+    'http://192.0.2.11:8080/192.0.2.10:8080',
+    'http://other.test:8080/?target=192.0.2.10:8080',
+    'http://192.0.2.10/',
+    'http://example.org@192.0.2.10:8080/',
+    'https://192.0.2.10:70000/',
+  ])
+    assert.equal(query(q), false, q)
+  assert.equal(query('https://192.0.2.10/path', { port: 443 }), true)
+  assert.equal(query('http://[2001:db8::1]:8080/', { target: '2001:db8::1', address: '::' }), true)
+  assert.equal(query('editor', { app: { name: 'Image Editor', protocol: 'https' } }), true)
 })
 
 test('verification belongs to one binding and scheme and expires at one minute', () => {

@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Pulse 4.2.3 使用说明 · Windows x64</title>
+<title>Pulse 4.2.4 使用说明 · Windows x64</title>
 <style>
 :root {
   --paper:#f2f6f5; --card:#fff; --ink:#132924; --text:#405655; --muted:#546d69;
@@ -34,6 +34,7 @@ a {color:var(--aqua);text-underline-offset:.21em;text-decoration-thickness:1px}
 a:focus-visible {outline:3px solid currentColor;outline-offset:4px;border-radius:4px}
 a:hover {text-decoration-thickness:2px}
 code,kbd {font:.94em/1.6 "Cascadia Mono",Consolas,"Microsoft YaHei UI",monospace;color:var(--ink);overflow-wrap:anywhere}
+.rule {display:block;margin:10px 0;padding:12px 16px;border-radius:12px;background:var(--paper);white-space:pre-wrap}
 kbd {padding:2px 5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;white-space:nowrap}
 svg {display:block;max-width:100%}
 .sheet {padding:var(--p); background:var(--card);border-radius:var(--r);margin-bottom:22px;
@@ -157,6 +158,9 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   .files p {padding:3px 0}
   .app-icon {color:var(--aqua);background:none;border:1px solid var(--line)}
   .callout,.small {margin-top:12px}
+  #apps {line-height:1.45}
+  #apps .intro {margin-bottom:10px}
+  .rule {padding:0;margin:5px 0;font-size:.9rem}
   .steps li+li {margin-top:10px}
   .steps li {padding-left:25px}
   .steps li::before {width:21px;height:21px;line-height:21px;border:1px solid var(--line)}
@@ -176,7 +180,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
       <circle cx="20" cy="20" r="19" fill="url(#brand)" stroke="#e2fff8" stroke-opacity=".46"/>
       <path d="M6 21h8l3-9 6 16 3-9 2 2h6" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     </svg>
-    <b>Pulse</b><span>4.2.3 · Windows 10 / 11 x64</span>
+    <b>Pulse</b><span>4.2.4 · Windows 10 / 11 x64</span>
   </div>
   <h1>使用说明</h1>
   <p>查看硬件状态，找到运行中的应用，估算任务耗电量。</p>
@@ -264,7 +268,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
 <div class="sheet">
 <section id="apps">
   <h2><span>03</span>应用与服务</h2>
-  <p class="intro">想重新打开某个网页程序，却忘了地址？切到「应用」，先搜索应用名、进程名或端口。Pulse 从这台电脑的 TCP 监听表查找正在等待连接的程序。没有监听 TCP 的软件、仅使用 UDP 的服务和其他电脑上的程序不会列在这里。</p>
+  <p class="intro">忘了网页程序的地址？切到「应用」，搜索应用名、进程名或端口。Pulse 只列出被监测电脑上正在监听 TCP 的程序。仅使用 UDP 的服务和其他电脑上的应用不会列在这里。</p>
   <div class="split">
     <ol class="steps">
       <li><strong>找入口。</strong>点「Web」筛选可能提供网页的应用，或点概况中的监听范围。点排序图标，按网页优先、名称、端口、CPU 或内存排列。</li>
@@ -288,9 +292,9 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   </div>
   <h3>手机能打开这个应用吗？</h3>
   <dl class="scope">
-    <div><dt>仅本机</dt><dd>只接受被监测电脑自身的连接。手机上看到「仅主机可用」时，请回到这台电脑打开。</dd></div>
+    <div><dt>仅本机</dt><dd>看到「仅主机可用」时，请在被监测电脑上打开应用。</dd></div>
     <div><dt>指定网卡</dt><dd>服务绑定了特定的网络地址。请确认当前设备能访问该地址。</dd></div>
-    <div><dt>全部网卡</dt><dd>服务在相应的 IPv4 或 IPv6 地址范围内通配监听。实际访问仍受应用设置、路由和防火墙限制。</dd></div>
+    <div><dt>全部网卡</dt><dd>应用监听所有网卡。能否访问仍取决于协议、路由、防火墙和应用配置。</dd></div>
   </dl>
   <h3>怎样确认它是不是网页？</h3>
   <p>「推测」表示 Pulse 根据端口或进程名猜测 HTTP 或 HTTPS。「TCP · 仅查看」只显示连接信息。已知网页协议时，可在应用详情点铅笔，选择访问协议后保存。Pulse 当前连接的协议由看板决定。</p>
@@ -299,6 +303,11 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   <h3>收藏、改名和查看资源</h3>
   <p>点星标可固定到「常用应用」。有多个收藏时，在详情点上下箭头调整顺序。停止监听的收藏仍可在卡片视图中找到。点铅笔可以改显示名、换图标或恢复默认，最后点「保存」。</p>
   <p>详情中的「关联进程」显示 PID、CPU 占用和内存工作集，匹配到显卡进程时还可查看引擎与显存。多个端口可能共用同一个进程，统计时请勿重复相加。</p>
+  <h3>让多个浏览器共用应用名和协议</h3>
+  <p>在主机运行的 <code>Pulse.exe</code> 旁添加可选的 <code>apps.json</code>。所有访问该主机的浏览器都能看到匹配结果，当前浏览器保存的偏好优先。</p>
+  <code class="rule">[{"process":"python.exe","port":8091,"address":"192.168.1.20","name":"工作台","protocol":"http"}]</code>
+  <p>按「应用」列表填写进程文件名、端口和实际监听 IP，三项须同时匹配。五个字段都必填，协议限小写 <code>http</code> 或 <code>https</code>。规则只标注已有监听，不创建监听或探测端口。</p>
+  <p>保存后重启看板。启动时无文件则沿用自动识别，任一规则有误则跳过整个文件。服务升级保留原文件。路径和格式限制见 <code>README.txt</code>。</p>
 </section>
 </div>
 <div class="sheet">
@@ -378,7 +387,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   </dl>
 </section>
 </div>
-<footer><span>Pulse 4.2.3 · 离线使用说明　按 <kbd>Ctrl</kbd> + <kbd>P</kbd> 打印或另存为 PDF</span><a href="#top">回到开头 ↑</a></footer>
+<footer><span>Pulse 4.2.4 · 离线使用说明　按 <kbd>Ctrl</kbd> + <kbd>P</kbd> 打印或另存为 PDF</span><a href="#top">回到开头 ↑</a></footer>
 </main>
 </body>
 </html>

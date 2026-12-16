@@ -22,9 +22,10 @@ type appSource interface {
 
 type appBinding struct {
 	applications.Listener
-	Target  string `json:"target,omitempty"`
-	Current bool   `json:"current,omitempty"`
-	Check   string `json:"check,omitempty"`
+	App     *appIdentity `json:"app,omitempty"`
+	Target  string       `json:"target,omitempty"`
+	Current bool         `json:"current,omitempty"`
+	Check   string       `json:"check,omitempty"`
 }
 type appList struct {
 	Time      int64        `json:"time"`
@@ -112,7 +113,7 @@ func checkBinding(ctx context.Context, b appBinding, scheme string) webCheck {
 	return result
 }
 
-func appRoutes(mux *http.ServeMux, access Access, source appSource) {
+func appRoutes(mux *http.ServeMux, access Access, source appSource, rules appRules) {
 	mux.HandleFunc("GET /api/apps", func(w http.ResponseWriter, r *http.Request) {
 		sample, err := source.Snapshot()
 		if err != nil {
@@ -120,7 +121,9 @@ func appRoutes(mux *http.ServeMux, access Access, source appSource) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(appView(r, access, sample))
+		view := appView(r, access, sample)
+		rules.annotate(view.Listeners)
+		json.NewEncoder(w).Encode(view)
 	})
 	// At most one manual check at a time. Re-read the OS listener table to
 	// prevent a stored shortcut from selecting a new owner after a restart.

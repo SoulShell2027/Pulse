@@ -2,6 +2,7 @@ import type { AppIconKey } from './AppIcons'
 
 export type Scope = 'all' | 'interface' | 'loopback'
 export type Protocol = 'http' | 'https' | 'tcp'
+export type HostApp = { name: string; protocol: 'http' | 'https' }
 export type Listener = {
   address: string
   port: number
@@ -16,6 +17,7 @@ export type Listener = {
   target?: string
   current?: boolean
   check?: string
+  app?: HostApp
 }
 export type AppSample = { time: number; local: boolean; partial: boolean; listeners: Listener[] }
 export type Options = { name?: string; icon?: AppIconKey; protocol?: Protocol }
@@ -135,17 +137,83 @@ const webPorts = new Set([
   9090, 11434,
 ])
 const tlsPorts = new Set([443, 8443, 9443])
+// A host rule can be attached to just one binding of a dual-stack process.
+// Never turn the dashboard itself into another app, or pick an ambiguous rule.
+export function hostAppFor(group: Group): HostApp | undefined {
+  let rule: HostApp | undefined
+  for (const { current, app } of group.rows) {
+    if (current) return
+    if (!app) continue
+    if (typeof app.name !== 'string' || !app.name.trim() || !['http', 'https'].includes(app.protocol))
+      return
+    if (rule && (rule.name !== app.name || rule.protocol !== app.protocol)) return
+    rule = app
+  }
+  return rule
+}
+
 export function protocolFor(group: Group, pref: Options): { protocol: Protocol; hint: boolean } {
   if (group.rows.some((r) => r.current)) return { protocol: 'http', hint: false }
   if (pref.protocol) return { protocol: pref.protocol, hint: false }
+  const app = hostAppFor(group)
+  if (app) return { protocol: app.protocol, hint: false }
   if (tlsPorts.has(group.port)) return { protocol: 'https', hint: true }
   if (webPorts.has(group.port) || /^pulse(\.exe)?$/i.test(group.process))
     return { protocol: 'http', hint: true }
   return { protocol: 'tcp', hint: false }
 }
 
+export function webRank(entry: Group & { protocol: Protocol; hint: boolean }) {
+  if (entry.protocol === 'tcp') return 3
+  if (entry.rows.some((r) => r.current)) return 2
+  return entry.hint ? 1 : 0
+}
+
 export function socket(host: string, port: number) {
   return (host.includes(':') ? '[' + host + ']' : host) + ':' + port
+}
+
+// Parse the query once per render. Match the complete socket, never just its
+// port. Paths, tokens and fragments stay out of both the results and launches.
+export function appSearch(query: string) {
+  const term = query.trim().toLowerCase()
+  const web = /^https?:\/\//.test(term)
+  let endpoint: string | undefined
+  if (web || /^(?:\[[^\]]+\]|[^:/?#\s]+):\d+(?:[/?#]|$)/.test(term)) {
+    try {
+      const url = new URL(web ? term : 'http://' + term)
+      if (url.username || url.password) return () => false
+      endpoint = url.hostname + ':' + (url.port || (url.protocol === 'https:' ? '443' : '80'))
+    } catch {
+      return () => false
+    }
+  }
+  return (e: Group & { name: string; protocol: Protocol }, r?: Listener) => {
+    if (!term) return true
+    if (endpoint)
+      return (
+        !!r &&
+        [r.address, r.target].some((host) => host && socket(host.toLowerCase(), r.port) === endpoint)
+      )
+    return [
+      e.name,
+      hostAppFor(e)?.name,
+      e.process,
+      e.product,
+      e.port,
+      e.protocol,
+      r?.pid,
+      r?.address,
+      r?.target,
+      r?.adapter,
+      r && scopeNames[r.scope],
+      r && socket(r.address, r.port),
+      r?.target && socket(r.target, r.port),
+    ]
+      .join(' ')
+      .toLowerCase()
+      .includes(term)
+  }
 }
 
 // Targets come only from the server's socket context. No hostname, protocol,

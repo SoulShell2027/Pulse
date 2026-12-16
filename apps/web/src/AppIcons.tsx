@@ -399,7 +399,12 @@ function clean(text: string) {
     .replace(/\s+/g, ' ')
     .trim()
 }
-export function identifyApp(process: string, product = ''): AppIdentity {
+export function identifyApp(process: string, product = '', configuredName?: string): AppIdentity {
+  if (configuredName) {
+    const alias = clean(configuredName).toLowerCase()
+    const icon = byProduct.get(alias)?.icon ?? byProcess.get(alias)?.icon ?? 'web'
+    return { name: configuredName, icon }
+  }
   const file = clean(process)
     .replace(/^"|"$/g, '')
     .split(/[\\/]/)

@@ -68,7 +68,7 @@ func TestSelectedLocalWebCheck(t *testing.T) {
 	f := &sampleApps{applications.Sample{Listeners: []applications.Listener{{PID: 431, Port: server.Listener.Addr().(*net.TCPAddr).Port, Started: 30, Address: "127.0.0.1"}}}}
 	access, _ := NewAccess("192.168.1.0/24")
 	mux := http.NewServeMux()
-	appRoutes(mux, access, f)
+	appRoutes(mux, access, f, nil)
 	req := appRequest("127.0.0.1", "127.0.0.1", "/api/apps")
 	result := httptest.NewRecorder()
 	mux.ServeHTTP(result, req)

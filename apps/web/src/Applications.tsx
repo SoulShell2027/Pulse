@@ -31,7 +31,9 @@ import {
   type Entry,
 } from './AppInspector'
 import {
+  appSearch,
   groupListeners,
+  hostAppFor,
   toggleFavorite,
   moveFavorite,
   readSettings,
@@ -39,8 +41,8 @@ import {
   orderNames,
   protocolFor,
   scopeNames,
-  socket,
   verifyKey,
+  webRank,
   type Scope,
   type AppSample,
   type Favorite,
@@ -102,9 +104,9 @@ function useInventory(paused: boolean) {
 }
 
 function makeEntry(f: Favorite, rows: Listener[], settings: Settings): Entry {
-  const base = identifyApp(f.process, f.product)
   const pref = settings.options[f.key] ?? {}
   const group = { ...f, rows }
+  const base = identifyApp(f.process, f.product, hostAppFor(group)?.name)
   return {
     ...group,
     ...protocolFor(group, pref),
@@ -491,28 +493,11 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
   const selectedEntry =
     selected && (active.get(selected.entry.key) ?? makeEntry(selected.entry, [], settings))
   const term = query.trim().toLowerCase()
+  const matchesSearch = appSearch(term)
   const matches = (e: Entry, r?: Listener) => {
     if ((filter === 'stars' && e.rank < 0) || (filter === 'web' && e.protocol === 'tcp')) return false
     if (filter !== 'any' && filter !== 'web' && filter !== 'stars' && filter !== r?.scope) return false
-    return (
-      !term ||
-      [
-        e.name,
-        e.process,
-        e.product,
-        e.port,
-        e.protocol,
-        r?.pid,
-        r?.address,
-        r?.target,
-        r?.adapter,
-        r && scopeNames[r.scope],
-        r && socket(r.address, r.port),
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(term)
-    )
+    return matchesSearch(e, r)
   }
   const visible = (e: Entry) => {
     if (!e.rows.length) return matches(e) ? [e] : []
@@ -520,8 +505,10 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
     return rows.length ? [{ ...e, rows }] : []
   }
   const sort = (x: Entry, y: Entry) => {
-    const rank = (e: Entry) => (e.protocol === 'tcp' ? 2 : e.rows.some((r) => r.current) ? 1 : 0)
-    if (order === 'web' && rank(x) !== rank(y)) return rank(x) - rank(y)
+    if (order === 'web') {
+      const delta = webRank(x) - webRank(y)
+      if (delta) return delta
+    }
     if (order === 'ram' || order === 'cpu') {
       const delta = (y.rows[0]?.[order] ?? -1) - (x.rows[0]?.[order] ?? -1)
       if (delta) return delta
@@ -595,7 +582,7 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
             <input
               type="search"
               aria-label="搜索应用、端口或进程"
-              placeholder="搜索应用、端口或进程"
+              placeholder="搜索应用、地址或端口"
               value={query}
               onChange={(e) => {
                 search(e.target.value)
