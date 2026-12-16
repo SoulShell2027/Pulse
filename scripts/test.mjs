@@ -9,6 +9,7 @@ run(process.execPath, [
   'scripts/app-catalog.test.mjs',
   'scripts/device-config.test.mjs',
   'scripts/device-readings.test.mjs',
+  'scripts/dmg.test.mjs',
   'scripts/history-compare.test.mjs',
   'scripts/sensor-display.test.mjs',
   'scripts/tower.test.mjs',

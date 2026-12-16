@@ -1,5 +1,6 @@
 import { crc32, deflateSync } from 'node:zlib'
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 function u32(x) {
   const b = Buffer.alloc(4)
   b.writeUInt32BE(x)
@@ -55,6 +56,18 @@ function png(size) {
     chunk('IDAT', deflateSync(raw)),
     chunk('IEND', Buffer.alloc(0)),
   ])
+}
+// Use the same Pulse artwork for the Windows resource and macOS iconutil.
+export function iconset(dir) {
+  mkdirSync(dir)
+  const cache = new Map()
+  for (const size of [16, 32, 128, 256, 512]) {
+    for (const scale of [1, 2]) {
+      const px = size * scale
+      if (!cache.has(px)) cache.set(px, png(px))
+      writeFileSync(join(dir, `icon_${size}x${size}${scale === 2 ? '@2x' : ''}.png`), cache.get(px))
+    }
+  }
 }
 export function icon(file) {
   const sizes = [16, 24, 32, 48, 64, 128, 256]

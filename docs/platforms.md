@@ -4,13 +4,13 @@
 
 ## 选择发布包
 
-所有包均以 `Pulse-7.0.0-organic-` 开头。下载或复制后先用同名 `.sha256` 文件核对压缩包，解压后按包内说明启动。
+下载或复制后先用同名 `.sha256` 文件核对完整性。DMG 的文件名前缀是 `Pulse-7.0.0-`，ZIP 和 tar.gz 的前缀是 `Pulse-7.0.0-organic-`。
 
 | 目标 | 文件名后缀 | 启动和说明 |
 | --- | --- | --- |
 | Windows x64 | `windows-x64.zip` 或 `windows-x64-enhanced.zip` | 双击 `Pulse.exe`。增强包另带 PawnIO 安装材料，按包内《使用说明》决定是否启用。 |
-| Apple 芯片 Mac | `darwin-arm64.tar.gz` | `./pulse` 或 `Start.command`，见 [Mac 使用说明](macos.md) |
-| Intel Mac | `darwin-amd64.tar.gz` | 同上，可用读数取决于机型 |
+| Apple 芯片 Mac | `Apple-Silicon.dmg` 或 `darwin-arm64.tar.gz` | 首选 DMG，拖入「应用程序」。命令行版使用 `./pulse` 或 `Start.command`，见 [Mac 使用说明](macos.md) |
+| Intel Mac | `Intel.dmg` 或 `darwin-amd64.tar.gz` | 同上，可用读数取决于机型 |
 | Linux x86-64 | `linux-amd64.tar.gz` | `./pulse -no-open`，见 [Linux 使用说明](linux.md) |
 | Linux ARM64 | `linux-arm64.tar.gz` | 同上 |
 
@@ -33,7 +33,28 @@
 
 ## 开发和复测
 
-使用仓库声明的 Node、pnpm 和 Go 版本。在根目录执行 `pnpm install --frozen-lockfile`、`pnpm test`、`pnpm package`。Windows 还需要原传感器和资源构建工具。在 Windows 执行 `pnpm package:all` 生成全部六个包，在 macOS 或 Linux 执行该命令生成四个 Unix 包。产物位于 `dist/`。
+使用仓库声明的 Node、pnpm 和 Go 版本。在根目录执行 `pnpm install --frozen-lockfile`、`pnpm test`，再按需运行下表中的命令。Windows 完整构建还需要原传感器和资源构建工具。产物和各自的 SHA-256 文件位于 `dist/`。
+
+| 命令 | Windows | macOS | Linux |
+| --- | --- | --- | --- |
+| `pnpm package` | 标准和增强两个 ZIP | 当前架构的 tar.gz 和 DMG | 当前架构的 tar.gz |
+| `pnpm package:dmg` | 指定 Mac 后生成两份 Mac tar.gz 和两份 DMG | 两份 Mac tar.gz 和两份 DMG | 同 Windows |
+| `pnpm package:all` | 两个 ZIP、四个 tar.gz，指定 Mac 后再生成两份 DMG | 四个 tar.gz 和两份 DMG | 四个 tar.gz，指定 Mac 后再生成两份 DMG |
+
+### 指定 Mac 构建镜像
+
+Mac 需要 Command Line Tools 和系统自带的磁盘映像工具。在 Mac 上直接运行命令即可。Windows 或 Linux 可指定 SSH 主机别名或 `用户@主机`。先核对主机密钥，确保当前账户能通过 SSH 和 SCP 以非交互方式连接。自定义端口及密钥路径可使用本机 SSH 配置中的别名。不要把密码或密钥写进项目。
+
+例如，在 Windows PowerShell 中将 `mac-builder` 替换为自己的 SSH 主机别名，执行以下命令。
+
+```powershell
+$env:PULSE_DMG_HOST = 'mac-builder'
+pnpm package:all
+```
+
+在 Linux 上可用 `PULSE_DMG_HOST=mac-builder pnpm package:dmg`。没有指定 Mac 时，Windows 和 Linux 的全量命令会提示跳过 DMG，单独请求 DMG 则会报错。已指定主机但连接、编译或校验失败时，命令会返回失败。旧文件可能仍在 `dist/` 中，发布时请核对本次命令成功后输出的 `Ready` 清单。
+
+远程方式只发送新生成的 Mac 命令行包、校验文件、图标和制作镜像所需的源码与说明。Mac 在临时目录中编译启动器并完成临时签名。脚本只读挂载镜像，核对架构、版本、签名、命令行文件和安装入口，卸载后取回成品并复核 SHA-256。不会安装 Pulse 或写入 Mac 桌面。构建结束时清理临时目录。
 
 在 `apps/monitor` 运行 `go vet ./...` 和 `go test -count=1 ./...`。另可将 `PULSE_TEST_PEER` 设为本机测试实例的回环地址和端口，`PULSE_TEST_PLATFORM` 设为对端报告的 `windows`、`darwin` 或 `linux`，执行 `go test -count=1 -run TestLocalPlatformPeer -v ./internal/dashboard` 验证真实设备解码。该测试不写设备配置。
 
@@ -54,3 +75,7 @@ Mac 临时管理员采样约一分钟。一次回放中的 CPU 为 0.226 W、GPU
 Windows、Linux、macOS 三个 7.0 看板的设备客户端在六个方向上都成功读取对端快照。Windows 和 Linux 使用回环连接，与 Mac 之间使用临时 SSH 端口转发。Mac 的临时设备列表读取了两台 6.1 Windows 服务，Linux 也读取了旧版主机。未对外新增监听端口。用户登录自启脚本仅做静态检查，未安装验证。
 
 在三端正式打包产物上以桌面宽度和 375 像素宽度逐页打开七个页面，未发现页面级横向溢出或脚本异常。复查 Mac 的无线网卡详情和整机沉浸模式，确认统一内存视图不出现塔式机箱控件。六个压缩包的 SHA-256 与包内清单校验均通过。
+
+### DMG 打包验证
+
+在 Windows x64 通过 SSH 调用 Mac mini M4，分别运行了 `pnpm package:dmg` 和 `pnpm package:all`。后者产出八个包，均通过 SHA-256 校验。两份镜像都在 Mac 上完成了只读挂载检查，覆盖启动器与采集程序的架构、应用版本、临时签名、中文说明、应用程序目录链接及命令行工具清单。未安装菜单栏应用，也未在 Intel Mac 上试运行。

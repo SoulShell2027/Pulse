@@ -17,6 +17,7 @@
     "build": "node scripts/build.mjs",
     "start": "node scripts/start.mjs",
     "package:all": "node scripts/build.mjs --zip --enhanced --all",
+    "package:dmg": "node scripts/build.mjs --zip --dmg-only",
     "package": "node scripts/build.mjs --zip --enhanced",
     "package:standard": "node scripts/build.mjs --zip"
   },

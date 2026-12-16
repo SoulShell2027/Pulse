@@ -287,11 +287,13 @@ Invoke-RestMethod -Uri http://127.0.0.1:9610/api/health
 | apps/web | React 应用、三维场景、仪表板、应用、进程、历史页、数据轮询和重连 |
 | packages/ui | 图表、分段选择器、弹窗、菜单与进度条 |
 | deploy | 便携版说明、安装和卸载入口 |
-| scripts | 开发、构建、Windows 图标资源、ZIP 与 tar.gz 打包 |
+| scripts | 开发、构建、图标资源、ZIP、tar.gz 与 DMG 打包 |
 
 ### 开发与构建
 
-macOS 和 Linux 可直接运行下列命令。使用 Node.js 24、pnpm 11 和 Go 1.25 或更高版本。Unix 下 `pnpm build` 生成 `dist/pulse`，`pnpm package` 生成当前平台的 tar.gz 和校验值。Windows 的 `pnpm package:all` 一次生成所有平台的六个压缩包。在 Unix 上该命令生成四个 Unix 包。
+使用 Node.js 24、pnpm 11 和 Go 1.25 或更高版本。macOS 和 Linux 下 `pnpm build` 生成 `dist/pulse`，`pnpm package` 生成当前平台的 tar.gz 和校验值，macOS 还会生成当前架构的 DMG。
+
+用 `pnpm package:dmg` 构建 Apple 芯片版和 Intel 版两份 DMG。Mac 可直接构建，Windows 和 Linux 通过环境变量 `PULSE_DMG_HOST` 指定受信任的 Mac SSH 主机。配置后在 Windows 上执行 `pnpm package:all` 会生成两个 ZIP、四个 tar.gz 和两个 DMG。未指定 Mac 时仍可构建原六个包。详见[发布命令与验证范围](docs/platforms.md#开发和复测)。
 
 以下传感器 SDK、图标和双 ZIP 步骤仅用于 Windows。
 

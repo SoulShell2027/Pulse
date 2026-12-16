@@ -8,9 +8,9 @@ const read = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n')
 const targetList = ['linux-amd64', 'linux-arm64', 'darwin-arm64', 'darwin-amd64']
 const native = process.platform + '-' + (process.arch === 'x64' ? 'amd64' : process.arch)
 
-export function buildUnix({ all, archive }) {
+export function buildUnix({ all, archive, targets = all ? targetList : [native] }) {
   const dist = root + 'dist/'
-  for (const target of all ? targetList : [native]) {
+  for (const target of targets) {
     if (!targetList.includes(target)) throw Error('Unsupported target ' + target)
     const [GOOS, GOARCH] = target.split('-')
     const label = 'Pulse-' + version + '-' + edition + '-' + target
