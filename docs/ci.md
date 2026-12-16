@@ -35,10 +35,10 @@ pnpm ci:all
 | 原生目标 | 验收的发布文件 |
 | --- | --- |
 | Windows x64 | 标准 ZIP、增强 ZIP |
-| macOS arm64 | Apple 芯片版 tar.gz、DMG |
-| macOS amd64 | Intel 版 tar.gz、DMG |
-| Linux amd64 | x64 tar.gz |
-| Linux arm64 | ARM64 tar.gz |
+| macOS ARM64 | Apple 芯片版 tar.gz、DMG |
+| macOS x64 | Intel 版 tar.gz、DMG |
+| Linux x64 | `linux-amd64.tar.gz` |
+| Linux ARM64 | `linux-arm64.tar.gz` |
 
 各任务独立执行并核对实际架构。任一任务失败不会取消其余平台的验证。推送和手动运行时，每个成功的任务将对应的包与 SHA-256 保存为工作流产物，保留 7 天。拉取请求只做验证。工作流不发布 Release、不部署服务。可用环境和额度以 [GitHub 托管运行器说明](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) 为准。
 
@@ -54,10 +54,10 @@ pnpm ci:all
 
 用同一份 Git 暂存区快照执行了 `pnpm ci:all --staged`。三个环境的 Go 静态检查、Go 测试、发布包校验和看板启动检查均通过。
 
-| 环境 | Node 测试 | 已验证的包 | 用时 |
+| 环境 | Node.js 测试 | 已验证的包 | 用时 |
 | --- | --- | --- | --- |
 | Windows x64 | 63 项通过，跳过 Unix 执行权限用例 | 标准和增强 ZIP | 40 秒 |
-| Ubuntu x86-64，WSL2 | 64 项通过 | Linux tar.gz | 103 秒 |
-| Mac mini M4，arm64 | 64 项通过 | Mac tar.gz 和 DMG | 25 秒 |
+| Ubuntu x64，WSL 2 | 64 项通过 | Linux tar.gz | 103 秒 |
+| Mac mini（M4），ARM64 | 64 项通过 | macOS tar.gz 和 DMG | 25 秒 |
 
-本轮还验证了 Windows 中文文件名解压、缺少内置 TypeScript 支持的 Linux Node 环境，以及 Go 许可证未放在 GOROOT 中的打包环境。工作流通过 actionlint 静态检查。当前仓库尚未连接远端，没有云端运行记录，Intel Mac 和 Linux ARM64 尚待原生验证。
+本轮还验证了 Windows 中文文件名解压、缺少内置 TypeScript 支持的 Linux Node.js 环境，以及 Go 许可证未放在 GOROOT 中的打包环境。工作流通过 actionlint 静态检查。当前仓库尚未连接远端，没有云端运行记录，Intel Mac 和 Linux ARM64 尚待原生验证。

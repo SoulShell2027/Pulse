@@ -1,12 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {
-  machineFor,
-  macFamily,
-  sceneSpec,
-  sceneActivity,
-  parts,
-} from '../apps/web/src/scene/scenePlan.ts'
+import { macFamily } from '../apps/web/src/hostNames.ts'
+import { chipInscription, gpuInscription } from '../apps/web/src/scene/inscriptions.ts'
+import { machineFor, sceneSpec, sceneActivity, parts } from '../apps/web/src/scene/scenePlan.ts'
 
 const mac = {
   platform: 'darwin',
@@ -22,7 +18,23 @@ const linux = { platform: 'linux', cpu: 'EPYC', values: {} }
 const discrete = { index: 1, name: 'H100', values: { gpu: 75 } }
 const keys = (spec) => parts(spec).map(([key]) => key)
 
-test('Apple Silicon exposes chip and machine independently of the current load', () => {
+test('3D inscriptions preserve the spelling of chip tiers and graphics models', () => {
+  for (const tier of ['Pro', 'Max', 'Ultra']) {
+    assert.deepEqual(chipInscription(true, 'Apple M3 ' + tier.toUpperCase()), ['M3', tier])
+  }
+  assert.deepEqual(chipInscription(true, 'Apple M4'), ['M4', 'S I L I C O N'])
+  assert.deepEqual(chipInscription(false, 'M4'), ['Pulse', 'C O M P U T E'])
+  assert.equal(gpuInscription('NVIDIA GeForce RTX 5070 Ti'), 'RTX 5070 Ti')
+  assert.equal(gpuInscription('NVIDIA GeForce RTX 4070 TI SUPER'), 'RTX 4070 Ti SUPER')
+  assert.equal(gpuInscription('NVIDIA RTX PRO 6000 Blackwell Workstation Edition'), 'RTX PRO 6000')
+  assert.equal(gpuInscription('Intel(R) Arc(TM) A770 Graphics'), 'Arc A770')
+  assert.equal(gpuInscription('Intel® Arc™ Pro B60'), 'Arc Pro B60')
+  assert.equal(gpuInscription('AMD Radeon RX 7900 XTX'), 'RX 7900 XTX')
+  assert.equal(gpuInscription('MiXeD Unknown'), 'MiXeD Unknown')
+  assert.equal(gpuInscription(''), 'GPU')
+})
+
+test('Apple silicon exposes chip and machine independently of the current load', () => {
   const chip = sceneSpec(mac, [gpu], gpu, false)
   assert.equal(chip.kind, 'chip')
   assert.deepEqual(keys(chip), ['all', 'cpu', 'gpu', 'ane', 'memory'])
@@ -51,6 +63,7 @@ test('Mac family requires the full model identifier and a known enclosure', () =
     assert.equal(machineFor({ ...mac, model }, 1), kind, model)
   }
   assert.equal(macFamily('Mac16,12'), 'MacBook Air')
+  assert.equal(macFamily('MacBookPro15,1'), 'MacBook Pro')
   const intel = sceneSpec(
     { ...mac, unifiedMemory: false, architecture: 'amd64', cpu: 'Intel', model: 'MacBookPro15,1' },
     [],

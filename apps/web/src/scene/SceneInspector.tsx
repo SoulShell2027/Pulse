@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { fmt, quantity, percent, shortName, type GPU, type Sys } from '../model'
 import { parts, type SceneSpec } from './scenePlan'
+import { macFamily } from '../hostNames'
 
 export function sceneTitle(spec: SceneSpec) {
   switch (spec.kind) {
@@ -9,7 +10,7 @@ export function sceneTitle(spec: SceneSpec) {
     case 'studio':
       return 'Mac Studio'
     case 'notebook':
-      return 'MacBook'
+      return macFamily(spec.model) || 'MacBook'
     case 'chip':
       return spec.apple && spec.gpu ? '芯片 / GPU' : spec.virtual ? '计算资源' : '芯片'
     case 'virtual':

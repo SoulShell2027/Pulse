@@ -1,14 +1,6 @@
 import { Activity, ChevronRight, CircuitBoard, Cpu } from 'lucide-react'
-import {
-  type GPU,
-  type Metric,
-  type Sys,
-  duration,
-  hostModel,
-  metrics,
-  shortName,
-  quantity,
-} from './model'
+import { type GPU, type Metric, type Sys, duration, metrics, shortName, quantity } from './model'
+import { hostModel, systemLabel } from './hostNames'
 import { Trend, type View } from './Trends'
 import { Readout } from './Readout'
 import { Help } from './Help'
@@ -57,7 +49,7 @@ export function HostPlatform({ sys }: { sys: Sys }) {
     ([id]) => id in sources && (mac || !['ane', 'thermal'].includes(id)),
   )
   const access = available.filter(([, s]) => s === 'permission').length
-  const title = [mac ? 'macOS' : 'Linux', sys.architecture, sys.container].filter(Boolean).join(' · ')
+  const title = [systemLabel(sys), sys.container].filter(Boolean).join(' · ')
   const p = sys.values.pCores ?? sys.cores?.filter((c) => c.class === 'P').length
   const e = sys.values.eCores ?? sys.cores?.filter((c) => c.class === 'E').length
   return (
@@ -66,7 +58,7 @@ export function HostPlatform({ sys }: { sys: Sys }) {
         <div className="instrument-heading">
           <h2>
             <Cpu size={21} />
-            {hostModel(sys)}
+            {hostModel(sys) || sys.name}
           </h2>
           <Help title="本机采集" hint="查看系统提供的读数与权限。">
             <p>画面来自被监测主机。缺测的指标会保留为空，零值表示系统实际报告为零。</p>

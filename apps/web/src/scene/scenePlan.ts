@@ -1,3 +1,4 @@
+import { macFamily } from '../hostNames.ts'
 import type { GPU, Sys } from '../model'
 
 export type Machine = 'mini' | 'studio' | 'notebook' | 'tower' | 'rack' | 'virtual' | 'generic'
@@ -25,23 +26,6 @@ export type Activity = {
   disk?: number
   network?: number
   gpus?: (number | undefined)[]
-}
-
-// Match complete identifiers. An SoC brand alone does not identify an enclosure.
-export function macFamily(model = '') {
-  const id = model.trim().replaceAll(' ', '')
-  if (/^Macmini(?:\d+,\d+)?$|^Mac(?:14,(?:3|12)|16,1[01]|17,16|18,5)$/i.test(id)) return 'Mac mini'
-  if (/^MacStudio(?:\d+,\d+)?$|^Mac(?:13,[12]|14,1[34]|15,14|16,9|17,1[45])$/i.test(id))
-    return 'Mac Studio'
-  if (/^MacBookAir(?:\d+,\d+)?$|^Mac(?:14,(?:2|15)|15,1[23]|16,1[23]|17,[34])$/i.test(id))
-    return 'MacBook Air'
-  if (
-    /^MacBookPro(?:\d+,\d+)?$|^Mac(?:14,(?:[5679]|10)|15,(?:3|[6-9]|1[01])|16,[15678]|17,(?:2|[6-9]|1[0-3])|18,1)$/i.test(
-      id,
-    )
-  )
-    return 'MacBook Pro'
-  if (/^MacBook(?:\d+,\d+)?$/i.test(id)) return 'MacBook'
 }
 
 export function machineFor(sys: Sys, count: number, unified = !!sys.unifiedMemory): Machine {

@@ -15,7 +15,8 @@ import {
 import { sceneActivity, sceneSpec, machineFor, parts, type SceneSpec } from './scenePlan'
 import { SceneInspector, sceneTitle } from './SceneInspector'
 import { SystemScene } from './SystemScene'
-import { metrics, value, time, hostModel, shortName, type Metric } from '../model'
+import { metrics, value, time, shortName, type Metric } from '../model'
+import { hostModel, platformName } from '../hostNames'
 import { GpuArt } from '../GpuArt'
 import type { View } from '../Trends'
 import { Rolling } from '../Rolling'
@@ -342,18 +343,16 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
               ? '采样快照 · 非实时'
               : card
                 ? 'GPU ' + gpu?.index
-                : sys.platform === 'darwin'
-                  ? 'macOS'
-                  : sys.platform === 'linux'
-                    ? 'Linux'
-                    : '整机'}
+                : windows
+                  ? '整机'
+                  : platformName(sys.platform) || '整机'}
           </span>
           <strong>
             {!card ? (
               windows ? (
                 sys.name
               ) : (
-                spec.virtual || hostModel(sys)
+                spec.virtual || hostModel(sys) || sys.name
               )
             ) : (
               <>

@@ -1,6 +1,6 @@
 # Pulse 7 · Linux 使用说明
 
-x86-64 主机使用 linux-amd64，ARM64 主机使用 linux-arm64。核对压缩包的 SHA-256 后解压，进入包含 `pulse` 的目录。
+x64（x86-64）主机使用 `linux-amd64`，ARM64 主机使用 `linux-arm64`。核对压缩包的 SHA-256 后解压，进入包含 `pulse` 的目录。
 
 ```sh
 sha256sum -c SHA256SUMS.txt

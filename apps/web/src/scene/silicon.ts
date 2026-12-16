@@ -4,6 +4,7 @@ import { studio } from './card'
 import type { Artwork, Frame } from './engine'
 import { field } from './light'
 import type { SceneSpec } from './scenePlan'
+import { chipInscription } from './inscriptions'
 
 // Exploded functional schematic. Only reported core counts are drawn as individual dies.
 type Region = 'cpu' | 'gpu' | 'memory' | 'ane'
@@ -123,13 +124,7 @@ function packageBase(body: T.Group) {
 }
 
 function titlePlate(body: T.Group, spec: SceneSpec) {
-  const chip = spec.apple && spec.cpu.match(/\bM\d+\b(?:\s+(Pro|Max|Ultra))?/i)
-  const title = chip ? chip[0].split(' ')[0].toUpperCase() : spec.apple ? 'Apple' : 'Pulse'
-  const subtitle = chip
-    ? (chip[1]?.toUpperCase() ?? 'S I L I C O N')
-    : spec.apple
-      ? 'S I L I C O N'
-      : 'C O M P U T E'
+  const [title, subtitle] = chipInscription(spec.apple, spec.cpu)
   const rim = new T.MeshBasicMaterial({ color: 0x5df9dc })
   tile(body, [1.52, 1.57, 0.18], [0, 0.56, 0.334], 0.08, metal(0x657e89))
   tile(body, [1.487, 1.54, 0.045], [0, 0.56, 0.43], 0.022, rim)

@@ -2,7 +2,8 @@ import * as T from 'three'
 import { studio } from './card'
 import { field } from './light'
 import type { Artwork, Frame } from './engine'
-import { macFamily, type SceneSpec } from './scenePlan'
+import { macFamily } from '../hostNames'
+import type { SceneSpec } from './scenePlan'
 import { badge, blank, decal, group, mesh, metal, paint, perforations, sockets } from './macMachineParts'
 
 function display(glass: T.Group, spec: SceneSpec) {

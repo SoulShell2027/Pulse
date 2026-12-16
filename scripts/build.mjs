@@ -22,7 +22,7 @@ if (windows && !dmgOnly) buildWindows()
 if (images.length) buildDMGs({ root, version, edition, images, host })
 else if (all && archive)
   console.log(
-    'Skipped Apple Silicon and Intel DMGs. Set PULSE_DMG_HOST to an SSH host running macOS, or run pnpm package:dmg on a Mac.',
+    'Skipped Apple silicon and Intel DMGs. Set PULSE_DMG_HOST to an SSH host running macOS, or run pnpm package:dmg on a Mac.',
   )
 
 function buildWindows() {

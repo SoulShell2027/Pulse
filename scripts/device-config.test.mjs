@@ -2,6 +2,16 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { deviceChange, pastedAddress, validateDevice } from '../apps/web/src/deviceConfig.ts'
 import { hostRow, leadingHost, matchingHosts, fittingCards, fleetStats } from '../apps/web/src/fleet.ts'
+import { hostModel, systemLabel } from '../apps/web/src/hostNames.ts'
+
+test('Platform names are display labels, and unknown models keep their identifiers', () => {
+  assert.equal(systemLabel({ platform: 'windows', architecture: 'amd64' }), 'Windows · x64')
+  assert.equal(systemLabel({ platform: 'darwin', architecture: 'amd64' }), 'macOS · x64')
+  assert.equal(systemLabel({ platform: 'linux', architecture: 'arm64' }), 'Linux · ARM64')
+  assert.equal(systemLabel({}), '')
+  assert.equal(hostModel({ platform: 'darwin', model: 'Mac99,5' }), 'Mac99,5')
+  assert.equal(hostModel({ platform: 'linux', model: 'Mac16,10' }), 'Mac16,10')
+})
 
 test('Task recommendations evaluate load, memory and temperature on each individual card', () => {
   const a = row('a', [
@@ -61,8 +71,11 @@ test('Cross-platform names are searchable and unified memory never qualifies as 
     false,
   )
   const rows = [mac, legacy, linux]
-  assert.equal(mac.identity, 'macOS · arm64 · Mac16,10')
+  assert.equal(mac.identity, 'macOS · ARM64 · Mac mini')
+  assert.equal(linux.identity, 'Linux · x64 · WSL 2')
   assert.equal(legacy.identity, '')
+  assert.deepEqual(matchingHosts(rows, 'Mac mini', '', 'default', false), [mac])
+  // Mixed-case queries and the original model identifier must remain searchable.
   assert.deepEqual(matchingHosts(rows, 'MacOS arm64 mac16 统一内存', '', 'default', false), [mac])
   assert.deepEqual(matchingHosts(rows, 'linux x64 WSL', '', 'default', false), [linux])
   assert.deepEqual(matchingHosts(rows, '', '0', 'free', false), [legacy])

@@ -10,6 +10,7 @@ import { GpuArt } from './GpuArt'
 import { EngineBars } from './Hardware'
 import { engines, metrics, type Engine } from './model'
 import { boardTitle } from './sensorDisplay'
+import { hostModel, systemLabel } from './hostNames'
 
 function List({ items }: { items: [string, string][] }) {
   return (
@@ -48,16 +49,7 @@ function disks(s: Sys) {
 export function HostInfo({ data, gpu, close }: { data: Data; gpu?: GPU; close: () => void }) {
   const s = data.live.system
   const board = boardTitle(s.board)
-  const platform =
-    s.platform === 'darwin'
-      ? 'macOS'
-      : s.platform === 'linux'
-        ? 'Linux'
-        : s.platform === 'windows'
-          ? 'Windows'
-          : undefined
-  const architecture = s.architecture === 'amd64' ? 'x64' : s.architecture
-  const os = [platform, architecture].filter(Boolean).join(' · ')
+  const model = hostModel(s)
   const dedicated = gpu && !(gpu.unified ?? s.unifiedMemory)
   const cpu = [s.cpu, s.threads > 0 ? s.threads + ' 线程' : undefined].filter(Boolean).join(' · ')
   const optional = (k: string, v?: string): [string, string][] => (v ? [[k, v]] : [])
@@ -71,8 +63,9 @@ export function HostInfo({ data, gpu, close }: { data: Data; gpu?: GPU; close: (
       <List
         items={[
           ['主机', s.name],
-          ...optional('系统', os),
-          ...optional('机型', s.model),
+          ...optional('系统', systemLabel(s)),
+          ...optional('机型', model),
+          ...optional('机型标识符', model !== s.model ? s.model : undefined),
           ...optional('容器', s.container),
           ['局域网地址', s.ip || '—'],
           ['运行时间', duration(s.uptime)],

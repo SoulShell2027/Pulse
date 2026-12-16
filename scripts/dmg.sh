@@ -42,7 +42,7 @@ cp "$tools/NOTICE.txt" "$contents/Resources/"
 iconutil -c icns -o "$contents/Resources/Pulse.icns" Pulse.iconset
 clang -arch "$arch" -mmacosx-version-min=12.0 -framework Cocoa -Wall -Werror -O2 -fobjc-arc Launcher.m -o "$contents/MacOS/Pulse"
 
-# Go emits an ad hoc signature on Apple Silicon. On Intel, sign only the
+# Go emits an ad hoc signature on Apple silicon. On Intel, sign only the
 # nested executable when necessary and leave the original CLI binary intact.
 helper="$contents/Helpers/pulse"
 cp -p "$tools/pulse" "$helper"

@@ -13,12 +13,12 @@
 | 系统 | 选择安装包并启动 |
 | --- | --- |
 | [Windows](docs/windows.md) | 完整解压标准版 `windows-x64.zip`，双击 `Pulse.exe`。 |
-| [macOS](docs/macos.md) | 按芯片选择 `Apple-Silicon.dmg` 或 `Intel.dmg`，将 Pulse 拖进「应用程序」后打开。 |
-| [Linux](docs/linux.md) | 按架构解压 `linux-amd64.tar.gz` 或 `linux-arm64.tar.gz`，在终端运行 `./pulse`。 |
+| [macOS](docs/macos.md) | Apple 芯片选 `Apple-Silicon.dmg`，Intel 处理器选 `Intel.dmg`。将 Pulse 拖进「应用程序」后打开。 |
+| [Linux](docs/linux.md) | x64 选 `linux-amd64.tar.gz`，ARM64 选 `linux-arm64.tar.gz`。解压后在终端运行 `./pulse`。 |
 
 启动后打开 **[本机看板](http://127.0.0.1:9610/)**。在「总览」点一个数字查看曲线，或点「沉浸模式」旋转整机、近看部件。找不到指标时，按 `Ctrl+K` 或 `⌘K` 搜索。
 
-上表列出文件名后缀。Mac 候选版采用本地临时签名，尚未公证。只有源码时，可[启动开发环境](docs/development.md#启动开发环境)或[自行打包](docs/development.md#验证与打包)。
+上表列出文件名后缀。macOS 候选版采用本地临时签名，尚未公证。只有源码时，可[启动开发环境](docs/development.md#启动开发环境)或[自行打包](docs/development.md#验证与打包)。
 
 ## 设备演示
 
@@ -28,7 +28,7 @@
 | :---: | :---: |
 | [![显卡利用率、显存与功耗](docs/media/geforce.webp)](docs/media/geforce.mp4) | [![从白色侧透机箱近看显卡](docs/media/workstation.webp)](docs/media/workstation.mp4) |
 | [▶ 显卡与整机](docs/media/geforce.mp4) | [▶ 工作站内部](docs/media/workstation.mp4) |
-| **macOS · Mac mini M4** | **Linux · WSL 2** |
+| **macOS · Mac mini（M4）** | **Linux · WSL 2** |
 | [![M4 性能核、能效核、GPU 与统一内存](docs/media/mac-mini.webp)](docs/media/mac-mini.mp4) | [![WSL 里的计算、显卡、内存和 I/O 分层视图](docs/media/wsl.webp)](docs/media/wsl.mp4) |
 | [▶ 机身与芯片](docs/media/mac-mini.mp4) | [▶ 虚拟算力舱](docs/media/wsl.mp4) |
 

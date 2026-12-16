@@ -1,4 +1,3 @@
-import { macFamily } from './scene/scenePlan.ts'
 import {
   Activity,
   Cpu,
@@ -526,10 +525,6 @@ export type Sys = {
   total: number
   disks: { letter: string; used: number; total: number }[]
   values: Values
-}
-export function hostModel(sys: Sys) {
-  if (sys.platform === 'darwin') return macFamily(sys.model) || sys.model || sys.name
-  return sys.model || sys.name
 }
 export type Stat = { min: number; max: number; avg: number; n: number; peakAt?: number }
 export type Series = {

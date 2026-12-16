@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { gpuInscription } from './inscriptions'
 
 const tau = Math.PI * 2
 const quarter = Math.PI / 2
@@ -60,16 +61,6 @@ class Batch {
   }
 }
 
-function modelName(name: string) {
-  const code = name.match(/\b(?:RTX(?:\s+PRO)?|GTX|RX|Arc)\s+\w*\d\w*(?:\s+(?:Ti|SUPER|XT|XTX|D)\b)*/i)
-  return (
-    (code?.[0] ?? name.replace(/\b(?:NVIDIA|GeForce|AMD|Radeon|Intel|Corporation)\b/gi, ''))
-      .trim()
-      .replace(/\s+/g, ' ')
-      .toUpperCase() || 'GPU'
-  )
-}
-
 function inscription(name: string) {
   const canvas = document.createElement('canvas')
   canvas.width = 1024
@@ -81,7 +72,7 @@ function inscription(name: string) {
   ctx.textBaseline = 'middle'
   ctx.shadowColor = 'rgba(202,227,255,0.65)'
   ctx.shadowBlur = 12
-  ctx.fillText(modelName(name), 512, 103, 980)
+  ctx.fillText(gpuInscription(name), 512, 103, 980)
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4

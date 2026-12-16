@@ -9,12 +9,12 @@
 | 目标 | 文件名后缀 | 启动和说明 |
 | --- | --- | --- |
 | Windows x64 | `windows-x64.zip` 或 `windows-x64-enhanced.zip` | 双击 `Pulse.exe`。增强包另带 PawnIO 安装材料，按包内《使用说明》决定是否启用。 |
-| Apple 芯片 Mac | `Apple-Silicon.dmg` 或 `darwin-arm64.tar.gz` | 首选 DMG，拖入「应用程序」。命令行版使用 `./pulse` 或 `Start.command`，见 [Mac 使用说明](macos.md) |
-| Intel Mac | `Intel.dmg` 或 `darwin-amd64.tar.gz` | 同上，可用读数取决于机型 |
-| Linux x86-64 | `linux-amd64.tar.gz` | `./pulse -no-open`，见 [Linux 使用说明](linux.md) |
+| macOS（Apple 芯片） | `Apple-Silicon.dmg` 或 `darwin-arm64.tar.gz` | 首选 DMG，拖入「应用程序」。命令行版使用 `./pulse` 或 `Start.command`，见 [macOS 使用说明](macos.md) |
+| macOS（Intel 处理器） | `Intel.dmg` 或 `darwin-amd64.tar.gz` | 同上，可用读数取决于机型 |
+| Linux x64 | `linux-amd64.tar.gz` | `./pulse -no-open`，见 [Linux 使用说明](linux.md) |
 | Linux ARM64 | `linux-arm64.tar.gz` | 同上 |
 
-默认打开 [本机看板](http://127.0.0.1:9610/)。初次使用不需要安装系统服务。Windows 沿用原双服务方案，macOS 和 Linux 提供可选的[用户登录自启](../deploy/unix/USAGE.md)。Mac 包未使用 Developer ID 签名或公证，请遵循本机的安全策略。
+默认打开 [本机看板](http://127.0.0.1:9610/)。初次使用不需要安装系统服务。Windows 沿用原双服务方案，macOS 和 Linux 提供可选的[用户登录自启](../deploy/unix/USAGE.md)。macOS 安装包未使用 Developer ID 签名或公证，请遵循本机的安全策略。
 
 ## 7.0.1 RC1 升级与回退
 
@@ -42,7 +42,7 @@
 
 ## 开发和复测
 
-使用仓库声明的 Node、pnpm 和 Go 版本。在根目录执行 `pnpm install --frozen-lockfile`、`pnpm test`，再按需运行下表中的命令。Windows 完整构建还需要原传感器和资源构建工具。产物和各自的 SHA-256 文件位于 `dist/`。
+使用仓库声明的 Node.js、pnpm 和 Go 版本。在根目录执行 `pnpm install --frozen-lockfile`、`pnpm test`，再按需运行下表中的命令。Windows 完整构建还需要原传感器和资源构建工具。产物和各自的 SHA-256 文件位于 `dist/`。
 
 | 命令 | Windows | macOS | Linux |
 | --- | --- | --- | --- |
@@ -74,8 +74,8 @@ pnpm package:all
 | 环境 | 已验证 | 尚未验证或当前限制 |
 | --- | --- | --- |
 | Windows x64 | 本机启动、七页浏览、应用和进程、传感器编码和华硕主板用例。用 6.1 的 27 段历史副本回放，抽查同一时刻的 CPU、内存、GPU 数值一致。 | 未替换正式服务或重装驱动。 |
-| Mac mini M4，macOS 27.2.1，ARM64 | 真机执行采集、应用、历史和看板测试。读到 4 个性能核、6 个能效核、10 核 GPU、24 GiB 统一内存、内存与热压力、磁盘和 Wi-Fi。普通用户能关联本机 Pulse 监听进程。 | 部分监听项受权限限制。未获得温度和风扇转速，未安装常驻采样服务。 |
-| Ubuntu x86-64，WSL2 | 本地 Linux 进程运行与 Go 测试、24 个逻辑处理器、内存与 PSI、磁盘、网络、RTX 5090、监听应用和重启后回放。 | 未验证裸机 Linux 的温度、风扇和 RAPL。 |
+| Mac mini（M4），macOS 27.2.1，ARM64 | 真机执行采集、应用、历史和看板测试。读到 4 个性能核、6 个能效核、10 核 GPU、24 GiB 统一内存、内存与热压力、磁盘和 Wi-Fi。普通用户能关联本机 Pulse 监听进程。 | 部分监听项受权限限制。未获得温度和风扇转速，未安装常驻采样服务。 |
+| Ubuntu x64，WSL 2 | 本地 Linux 进程运行与 Go 测试、24 个逻辑处理器、内存与 PSI、磁盘、网络、RTX 5090、监听应用和重启后回放。 | 未验证裸机 Linux 的温度、风扇和 RAPL。 |
 | Docker | 开发构建在非 root、只读、无外部网络的容器中启动并检查历史恢复。 | 未验证宿主机全量监测或 Docker 管理。 |
 | Intel Mac 和 Linux ARM64 | 交叉编译、静态检查、归档格式与校验。 | 无对应实机运行记录。 |
 
@@ -87,7 +87,7 @@ Windows、Linux、macOS 三个 7.0 看板的设备客户端在六个方向上都
 
 ### DMG 打包验证
 
-在 Windows x64 通过 SSH 调用 Mac mini M4，分别运行了 `pnpm package:dmg` 和 `pnpm package:all`。后者产出八个包，均通过 SHA-256 校验。两份镜像都在 Mac 上完成了只读挂载检查，覆盖启动器与采集程序的架构、应用版本、临时签名、中文说明、应用程序目录链接及命令行工具清单。未安装菜单栏应用，也未在 Intel Mac 上试运行。
+在 Windows x64 通过 SSH 调用 Mac mini（M4），分别运行了 `pnpm package:dmg` 和 `pnpm package:all`。后者产出八个包，均通过 SHA-256 校验。两份镜像都在 Mac 上完成了只读挂载检查，覆盖启动器与采集程序的架构、应用版本、临时签名、中文说明、应用程序目录链接及命令行工具清单。未安装菜单栏应用，也未在 Intel Mac 上试运行。
 
 ### 三维场景选择与验证
 
@@ -98,7 +98,7 @@ Linux 在启动时读取可选的 `/sys/class/dmi/id/chassis_type`，按 [SMBIOS
 | 覆盖范围 | 验证方式 |
 | --- | --- |
 | Windows | 本机浏览器连接隔离的测试看板，验证显卡、活动图、三维整机、开放架和主板或显卡近看。 |
-| Mac mini M4 | 普通账户从实机回环接口取得采样，在 Windows Chrome 中回放，验证芯片与整机、部件近看、全屏切换、旋转、缩放和复位。未在 Mac Safari 验收。 |
+| Mac mini（M4） | 普通账户从实机回环接口取得采样，在 Windows 上用 Chrome 回放，验证芯片与整机、部件近看、全屏切换、旋转、缩放和复位。未在 macOS 上用 Safari 验收。 |
 | 其他 Mac 与 Linux 机型 | 浏览器模拟 Mac Studio、MacBook、Linux 工作站、多卡服务器、容器和未知机型。模型通过交互检查，未核对这些机器的实物布局。 |
 | 兼容性 | 模拟 320 和 375 像素宽度、减少动态效果、WebGL 2 不可用。窄屏检查使用浏览器视口，未在触屏实机验证手势。 |
 

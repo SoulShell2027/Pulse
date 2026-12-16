@@ -2,7 +2,7 @@
 
 ## 从 DMG 安装
 
-Apple 芯片的 Mac 选择文件名以 `Apple-Silicon.dmg` 结尾的镜像，Intel Mac 选择 `Intel.dmg`。启动器要求 macOS 12 或更新版本。先核对同名 `.sha256` 文件，再打开镜像，将 Pulse 拖到「应用程序」。推出镜像后，从「应用程序」打开 Pulse。
+搭载 Apple 芯片的 Mac 选择文件名以 `Apple-Silicon.dmg` 结尾的镜像，搭载 Intel 处理器的 Mac 选择 `Intel.dmg`。启动器要求 macOS 12 或更新版本。先核对同名 `.sha256` 文件，再打开镜像，将 Pulse 拖到「应用程序」。推出镜像后，从「应用程序」打开 Pulse。
 
 默认浏览器会打开本机看板。菜单栏的心电图图标可以重新打开网页或退出 Pulse。只关网页会继续采集。若已有 Pulse 在本机 9610 端口运行，启动器会打开原看板并退出，不会接管已有服务。
 
@@ -18,7 +18,7 @@ Apple 芯片的 Mac 选择文件名以 `Apple-Silicon.dmg` 结尾的镜像，Int
 
 ## 从命令行启动本机看板
 
-Apple 芯片的 Mac 选择 `darwin-arm64` 包，Intel Mac 选择 `darwin-amd64` 包。核对压缩包的 SHA-256 后解压。在终端进入包含 `pulse` 的目录，以普通用户启动。
+搭载 Apple 芯片的 Mac 选择 `darwin-arm64` 包，搭载 Intel 处理器的 Mac 选择 `darwin-amd64` 包。核对压缩包的 SHA-256 后解压。在终端进入包含 `pulse` 的目录，以普通用户启动。
 
 ```sh
 ./pulse

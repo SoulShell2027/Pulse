@@ -1,4 +1,5 @@
 import type { Peer } from './deviceConfig'
+import { hostModel, systemLabel } from './hostNames.ts'
 
 export type DeviceOrder = 'default' | 'free' | 'gpu' | 'cpu'
 export type HostRow = ReturnType<typeof hostRow>
@@ -13,16 +14,7 @@ export function hostRow(peer: Peer, local: boolean, stale: boolean) {
   const host = peer.live?.system
   const cards = peer.live?.gpus ?? []
   const online = !!host && !stale
-  const platform =
-    host?.platform === 'darwin'
-      ? 'macOS'
-      : host?.platform === 'linux'
-        ? 'Linux'
-        : host?.platform === 'windows'
-          ? 'Windows'
-          : undefined
-  const architecture = host?.architecture === 'amd64' ? 'x64' : host?.architecture
-  const identity = [platform, architecture, host?.model].filter(Boolean).join(' · ')
+  const identity = host ? [systemLabel(host), hostModel(host)].filter(Boolean).join(' · ') : ''
   // Older hosts report discrete cards without a unified flag. A shared memory
   // pool must never qualify as available VRAM, even if a peer supplies a size.
   const dedicated = cards.filter((card) => !(card.unified ?? host?.unifiedMemory))
@@ -53,6 +45,7 @@ export function hostRow(peer: Peer, local: boolean, stale: boolean) {
       host?.name,
       host?.cpu,
       identity,
+      host?.model,
       host?.architecture,
       unified && '统一内存',
       ...cards.map((g) => g.name),

@@ -27,7 +27,7 @@ pnpm dev
 | 运行已构建的程序 | `pnpm start` | 使用默认看板端口 9610，先确认没有实例占用 |
 | 本机打包 | `pnpm package` | Windows 双 ZIP，macOS 当前架构的 tar.gz 与 DMG，Linux 当前架构的 tar.gz |
 | 只打 Windows 标准包 | `pnpm package:standard` | 不打包 PawnIO 安装器 |
-| 制作两个 Mac 镜像 | `pnpm package:dmg` | Apple 芯片版和 Intel 版，各含一份 tar.gz 和 DMG |
+| 制作两个 macOS 镜像 | `pnpm package:dmg` | Apple 芯片版和 Intel 版，各含一份 tar.gz 和 DMG |
 | 生成跨平台包 | `pnpm package:all` | 产物由[构建平台和 Mac 连接配置](platforms.md#开发和复测)决定 |
 | 测试打包后的程序 | `pnpm ci:platform` | 检查本机包、解压并在临时目录启动，验证网页、接口与回放 |
 | 从 Windows 手动联测 | `pnpm ci:all` | 用同一份已提交源码在 Windows、WSL 和 Mac 分别构建。加 `--staged` 检查暂存区 |
