@@ -60,6 +60,18 @@ func (m *Monitor) Handler(st *history.Store, assets fs.FS, access Access, versio
 	mux.HandleFunc("GET /api/devices/discovery", m.devices.serveDiscovery)
 	mux.HandleFunc("PUT /api/devices", m.devices.update)
 	mux.HandleFunc("GET /api/fleet/{kind}", m.devices.detail)
+	mux.HandleFunc("GET /api/updates", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || !localDeviceRequest(r) {
+			deviceError(w, 403, "forbidden")
+			return
+		}
+		if r.URL.RawQuery != "" {
+			deviceError(w, 400, "invalid")
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(m.Updates.Status())
+	})
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if _, ok := st.JSON(300, 0); !ok {
@@ -114,6 +126,14 @@ func (m *Monitor) Handler(st *history.Store, assets fs.FS, access Access, versio
 		}
 		if strings.HasPrefix(r.URL.Path, "/assets/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		}
+		// Keep the install manifest and root worker fresh, independent of
+		// platform MIME registrations (including Windows file associations).
+		switch r.URL.Path {
+		case "/manifest.webmanifest":
+			w.Header().Set("Content-Type", "application/manifest+json")
+		case "/pulse-sw.js":
+			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		}
 		files.ServeHTTP(w, r)
 	})

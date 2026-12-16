@@ -86,12 +86,20 @@ func writeError(err error) {
 }
 func main() {
 	flag.Parse()
+	explicitData := *data != ""
 	if *data == "" {
 		base := os.Getenv("LOCALAPPDATA")
 		if *service {
 			base = os.Getenv("ProgramData")
 		}
 		*data = filepath.Join(base, "PulseMonitor", "history")
+	}
+	if handled, err := runMigration(explicitData); handled {
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
 	}
 	if *service {
 		if e := svc.Run(serviceName, daemon{}); e != nil {

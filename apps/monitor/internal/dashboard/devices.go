@@ -77,7 +77,7 @@ func fetchPeer(ctx context.Context, addr netip.AddrPort) deviceReport {
 		if err != nil {
 			return false
 		}
-		req.Header.Set("User-Agent", "Pulse/7 (configured dashboard)")
+		req.Header.Set("User-Agent", "Pulse/8 (configured dashboard)")
 		res, err := direct.RoundTrip(req)
 		if err != nil {
 			return false

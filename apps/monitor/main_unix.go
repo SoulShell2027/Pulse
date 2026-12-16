@@ -51,12 +51,16 @@ func openBrowser(url string) {
 
 func start() error {
 	flag.Parse()
+	explicitData := *data != ""
 	if *data == "" {
 		dir, err := defaultData()
 		if err != nil {
 			return fmt.Errorf("use -data to specify an accessible directory: %w", err)
 		}
 		*data = dir
+	}
+	if handled, err := runMigration(explicitData); handled {
+		return err
 	}
 	if err := os.MkdirAll(*data, 0700); err != nil {
 		return err

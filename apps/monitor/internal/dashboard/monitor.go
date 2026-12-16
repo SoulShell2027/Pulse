@@ -18,6 +18,7 @@ import (
 
 	"pulse.local/monitor/internal/applications"
 	"pulse.local/monitor/internal/telemetry"
+	"pulse.local/monitor/internal/update"
 )
 
 // Application records never enter the host telemetry store. Disk storage
@@ -30,6 +31,7 @@ const (
 )
 
 type Monitor struct {
+	Updates update.Watch
 	archive appArchive
 	source  appSource
 	rules   appRules
