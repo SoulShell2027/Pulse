@@ -384,6 +384,9 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
           />
         ) : (
           <>
+            {!!peers.length && fleet && !canManage && !error && (
+              <p className="hub-readonly">只读 · 请在 {name} 上打开本机看板管理设备</p>
+            )}
             {!!peers.length && (
               <FleetControls
                 rows={scoped}
@@ -443,7 +446,7 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
                         {add}
                       </>
                     ) : (
-                      <p>当前为只读视图。请在 {name} 上打开本机 Pulse 看板，在「设备」页添加。</p>
+                      <p>只读 · 请在 {name} 的本机看板添加设备</p>
                     ))
                   )}
                 </section>
@@ -452,18 +455,6 @@ export function Devices({ data, paused }: { data: Data; paused: boolean }) {
           </>
         )}
       </div>
-      {tab === 'hosts' && (
-        <p className="instrument-note">
-          {!list && '外圈显示最忙显卡的利用率，内圈显示 CPU 利用率。'}
-          {peers.length ? '可用显存按单张显卡比较，未更新的设备不参与排名。' : '看板响应从当前主机测量。'}
-          各设备按自己的采样时间显示。
-          {!!peers.length &&
-            fleet &&
-            !canManage &&
-            !error &&
-            '请在 ' + name + ' 上打开本机看板管理设备。'}
-        </p>
-      )}
       {message && (
         <div className="fleet-toast glass" role="status">
           <Check size={17} />

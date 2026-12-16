@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Dialog } from '@pulse/ui'
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
+import { Help } from './Help'
 import {
   type Data,
   type Metric,
@@ -97,7 +98,15 @@ function AtApps({ at }: { at: number }) {
   return (
     <div className="replay-apps">
       <div className="replay-subhead">
-        <h3>同期应用</h3>
+        <div className="instrument-heading">
+          <h3>同期应用</h3>
+          <Help title="同期应用峰值" hint="显示同一 30 秒内各项峰值，多个入口可能共用进程。">
+            <p>每一列都取这 30 秒内的最高读数。CPU、GPU 和显存的峰值可能出现在不同时间。</p>
+            <p>
+              多个入口可能共用一个进程，读数不能直接相加。同步出现的峰值仅供对照，无法单独确定异常原因。
+            </p>
+          </Help>
+        </div>
         <span>{block && time(block.start) + ' – ' + time(block.end)}</span>
       </div>
       {report?.error ? (
@@ -114,7 +123,7 @@ function AtApps({ at }: { at: number }) {
       ) : (
         <>
           <div className="replay-rank">
-            <span>监听入口 · {apps.length}</span>
+            <span>30 秒峰值 · {apps.length} 个入口</span>
             {(['gpu', 'vram', 'cpu'] as const).map((k) => (
               <button
                 key={k}
@@ -143,10 +152,7 @@ function AtApps({ at }: { at: number }) {
               {full ? '收起' : '显示全部 ' + apps.length + ' 项'}
             </button>
           )}
-          <p>
-            显示同一 30
-            秒内各项峰值，可能来自不同时刻。多个入口可能共用进程，读数不可相加。仅供对照，无法据此确定异常原因。
-          </p>
+          {apps.length > 1 && <p>入口可能共用进程，读数请勿相加。</p>}
         </>
       )}
     </div>

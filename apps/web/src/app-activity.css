@@ -42,11 +42,11 @@
 .app-inspector .app-note {
   margin-top: 10px;
 }
-.app-history h3 span {
+.activity-hours {
   margin-left: auto;
   display: flex;
 }
-.app-history h3 button,
+.activity-hours button,
 .activity-pick button {
   padding: 6px 9px;
   border-radius: 18px;
@@ -55,7 +55,7 @@
   font-size: 0.8rem;
   overflow-wrap: anywhere;
 }
-.app-history h3 button[aria-pressed='true'],
+.activity-hours button[aria-pressed='true'],
 .activity-pick button[aria-pressed='true'] {
   color: var(--aqua);
   background: color-mix(in srgb, var(--aqua) 11%, transparent);
@@ -83,7 +83,7 @@
   margin: 14px 0;
 }
 .activity-events li,
-.app-stopped button {
+.app-stopped > button {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
@@ -166,13 +166,13 @@
   border-inline-start: 2px solid var(--iris);
   padding-left: 12px;
 }
-.app-stopped button {
+.app-stopped > button {
   width: 100%;
   text-align: left;
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-.app-stopped button:hover {
+.app-stopped > button:hover {
   color: var(--aqua);
 }
 .app-work {

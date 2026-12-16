@@ -164,6 +164,11 @@
   color: var(--secondary);
 }
 .compare-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 18px;
   font-size: 0.85rem;
   color: var(--secondary);
   margin-top: 12px;

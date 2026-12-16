@@ -152,7 +152,7 @@ export function Popover({
   )
 }
 // Keep the content aligned to the title with either classic or overlay scrollbars.
-function observeScrollArea(area: HTMLDivElement) {
+export function observeScrollArea(area: HTMLDivElement) {
   let timer = 0
   function edges() {
     const range = area.scrollHeight - area.clientHeight

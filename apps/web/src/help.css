@@ -1,0 +1,168 @@
+/* The icon stays quiet. Its hit target is larger than the visible ring. */
+span.inline-help {
+  display: inline-flex;
+  vertical-align: middle;
+  flex: none;
+  align-items: center;
+  line-height: 1;
+}
+.inline-help button.help-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  width: auto;
+  gap: 5px;
+  padding: 0 6px;
+  border-radius: 16px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 0.8125rem;
+  font-weight: 520;
+  white-space: nowrap;
+  letter-spacing: normal;
+}
+.inline-help button.help-trigger svg {
+  color: inherit;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+.inline-help button.help-trigger:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--aqua);
+  background: color-mix(in srgb, var(--aqua) 10%, transparent);
+}
+@media (pointer: coarse) {
+  .inline-help button.help-trigger {
+    min-height: 40px;
+    min-width: 40px;
+  }
+}
+.help-tip.glass,
+dialog.help-panel.glass {
+  --help-exit: scale(0.96);
+  position: fixed;
+  inset: var(--help-top) auto auto var(--help-left);
+  margin: 0;
+  border: 1px solid var(--border);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--panel) 91%, transparent);
+  box-shadow:
+    var(--floating),
+    inset 0 1px 0 var(--edge);
+  transform-origin: var(--help-origin);
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
+}
+.help-tip.glass {
+  z-index: 50;
+  max-width: min(21rem, calc(100vw - 36px));
+  padding: 9px 13px;
+  border-radius: 14px;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  animation: help-bloom 0.16s var(--ease);
+}
+dialog.help-panel.glass {
+  width: min(25rem, calc(100vw - 36px));
+  max-height: min(68dvh, 36rem);
+  border-radius: 23px;
+  background-image: radial-gradient(
+    ellipse at 2% 2%,
+    color-mix(in srgb, var(--aqua) 9%, transparent),
+    transparent 68%
+  );
+}
+:root dialog.help-panel[open] {
+  animation: help-bloom 0.24s var(--ease);
+}
+@keyframes help-bloom {
+  from {
+    opacity: 0;
+    transform: scale(0.93);
+  }
+}
+dialog.help-panel::backdrop {
+  background: #03181712;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation-duration: 0.18s;
+}
+.help-inner {
+  --dialog-inset: 20px;
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+.help-heading {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  padding: 12px 12px 2px var(--dialog-inset);
+}
+.help-heading > svg {
+  color: var(--aqua);
+  flex: none;
+}
+.help-heading h2 {
+  font-size: 1rem;
+  text-wrap: balance;
+}
+.help-heading button {
+  flex: none;
+  margin-left: auto;
+  background: var(--switch);
+}
+.help-content {
+  display: grid;
+  gap: 0.7rem;
+  font-size: 0.9rem;
+  line-height: 1.65;
+  color: var(--secondary);
+  text-wrap: pretty;
+}
+.help-content :is(h3, strong, b) {
+  font-size: inherit;
+  color: var(--ink);
+  font-weight: 620;
+  margin: 0;
+}
+.help-content p > strong:first-child {
+  margin-inline-end: 0.4em;
+}
+@media (max-width: 640px), (max-height: 440px) {
+  dialog.help-panel.glass {
+    --help-exit: translateY(24px);
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: 82dvh;
+    border-radius: 26px 26px 0 0;
+  }
+  :root dialog.help-panel[open] {
+    animation: help-sheet 0.28s var(--ease);
+  }
+  @keyframes help-sheet {
+    from {
+      opacity: 0.3;
+      transform: translateY(32px);
+    }
+  }
+  dialog.help-panel::backdrop {
+    background: #03181752;
+  }
+  .help-heading button {
+    width: 42px;
+    height: 42px;
+  }
+}
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .help-tip.glass,
+  dialog.help-panel.glass {
+    background: var(--panel);
+    border: 1px solid currentColor;
+  }
+}

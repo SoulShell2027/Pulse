@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Dialog, Popover, Segment } from '@pulse/ui'
 import { ChevronDown, ChevronRight, CircuitBoard } from 'lucide-react'
+import { Help } from './Help'
 import { fmt, percent, type Sensor, type Sys } from './model'
 import { boardSensor, boardTitle, confidenceLabels, regularSensor, sensorCaption } from './sensorDisplay'
 import type { View } from './Trends'
@@ -134,12 +135,14 @@ export function ProcessorMap({ sys }: { sys: Sys }) {
           />
         </div>
       )}
-      {active === 'clock' && (
-        <p className="clock-source">GHz · 采集库报告值，部分平台可能回退到参考频率</p>
-      )}
-      {active === 'actual' && (
+      {frequency && (
         <p className="clock-source">
-          GHz · Windows 实际频率计数器，按逻辑处理器编号。性能上限由系统报告，不能单独判断限频原因。
+          {active === 'clock' ? 'GHz · 部分平台为参考频率' : 'GHz · Windows 实际频率'}
+          <Help title="处理器频率" hint="核心频率按物理核心显示，线程频率按逻辑处理器显示。">
+            <p>核心频率由采集库按物理核心报告，部分平台可能回退到参考频率。</p>
+            <p>线程频率来自 Windows 实际频率计数器。逻辑处理器编号和物理核心编号各自独立。</p>
+            <p>性能上限由系统报告，仅凭这一项无法判断限频原因。</p>
+          </Help>
         </p>
       )}
       <div className="processor-die" data-thermal={thermal || undefined} data-mode={active}>
@@ -564,7 +567,10 @@ export function Cooling({ view, browse }: { view: View; browse: () => void }) {
       )}
       {sys.sensorStatus === 'limited' || sys.sensorStatus === 'unavailable' ? (
         <p className="instrument-note">
-          CPU 和主板读数取决于硬件支持、驱动和采集权限。本机预览可用 Start-Enhanced.cmd 启动增强采集。
+          本机预览可用 Start-Enhanced.cmd 启动增强采集。
+          <Help title="扩展传感器" hint="CPU 和主板读数取决于硬件、驱动和采集权限。">
+            <p>CPU 和主板读数取决于硬件支持、驱动状态和采集权限。请在被监测的主机上检查这些条件。</p>
+          </Help>
         </p>
       ) : sys.sensorStatus === 'error' ? (
         <p className="instrument-note">暂时无法读取内置传感器，其他读数仍会更新。</p>

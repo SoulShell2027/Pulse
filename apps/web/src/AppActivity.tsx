@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Activity, ChevronRight, History, Radio } from 'lucide-react'
 import { Chart, Dialog } from '@pulse/ui'
+import { Help } from './Help'
 import { duration, fmt, memory, percent, time } from './model'
 import {
   responseStats,
@@ -100,7 +101,19 @@ export function Timeline({ id, paused }: { id: string; paused: boolean }) {
       <h3>
         <History size={18} />
         运行记录
-        <span>
+        <Help title="运行记录统计" hint="每 30 秒汇总一次，只统计有效采样。">
+          <p>可回看最近 24 小时和最多 64 条事件。每 30 秒汇总一次，资源与连接数取峰值。</p>
+          <p>
+            监听占比是检测到监听的次数占有效采样的比例，缺测时段不计入。只有观测到监听进程更换才计入重启。
+          </p>
+          {probes.length > 0 && (
+            <p>
+              HTTP 2xx / 3xx 的占比按全部检查次数计算。耗时只统计收到响应的检查，含 HTTP 错误响应。P95
+              表示至少 95% 的响应耗时不超过这个值。
+            </p>
+          )}
+        </Help>
+        <span className="activity-hours">
           {[1, 24].map((n) => (
             <button key={n} aria-pressed={hours === n} onClick={() => range(n)}>
               {n} 小时
@@ -129,13 +142,13 @@ export function Timeline({ id, paused }: { id: string; paused: boolean }) {
       </div>
       {probes.length > 0 && (
         <p className="app-note">
-          主机检查 {probes.length} 次，收到 {received} 次响应。
+          主机检查 {probes.length} 次 · 响应 {received} 次
           {mean != null && p95 != null && (
             <>
-              平均 {fmt(mean, 1)} ms，P95 {fmt(p95, 1)} ms。
+              {' '}
+              · 平均 {fmt(mean, 1)} ms · P95 {fmt(p95, 1)} ms
             </>
           )}
-          {probes.length > received && '无响应样本不计入耗时。'}
         </p>
       )}
       {field && (
@@ -163,7 +176,7 @@ export function Timeline({ id, paused }: { id: string; paused: boolean }) {
             />
           </div>
           <p className="app-note">
-            最高 {fmt(peak, decimals)} {charts[field][1]} · 每 30 秒一组，显示{aggregate}
+            最高 {fmt(peak, decimals)} {charts[field][1]} · 每 30 秒一组 · {aggregate}
             {aggregate === '实测' ? '值' : ''}
           </p>
         </>
@@ -185,10 +198,8 @@ export function Timeline({ id, paused }: { id: string; paused: boolean }) {
         </button>
       )}
       <p className="app-note">
-        {data.storage?.enabled ? '已启用本机保存。' : '记录仅在本次看板运行期间保留。'}
+        {data.storage?.enabled ? '已启用本机保存。' : '仅存于内存，重启看板后清空。'}
         {data.storage?.warning && '本机保存异常，记录可能不完整。'}
-        可回看最近 24 小时和最近 64
-        条事件。按有效采样统计，缺测时段不计入。重启仅统计观测到的监听进程更换。
       </p>
     </section>
   )
@@ -315,13 +326,9 @@ export function AppActivity({
               </div>
             ))}
           </dl>
-          <p className="app-note">
-            含监听进程及仍在运行的子进程。工作集可能重复计算共享内存。显存汇总已匹配的进程，连接数含进程树主动发起的连接。
-          </p>
           {runtime?.residentSince && !offline && (
             <p className="app-note app-resident">
-              自 {time(runtime.residentSince)} 起，已匹配进程的专用显存持续至少 256 MiB，最忙 GPU 引擎低于
-              1%。这也可能是模型缓存。
+              自 {time(runtime.residentSince)} 起，GPU 活动较低，显存仍有占用，可能是模型缓存。
             </p>
           )}
         </>
@@ -351,7 +358,7 @@ export function AppActivity({
           {runtime ? (
             <Timeline key={runtime.id} id={runtime.id} paused={paused || !!offline} />
           ) : (
-            <p className="app-note">此绑定暂无运行记录。系统保留端口或无法确认归属的监听不会记入历史。</p>
+            <p className="app-note">暂无记录。系统保留端口及归属不明的监听不记入历史。</p>
           )}
         </>
       )}

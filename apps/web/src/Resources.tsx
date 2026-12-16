@@ -24,6 +24,7 @@ import {
 import { fmt, percent, memory, duration, time, type Proc, type GPU, type Sys, type Data } from './model'
 import type { View } from './Trends'
 import { ProcessBand } from './Band'
+import { Help } from './Help'
 import { Rolling } from './Rolling'
 import { GpuArt } from './GpuArt'
 import { EngineBars } from './Hardware'
@@ -340,13 +341,31 @@ export function Processes({ data, more }: { data: Data; more?: () => void }) {
       {!more && <ProcessBand list={all} pick={pick} />}
       <section className={'panel processes ' + (more ? 'compact' : '')}>
         <div className="section-title">
-          <h2>
-            GPU 进程
-            <span className="count">
-              {query || kind !== 'all' ? items.length + ' / ' : ''}
-              {all.length}
-            </span>
-          </h2>
+          <div className="instrument-heading">
+            <h2>
+              GPU 进程
+              <span className="count">
+                {query || kind !== 'all' ? items.length + ' / ' : ''}
+                {all.length}
+              </span>
+            </h2>
+            {!more && (
+              <Help title="GPU 进程读数" hint="统计所有显卡，GPU 利用率取进程最忙的引擎。">
+                <p>
+                  <strong>GPU</strong>{' '}
+                  一栏显示进程在所有显卡上最忙的引擎利用率。选中某个引擎可以查看正在使用它的进程。
+                </p>
+                <p>
+                  <strong>显存条</strong>{' '}
+                  以占用专用显存最多的进程为基准。多个进程可能共用资源，直接相加会重复计数。
+                </p>
+                <p>
+                  <strong>显存驻留</strong> 筛出专用显存占用至少 256 MiB、最忙引擎利用率持续低于 1% 达 60
+                  秒的进程。模型缓存也可能符合条件。
+                </p>
+              </Help>
+            )}
+          </div>
           {more ? (
             <button className="link" onClick={more}>
               查看全部
@@ -474,13 +493,6 @@ export function Processes({ data, more }: { data: Data; more?: () => void }) {
                 : '暂无使用 GPU 的进程'}
           </div>
         )}
-        {!more && (
-          <p className="explain">
-            列出全部显卡上的活跃进程。GPU
-            百分比取进程最忙的引擎。筛选显示当前有该引擎活动的进程。显存驻留指专用显存至少 256 MiB 且连续
-            60 秒引擎负载低于 1%。显存条相对最高进程，共享资源可能重复计数。
-          </p>
-        )}
         {info && (
           <Dialog title="进程详情" close={() => pick(undefined)}>
             <div className="process-title">
@@ -502,7 +514,7 @@ export function Processes({ data, more }: { data: Data; more?: () => void }) {
             )}
             <p className="explain">
               {active
-                ? '数值来自 Windows 性能计数器，涵盖该进程使用的所有显卡。'
+                ? 'Windows 性能计数器 · 所有显卡'
                 : '进程已退出或不再使用 GPU，显示最后一次选中的记录。'}
             </p>
           </Dialog>

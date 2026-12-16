@@ -9,10 +9,10 @@ import {
   Star,
   Radio,
   Activity,
-  CircleHelp,
 } from 'lucide-react'
 import { Dialog, Segment } from '@pulse/ui'
 import { AppActivity, Timeline } from './AppActivity'
+import { Help } from './Help'
 import { type Data, time, percent, memory } from './model'
 import { AppIcon, appIcons, identifyApp, type AppIconKey } from './AppIcons'
 import {
@@ -201,7 +201,7 @@ function Editor({ e, save, back }: { e: Entry; save: (pref: Options) => void; ba
           </button>
         ))}
       </div>
-      <p className="app-note">只保存在当前浏览器。名称、图标和协议随主机、进程名、端口与监听范围匹配。</p>
+      <p className="app-note">更改只保存在当前浏览器。</p>
       <div className="app-editor-actions">
         <button
           className="link"
@@ -344,7 +344,7 @@ export function AppInspector({
                   ? '采集已中断，正在等待更新。'
                   : a.partial
                     ? '本次采集不完整，暂时无法确认监听状态。'
-                    : '本次采样未匹配到原入口。应用可能已停止监听，或更换了绑定地址。'}
+                    : '未找到原入口，应用可能已停止监听或更换了地址。'}
               </p>
               {previousID && <Timeline id={previousID} paused={a.paused || a.stale} />}
             </>
@@ -364,12 +364,23 @@ export function AppInspector({
                 <>
                   <h3>
                     <Radio size={18} /> 监听与访问
+                    <Help title="访问验证" hint="监听范围和主机响应都不能保证当前设备可访问。">
+                      <p>
+                        「绑定」是主机实际监听的地址。打开网页时，浏览器使用对应的具体地址。防火墙或路由仍可能阻止访问。
+                      </p>
+                      <p>
+                        「当前连接」表示你正通过这个入口访问看板。「主机响应」只说明主机收到了 HTTP
+                        响应，错误状态码也算响应。
+                      </p>
+                      {e.rows.some((r) => r.check) && a.local && e.protocol !== 'tcp' && (
+                        <p>「从主机验证」向主机自身的回环地址发送 HEAD 请求，结果保留 1 分钟。</p>
+                      )}
+                    </Help>
                   </h3>
                   {rule && (
                     <p className="app-note">
-                      主机配置 · {rule.name} · {rule.protocol.toUpperCase()}。
-                      {(e.pref.name || e.pref.protocol) && '当前浏览器优先采用自定义设置。'}
-                      实际可达性请查看各地址的验证状态。
+                      主机配置 · {rule.name} · {rule.protocol.toUpperCase()}
+                      {(e.pref.name || e.pref.protocol) && ' · 浏览器优先使用自定义设置'}
                     </p>
                   )}
                   {rows.map((r) => {
@@ -418,20 +429,32 @@ export function AppInspector({
                       {notice}
                     </p>
                   )}
-                  <p className="app-note">
-                    {e.protocol === 'tcp'
-                      ? 'TCP 监听未确认网页协议。已知提供网页时可在「自定义应用」中选择 HTTP 或 HTTPS。'
-                      : e.rows.some((r) => r.check) && a.local
-                        ? '手动验证只向主机自身的回环地址发送 HEAD 请求。响应码表示收到网页服务响应，结果保留 1 分钟。'
-                        : '未验证的地址可能无法从当前设备访问。'}{' '}
-                    监听全部网卡也可能受防火墙和路由限制。
-                  </p>
+                  {e.protocol === 'tcp' ? (
+                    <p className="app-note">
+                      网页协议未确认。若有网页，可在「自定义应用」中选择 HTTP 或 HTTPS。
+                    </p>
+                  ) : (
+                    !e.rows.every((r) => r.current) && (
+                      <p className="app-note">即使主机收到响应，其他设备仍可能无法访问。</p>
+                    )
+                  )}
                 </>
               )}
               {panel === 'process' && (
                 <>
                   <h3>
                     <Activity size={18} /> 关联进程
+                    <Help title="进程与进程树" hint="关联进程统计所有端口，进程树还包括运行中的子进程。">
+                      <p>多个端口可能共用一个进程。这里显示整个进程的占用，缺少读数时显示「—」。</p>
+                      {first.fileVersion && <p>文件版本来自 Windows 可执行文件，可能与应用版本不同。</p>}
+                      <p>
+                        进程树包括监听进程及仍在运行的子进程。工作集合计可能重复计算共享内存，显存只统计匹配到的进程。连接总数包括主动发起的连接。
+                      </p>
+                      <p>
+                        专用显存持续占用至少 256 MiB 且最忙 GPU 引擎低于 1%，满 1
+                        分钟后会提示「低活动显存驻留」。
+                      </p>
+                    </Help>
                   </h3>
                   <dl className="app-facts">
                     <Pair name="进程">{owner}</Pair>
@@ -454,10 +477,6 @@ export function AppInspector({
                       </Pair>
                     )}
                   </dl>
-                  <p className="app-note">
-                    资源读数覆盖该进程的全部工作。不同端口可能属于同一进程，缺失读数显示为「—」。
-                    {first.fileVersion && '版本来自 Windows 可执行文件，可能与所承载的应用版本不同。'}
-                  </p>
                 </>
               )}
               {panel !== 'access' && (
@@ -477,45 +496,32 @@ export function AppInspector({
     </Dialog>
   )
 }
-export function AppHelp({ close }: { close: () => void }) {
+export function AppHelp() {
   return (
-    <Dialog title="应用与访问范围" close={close}>
-      <div className="app-inspector app-help">
-        <h3>
-          <Radio size={18} /> 监听范围
-        </h3>
-        <p>
-          仅本机指被监测的电脑。指定网卡只监听相应地址。全部网卡指该地址族的通配监听，无法据此判断外网能否访问。
-        </p>
-        <h3>
-          <CircleHelp size={18} /> 如何识别
-        </h3>
-        <p>
-          读取主机上的 TCP
-          监听表和进程信息。同一进程在一个端口的多个绑定合成一张卡片，列表保留各个地址。匹配主机配置时，采用配置中的名称和协议。你可以在详情中自定义，设置仅在当前浏览器生效。
-        </p>
-        <p>
-          根据端口或进程推测的网页协议带有「推测」标记。已知协议时可自行修改。列表里的地址是实际绑定，打开网页时使用可用的具体地址。
-        </p>
-        <h3>
-          <Activity size={18} /> 从哪里验证
-        </h3>
-        <p>
-          「当前连接」表示浏览器正在访问此看板。仅在本机查看时，可从详情手动验证部分本机 Web
-          入口。主机上的响应不代表其他设备也能访问。未验证的入口会明确标记。
-        </p>
-        <h3>需要关注</h3>
-        <p>
-          完整采样中未匹配到的收藏、最近一分钟主机检查未收到响应或收到 HTTP 5xx
-          的入口，以及有任务排队或低活动显存驻留的应用。每个入口只计一次，排队和模型缓存都可能是正常现象。
-          点提示可查看对应绑定、进程树或运行记录。
-        </p>
-        <h3>资源占用</h3>
-        <p>
-          概况按已采到的进程树读数分别取最高值，GPU
-          显示最忙引擎，显存显示专用显存合计。同一进程监听多个端口时只显示其中一个入口。
-        </p>
-      </div>
-    </Dialog>
+    <Help title="应用与访问范围" label="访问说明" hint="监听范围表示主机在哪些地址接收连接。">
+      <p>
+        <strong>监听范围</strong>
+        「仅本机」指被监测的电脑。「指定网卡」只监听对应地址。「全部网卡」也可能无法从外网访问。
+      </p>
+      <p>
+        <strong>验证</strong>主机可以验证部分网页入口。其他设备能否访问，取决于各自的网络环境。
+      </p>
+      <p>
+        <strong>识别</strong>
+        同一进程、同一端口合为一张卡片，列表逐条显示绑定地址。协议优先使用主机配置，推断结果标为「推测」。
+      </p>
+      <p>
+        <strong>自定义</strong>
+        可在详情修改名称、图标和协议。浏览器按主机、进程名、端口和绑定地址匹配设置。
+      </p>
+      <p>
+        <strong>需关注</strong>包括完整采样中缺失的收藏、近一分钟无响应或返回 HTTP 5xx
+        的入口、任务排队和低活动显存驻留。每个入口计一次。排队或模型缓存可能是正常现象。
+      </p>
+      <p>
+        <strong>最高占用</strong>按进程树分别排名。GPU
+        取最忙引擎，显存取专用显存合计。同一进程只显示一个入口。
+      </p>
+    </Help>
   )
 }

@@ -242,15 +242,16 @@ export function HistoryCompare({ data, at, onSelect, replay }: Props) {
         <span>{stamp(end)}</span>
       </div>
       <p className="compare-note">
-        {shared ? '两条曲线共用刻度' : '实线读左轴，虚线读右轴'} · {paired} / {points.length}{' '}
-        个时间点有两项读数
-        {!paired ? '，暂时无法同时比较。' : '。'}
+        <span>{shared ? '两条曲线共用刻度' : '实线左轴，虚线右轴'}</span>
+        <span>
+          {paired ? `可对比 ${paired} / ${points.length} 个时间点` : '暂无两项读数齐全的时间点'}
+        </span>
         {current.t >= end - 86400000 ? (
           <button className="link" aria-haspopup="dialog" onClick={() => replay(current.t)}>
-            {avg ? '回放该区间最后一次采样' : '回放此刻'}
+            {avg ? '回放区间末次采样' : '回放此刻'}
           </button>
         ) : (
-          '原始回放仅限近 24 小时。'
+          <span>仅可回放近 24 小时</span>
         )}
       </p>
     </section>

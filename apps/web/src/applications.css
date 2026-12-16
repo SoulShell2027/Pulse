@@ -89,7 +89,6 @@
   font-weight: 600;
 }
 .app-orbit-total p,
-.app-dist-head button,
 .app-section-header > span,
 .app-section-header button,
 .app-note,
@@ -156,7 +155,6 @@
 }
 .app-dist-head,
 .app-dist-keys,
-.app-dist-head button,
 .app-dist-keys button,
 .app-toolbar,
 .app-tools,
@@ -198,14 +196,12 @@
   justify-content: space-between;
   gap: 10px;
 }
-.app-dist-head button,
 .app-section-header button,
 .app-chips button,
 .app-scope,
 .app-inspector h3 {
   gap: 6px;
 }
-.app-dist-head button,
 .app-section-header button {
   min-height: 32px;
   border-radius: 8px;
@@ -612,7 +608,7 @@
   font-size: 1rem;
   margin: 22px 0 12px;
 }
-.app-inspector h3 svg {
+.app-inspector h3 > svg {
   color: var(--aqua);
 }
 .app-rank {
@@ -742,7 +738,6 @@
   }
   .app-identity:hover strong,
   .app-resource:hover,
-  .app-dist-head button:hover,
   .app-section-header button:not(:disabled):hover,
   .app-port:hover,
   .app-bind:hover,
@@ -867,6 +862,7 @@
   }
   .app-dist-head {
     margin-top: 7px;
+    font-size: 0.86rem;
   }
   .app-leaders {
     margin-top: 9px;
@@ -880,9 +876,6 @@
   }
   .app-leaders strong {
     font-size: clamp(0.84rem, 3.66vw, 1.05rem);
-  }
-  .app-dist-head > span {
-    font-size: 0.86rem;
   }
   .app-distribution {
     margin-top: 7px;

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import {
-  Activity,
   AlertCircle,
   ArrowUpRight,
   ChevronDown,
@@ -16,6 +15,7 @@ import { useHub, type HubResult, type HubTab } from './useHub'
 import { fleetStats, fittingCards, type HostRow } from './fleet'
 import { addressFor, protocolFor, hostAppFor, groupListeners, type AppSample } from './appCatalog'
 import { AppIcon, identifyApp } from './AppIcons'
+import { Help } from './Help'
 import { fmt, percent, time, type Series } from './model'
 import './hub.css'
 
@@ -121,7 +121,7 @@ export function ClusterStatus({
           {paused ? (
             '恢复采样后再推荐'
           ) : !candidate ? (
-            '暂无同时满足显存、负载读数和温度条件的显卡'
+            '暂无符合条件的显卡'
           ) : (
             <>
               <strong>
@@ -135,10 +135,21 @@ export function ClusterStatus({
               </span>
             </>
           )}
-          <small>
-            优先选择负载较低的单卡，同负载时优先显存余量较大的卡。排除已读温度 ≥ 85 °C
-            的卡，未检查模型兼容性。
-          </small>
+          {!paused && (
+            <>
+              {candidate && <small>未检查模型兼容性</small>}
+              <Help
+                title="显卡推荐条件"
+                label={candidate ? '为什么推荐' : '筛选条件'}
+                hint="先看显存是否足够，再优先选择负载较低的显卡。"
+              >
+                <p>只比较可用显存达标且有负载读数的显卡。先选负载较低的，负载相同时选可用显存更多的。</p>
+                <p>
+                  温度达到 85 °C 的显卡会被排除。温度未知的显卡仍可入选，使用前请核实散热和模型兼容性。
+                </p>
+              </Help>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -318,10 +329,31 @@ export function Hub({
   return (
     <section className="panel instrument hub-view">
       <div className="hub-title">
-        <h2>
-          {tab === 'apps' ? 'Web 应用' : tab === 'history' ? '显卡运行对比' : '需要关注'}{' '}
-          <small>{count}</small>
-        </h2>
+        <div className="hub-heading">
+          <h2>
+            {tab === 'apps' ? 'Web 应用' : tab === 'history' ? '显卡运行对比' : '需要关注'}{' '}
+            <small>{count}</small>
+          </h2>
+          {tab === 'apps' ? (
+            <Help title="Web 应用访问" hint="点击入口会从当前浏览器直接访问应用。">
+              <p>这里只显示有可用地址的 Web 入口。打开时由当前浏览器直接连接目标设备。</p>
+              <p>端口只能帮助推测协议。主机收到响应，也可能因网络限制而无法从当前设备访问。</p>
+            </Help>
+          ) : tab === 'history' ? (
+            <Help title="跨设备对比" hint="GPU 利用率达到 90% 计为高载。">
+              <p>按各设备的采样时间统计，曲线只显示已有读数。GPU 利用率达到 90% 的时段计入高载时长。</p>
+              <p>用电量根据功耗估算。比较前请核对各设备的有效计量时长。</p>
+            </Help>
+          ) : (
+            <Help title="关注条件" hint="查看温度、显存、设备健康和应用的提示依据。">
+              <p>
+                GPU 温度达到 85 °C 或单卡可用显存降至 5%
+                及以下时提示。设备未更新、健康档案或磁盘告警也会列出。
+              </p>
+              <p>Web 入口依据最近一分钟的检查结果提示无响应或服务错误。排队只表示有任务等待处理。</p>
+            </Help>
+          )}
+        </div>
         {tab === 'apps' && (
           <label className="fleet-filter">
             <Search size={15} />
@@ -348,8 +380,8 @@ export function Hub({
         <p className="hub-hint">
           <LockKeyhole size={15} />
           {manage
-            ? hidden + ' 台设备未开放全部所需数据。可在「设备 → 管理」按需授权。'
-            : '扩展数据仅在本机汇总。远程访问可查看当前看板与已共享的硬件摘要。'}
+            ? hidden + ' 台设备缺少授权，可在「设备 → 管理」调整。'
+            : '远程访问仅显示当前看板和其他设备已共享的硬件摘要。'}
         </p>
       )}
       {paused && <p className="hub-hint">已暂停更新，显示最后读数。</p>}
@@ -482,14 +514,6 @@ export function Hub({
           </div>
         )
       })}
-      <p className="hub-hint">
-        <Activity size={15} />
-        {tab === 'history'
-          ? '各设备按自身采样时间统计。曲线显示已有样本，高载指 GPU 利用率达到 90%。计量时长不同会影响能耗比较。'
-          : tab === 'apps'
-            ? '只显示有可用地址的入口。端口推测不代表服务可达，打开时由当前浏览器直接访问。'
-            : '温度和显存提示采用当前采样。仅对已获授权且有检查结果的 Web 入口提示异常，排队不代表故障。'}
-      </p>
     </section>
   )
 }

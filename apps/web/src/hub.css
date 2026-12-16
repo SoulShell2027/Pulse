@@ -1,3 +1,14 @@
+.hub-heading {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.hub-readonly {
+  color: var(--secondary);
+  font-size: 0.83rem;
+  overflow-wrap: anywhere;
+  margin: 0 0 12px;
+}
 .hub-nav,
 .hub-title,
 .hub-strip,
@@ -87,8 +98,10 @@
   color: var(--aqua);
 }
 .hub-fit small {
-  width: 100%;
   font-size: 0.8rem;
+}
+.hub-fit .inline-help {
+  margin-left: auto;
 }
 .hub-view {
   overflow-wrap: anywhere;

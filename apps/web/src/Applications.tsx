@@ -14,7 +14,6 @@ import {
   ArrowDownWideNarrow,
   Check,
   ChevronRight,
-  CircleHelp,
   LayoutGrid,
   List,
   Search,
@@ -182,14 +181,12 @@ function Overview({
   entries,
   filter,
   choose,
-  help,
   a,
 }: {
   sample: AppSample
   entries: Entry[]
   filter: Filter
   choose: (f: Filter) => void
-  help: () => void
   a: Actions
 }) {
   const stale = a.stale || a.paused
@@ -265,9 +262,7 @@ function Overview({
       <div className="app-dist">
         <div className="app-dist-head">
           <span>监听范围</span>
-          <button type="button" onClick={help}>
-            <CircleHelp size={15} /> 访问说明
-          </button>
+          <AppHelp />
         </div>
         <div className="app-distribution">
           {scopes.map((k, i) => (
@@ -481,7 +476,6 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
     restore.current?.()
     restore.current = undefined
   }, [selected, settings])
-  const [help, explain] = useState(false)
   const [checks, setChecks] = useState<Record<string, Verification>>({})
   const [pending, checking] = useState('')
   const activeCheck = useRef<AbortController | null>(null)
@@ -654,14 +648,7 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
   const list = mode === 'list'
   return (
     <>
-      <Overview
-        sample={sample}
-        entries={entries}
-        filter={filter}
-        choose={choose}
-        help={() => explain(true)}
-        a={actions}
-      />
+      <Overview sample={sample} entries={entries} filter={filter} choose={choose} a={actions} />
       {(!!sample.stopped?.length || sample.storage) && (
         <div className="app-records">
           {!!sample.stopped?.length && <StoppedApps rows={sample.stopped} paused={paused || stale} />}
@@ -828,15 +815,8 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
                         ? '未发现 TCP 监听'
                         : '当前筛选下没有应用'}
               </h2>
-              {filter === 'attention' && !term && !stale && (
-                <p>检查收藏入口、无响应或 HTTP 5xx、任务排队及低活动显存驻留。</p>
-              )}
               {filter === 'stars' && (
-                <p>
-                  {list
-                    ? '列表只显示正在监听的绑定。切换到卡片可查看已离线的收藏。'
-                    : '点星标即可将应用固定在最前面。'}
-                </p>
+                <p>{list ? '切换到卡片可查看已离线的收藏。' : '点星标即可将应用固定在最前面。'}</p>
               )}
               {(term || filter !== 'any') && (
                 <button
@@ -858,7 +838,6 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
           {message}
         </div>
       )}
-      {help && <AppHelp close={() => explain(false)} />}
       {selectedEntry && (
         <AppInspector
           e={selectedEntry}

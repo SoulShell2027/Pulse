@@ -23,6 +23,7 @@ import {
   type InsightsData,
 } from './model'
 import { SectionTitle, quantity } from './Hardware'
+import { Help } from './Help'
 import { Trend, type View } from './Trends'
 import { Rolling } from './Rolling'
 import { Replay } from './Replay'
@@ -186,9 +187,7 @@ function TaskMeter({
         </>
       ) : (
         <p className="explain">
-          {expired
-            ? '已超出历史保留范围，请重新计量。'
-            : '在任务开始和结束时各点一次，记录这段时间的能耗与费用。'}
+          {expired ? '已超出历史保留范围，请重新计量。' : '任务开始和结束时各点一次，估算用电量和电费。'}
         </p>
       )}
       {error && task?.to && (
@@ -208,7 +207,7 @@ function TaskMeter({
           ? '暂时无法读取能耗，请稍后重试。'
           : gpu.values.power == null
             ? '设备未报告功耗。'
-            : '按最近采样时间计量整张显卡，含同时运行的其他任务。最长 24 小时。'}
+            : '按采样时间计量整张显卡，包含并行任务 · 最长 24 小时'}
       </p>
     </section>
   )
@@ -410,19 +409,13 @@ function Diagnosis({ gpu, data }: { gpu: GPU; data: Data }) {
         当前任务特征
       </SectionTitle>
       <strong className="insight-lead">{activity(gpu)}</strong>
-      {hints.length ? (
-        hints.map((text) => (
-          <p className="instrument-note" key={text}>
-            {text}
-          </p>
-        ))
-      ) : (
-        <p className="instrument-note">
-          {v.thermal == null || v.powerCap == null
-            ? '部分限频信号不可用。'
-            : '当前未触发功耗或温度限频。'}{' '}
-          引擎活动只能提示负载类型。
+      {hints.map((text) => (
+        <p className="instrument-note" key={text}>
+          {text}
         </p>
+      ))}
+      {(v.thermal == null || v.powerCap == null) && (
+        <p className="instrument-note">部分限频信号不可用。</p>
       )}
       <div className="constraint-row">
         {(
@@ -448,6 +441,15 @@ function Residents({ data }: { data: Data }) {
     <section className="panel instrument">
       <SectionTitle
         icon={MemoryStick}
+        help={
+          <Help title="低负载显存驻留" hint="查看持续占用显存、引擎负载很低的进程。">
+            <p>
+              统计所有显卡上的进程。专用显存占用至少 256 MiB，且最忙引擎的利用率持续低于 1% 达 60
+              秒，才会列入。
+            </p>
+            <p>按专用显存占用从高到低显示前 4 项。点击「查看进程」，选择「显存驻留」可查看完整列表。</p>
+          </Help>
+        }
         aside={
           <a className="link" href="#processes">
             查看进程 <ArrowUpRight size={16} />
@@ -469,9 +471,7 @@ function Residents({ data }: { data: Data }) {
       ) : (
         <p className="explain">{data.live.counters ? '暂无符合条件的进程。' : '进程读数不可用。'}</p>
       )}
-      <p className="instrument-note">
-        全部显卡中，专用显存至少 256 MiB 且引擎负载持续低于 1% 达 60 秒的进程。可能包含正常的模型缓存。
-      </p>
+      {list.length > 0 && <p className="instrument-note">所有显卡 · 可能包含正常的模型缓存</p>}
     </section>
   )
 }
@@ -563,6 +563,22 @@ export function Insights({ data, gpu, detail, paused }: View & { paused: boolean
       <section className="panel instrument workload">
         <SectionTitle
           icon={Activity}
+          help={
+            <Help title="算力使用时长" hint="各项分别按有效采样统计，时段可能重叠。">
+              <p>
+                <strong>GPU 利用率</strong> 达到 10% 计为活跃，达到 90%
+                计为高载。「最长连续高载」只取持续时间最长的一段。
+              </p>
+              <p>
+                <strong>计算引擎</strong> 利用率达到 10%
+                计为活跃。多种任务都能占用该引擎，具体任务数和队列进度可在已接入的应用详情中查看。
+              </p>
+              <p>
+                <strong>轻载高显存</strong> 指 GPU 利用率低于 10%，同时可用显存不超过总量的一半。
+              </p>
+              <p>各项分别按有效采样时长计算，时段可能重叠。</p>
+            </Help>
+          }
           aside={<span>所选时段 · 显存峰值 {quantity(data.history.stats.vram?.max, 'GiB', 2)}</span>}
         >
           算力使用
@@ -570,27 +586,22 @@ export function Insights({ data, gpu, detail, paused }: View & { paused: boolean
         <div className="workload-grid">
           {(
             [
-              ['GPU 活跃', r.activeSec, r.loadSec, '利用率 ≥ 10%'],
-              ['最长连续高载', r.longestBusySec, r.loadSec, '利用率 ≥ 90%'],
-              ['计算引擎活跃', r.computeSec, r.computeCoverageSec, '计算引擎 ≥ 10%'],
-              ['轻载高显存', r.residentSec, r.residencyCoverageSec, '利用率 < 10%，可用显存 ≤ 50%'],
+              ['GPU 活跃', r.activeSec, r.loadSec],
+              ['最长连续高载', r.longestBusySec, r.loadSec],
+              ['计算引擎活跃', r.computeSec, r.computeCoverageSec],
+              ['轻载高显存', r.residentSec, r.residencyCoverageSec],
             ] as const
-          ).map(([title, n, valid, note]) => (
+          ).map(([title, n, valid]) => (
             <div key={title}>
               <span>{title}</span>
               <strong>{valid > 0 ? elapsed(n) : '—'}</strong>
               <div className="workload-bar">
                 {valid > 0 && <i style={{ width: Math.min(100, (n * 100) / valid) + '%' }} />}
               </div>
-              <small>
-                {note} · 有效 {elapsed(valid)}
-              </small>
+              <small>有效采样 {elapsed(valid)}</small>
             </div>
           ))}
         </div>
-        <p className="instrument-note">
-          各项按有效读数分别计算，时段可能重叠。计算引擎活动包含多种工作负载。任务数与队列进度可在已接入的应用详情中查看。
-        </p>
       </section>
       <div className="instruments insight-grid">
         <section className="panel instrument">

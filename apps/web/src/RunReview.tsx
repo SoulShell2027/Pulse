@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { CalendarRange, ChevronDown, ChevronRight } from 'lucide-react'
 import { SectionTitle, quantity } from './Hardware'
+import { Help } from './Help'
 import { useFeed } from './useFeed'
 import { fmt, percent, type Data, type GPU } from './model'
 import { Replay } from './Replay'
@@ -106,13 +107,28 @@ function Compare({ report, gpu }: { report: Review; gpu: boolean }) {
   const [week, set] = useState(false)
   const rows = week ? report.weekly : report.daily
   const labels = week ? ['本周', '上周'] : ['今天', '昨天']
+  // The report carries the host's calendar date. Keep that weekday in any browser time zone.
+  const weekday = '日一二三四五六'[new Date(report.days.at(-1)!.date).getUTCDay()]
   const heads = gpu
     ? ['GPU 平均', '高载时间', '负载有效', '显卡用电', '功耗有效']
     : ['CPU 平均', '有效采样']
   return (
     <div className="review-compare">
       <div className="review-switch">
-        <h3>同期对比</h3>
+        <div className="instrument-heading">
+          <h3>同期对比</h3>
+          <Help title="同期对比" hint="今天和昨天、本周和上周都按相同的时段比较。">
+            <p>
+              按日从每天零点算起，按周从周一零点算起。两边都只统计已结束的 5
+              分钟时段，截止时间按主机时区确定。
+            </p>
+            <p>
+              缺测时段不计入统计。比较{gpu ? '用电量和高载时间' : '平均利用率'}时，请先核对两边的有效采样
+              {gpu ? '时长' : '次数'}。
+            </p>
+            {gpu && <p>高载时间统计 GPU 利用率达到或超过 90% 的时长。</p>}
+          </Help>
+        </div>
         <div className="categories" role="group" aria-label="同期对比方式">
           <button aria-pressed={!week} onClick={() => set(false)}>
             按日
@@ -147,8 +163,7 @@ function Compare({ report, gpu }: { report: Review; gpu: boolean }) {
         ))}
       </div>
       <p>
-        {week ? '周一零点起，至各周相同星期的' : '从各日零点至'} {report.until}，按已结束的 5
-        分钟时段统计。{gpu ? '高载指 GPU 利用率 ≥ 90%。' : ''}缺测不补零，比较总量时请核对采样覆盖。
+        {week ? `周一 00:00 至周${weekday}` : '每日 00:00 至'} {report.until}
       </p>
     </div>
   )

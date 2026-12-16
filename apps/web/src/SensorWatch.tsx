@@ -93,7 +93,7 @@ function Trace({ pin, frames, mini = false }: { pin: PinInfo; frames: SensorFram
             {frames.length > 0 && time(frames[0].t) + ' – ' + time(end) + ' · '}
             {count} 次有效读数{peak && peak.y !== min && ' · 峰值时间 ' + time(peak.t)}
           </p>
-          <p className="hint">仅统计本次打开硬件页收到的近 5 分钟读数。离开页面后清空曲线。</p>
+          <p className="hint">本次浏览近 5 分钟 · 离开硬件页后清空曲线</p>
         </>
       )}
     </>
@@ -293,7 +293,7 @@ export function SensorWatch({
                 '自动选择'
               )}
               {' · '}
-              {rest ? '已暂停更新' : '本次浏览 · 最近 5 分钟'} · 点按查看详情
+              {rest ? '已暂停更新' : '本次浏览 · 最近 5 分钟'}
             </>
           ) : (
             '选择要固定观察的传感器。'

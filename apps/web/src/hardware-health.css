@@ -75,7 +75,8 @@
     }
   }
 }
-.thermal-details h3,
+.thermal-issues h3,
+.thermal-baseline,
 .thermal-details li > div {
   display: flex;
   align-items: center;
@@ -89,8 +90,12 @@
   font-weight: 600;
   font-size: 1rem;
 }
-.thermal-details h3 {
+.thermal-issues h3,
+.thermal-baseline {
   margin: 0 0 6px;
+}
+.thermal-baseline h3 {
+  margin: 0;
 }
 .thermal-details small {
   font-weight: 450;
@@ -141,13 +146,6 @@
 .thermal-details progress::-webkit-progress-value {
   background: var(--aqua);
   border-radius: 4px;
-}
-.thermal-details summary {
-  cursor: pointer;
-  min-height: 42px;
-  line-height: 42px;
-  color: var(--aqua);
-  font-size: 0.9rem;
 }
 .thermal-issues {
   padding: 14px 16px;

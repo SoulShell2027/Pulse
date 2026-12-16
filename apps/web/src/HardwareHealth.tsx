@@ -2,6 +2,7 @@ import { useContext, useState } from 'react'
 import { Dialog } from '@pulse/ui'
 import { ChevronRight, HeartPulse, TriangleAlert } from 'lucide-react'
 import { fmt, type HardwareHealth, type ThermalProfile } from './model'
+import { Help } from './Help'
 import { Rhythm } from './Rhythm'
 import { Rolling } from './Rolling'
 import './hardware-health.css'
@@ -172,9 +173,26 @@ export function HealthPanel({ health }: { health: HardwareHealth }) {
                 ))}
               </div>
             )}
-            <h3>
-              温度基线<small>近 14 天 · {ready} 项可比较</small>
-            </h3>
+            <div className="thermal-baseline">
+              <div className="instrument-heading">
+                <h3>温度基线</h3>
+                <Help title="温度基线与提醒" hint="按负载比较近期温度，持续达到提醒线 30 秒才提示。">
+                  <p>
+                    CPU 和各张 GPU 分别按负载统计。低于 20% 为轻载，20% 至不足 60% 为中载，60%
+                    及以上为高载。其他部件合并统计，未确认的主板通道不参与。
+                  </p>
+                  <p>每组每分钟至少要有 5 次有效采样，累计 30 个有效分钟后开始比较。</p>
+                  <p>
+                    在平均温度上加 8 °C 或 3 倍标准差，取较高值作为提醒线。连续达到提醒线 30
+                    秒才提示，切换负载组或中断后重新计时。
+                  </p>
+                  <p>
+                    温升只反映相对近期的变化。是否限频以驱动报告为准。判断累计错误时，请结合发生时间和变化趋势。
+                  </p>
+                </Help>
+              </div>
+              <small>近 14 天 · {ready} 项可比较</small>
+            </div>
             {!rows.length && <p>当前没有可用于建立温度基线的读数。</p>}
             <ul>
               {rows.map((p) => (
@@ -214,20 +232,6 @@ export function HealthPanel({ health }: { health: HardwareHealth }) {
                 }[health.storage]
               }
             </p>
-            <details>
-              <summary>如何判断温升</summary>
-              <p>
-                CPU 和各张 GPU 按各自负载分组，低于 20% 为轻载，20% 至不足 60%
-                为中载，其余为高载。其他部件合并不同负载。未经确认的主板通道不参与统计。
-              </p>
-              <p>
-                每分钟至少有 5 次有效采样才计入该组，积累 30 分钟后开始比较。提醒线在均值上加 8 °C 或 3
-                倍标准差，取升幅较大者。连续达到 30 秒才提示，切换负载组或中断会重新计时。
-              </p>
-              <p>
-                温升仅反映相对近期的变化。设备限频以驱动报告为准。累计错误请结合发生时间和变化趋势判断。
-              </p>
-            </details>
           </div>
         </Dialog>
       )}

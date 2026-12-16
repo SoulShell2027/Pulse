@@ -79,24 +79,19 @@ export function AppStorageControl({
               {state.warning && <p role="alert">{warnings[state.warning]}</p>}
               {state.enabled ? (
                 <p>
-                  可回看最近 24 小时。每 30 秒左右写入此主机，重启后恢复。
-                  {state.savedAt ? ' 最近保存于 ' + time(state.savedAt) + '。' : ' 等待首次保存。'}
+                  约每 30 秒保存一次，重启后可回看最近 24 小时。
+                  {state.savedAt ? '上次保存于 ' + time(state.savedAt) + '。' : '等待首次保存。'}
                 </p>
               ) : (
-                <p>
-                  当前仅在内存中记录，重启看板后重新积累。开启后将从当前 30
-                  秒分组开始写入此主机，可回看最近 24 小时。
-                </p>
+                <p>重启看板后内存记录会清空。开启保存后，从当前 30 秒分组开始保留最近 24 小时的记录。</p>
               )}
               <p>
-                保存名称、监听地址和端口、资源峰值、定时检查结果及事件。能访问此看板的访客也能查看记录。不会记录命令行或网页内容。
+                记录包含应用名、监听地址和端口、资源峰值、定时检查结果及事件。所有看板访客可见。不会记录命令行或网页内容。
               </p>
               {!state.canManage && <p>仅能在这台主机上修改保存设置。</p>}
               {state.canManage && paused && <p>请先恢复实时更新。</p>}
               {removing && (
-                <p role="alert">
-                  确认清除这台主机上已保存的应用运行记录？将继续在内存中记录，不会影响硬件历史。
-                </p>
+                <p role="alert">确认清除本机磁盘上的应用记录？将继续在内存中记录，硬件历史保留。</p>
               )}
               {error && <p role="alert">未能确认更改，请检查本机存储状态后重试。</p>}
               <div className="app-storage-actions">

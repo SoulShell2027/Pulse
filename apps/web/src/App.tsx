@@ -50,6 +50,7 @@ import { HostInfo, Processes, Resources } from './Resources'
 import { Hardware } from './Hardware'
 import { Applications } from './Applications'
 import { Devices } from './Devices'
+import { Help } from './Help'
 import { QuickFind } from './QuickFind'
 import { useFeed } from './useFeed'
 import type { Fleet } from './deviceConfig'
@@ -414,7 +415,18 @@ export function App() {
       </header>
       <main className={'wrap' + (paused || error ? ' is-static' : '')}>
         <div className="page-head">
-          <h1>{titles[page]}</h1>
+          {page === 'devices' ? (
+            <div className="hub-heading">
+              <h1>{titles[page]}</h1>
+              <Help title="设备读数" hint="外圈显示最忙的 GPU，内圈显示 CPU。">
+                <p>外圈显示最忙的 GPU 利用率，内圈显示 CPU 利用率。</p>
+                <p>可用显存按单卡排名，仅比较当前分组中已更新的设备。</p>
+                <p>各设备显示自己的采样时间。响应时间由本机测量。</p>
+              </Help>
+            </div>
+          ) : (
+            <h1>{titles[page]}</h1>
+          )}
           {page === 'processes' && data && (
             <span className="last-sync">更新于 {time(data.live.time)}</span>
           )}

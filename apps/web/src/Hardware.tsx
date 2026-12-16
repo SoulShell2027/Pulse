@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { BoardExplorer } from './BoardExplorer'
+import { Help } from './Help'
 import { GraphicsBoard, MemoryModule, DriveModule, NetworkModule } from './PartVisuals'
 import {
   engines,
@@ -45,18 +46,23 @@ const bounded = (n: number) => Math.max(0, Math.min(1, n))
 export function SectionTitle({
   icon: Icon,
   children,
+  help,
   aside,
 }: {
   icon: LucideIcon
   children: ReactNode
+  help?: ReactNode
   aside?: ReactNode
 }) {
   return (
     <div className="instrument-title">
-      <h2>
-        <Icon size={21} />
-        {children}
-      </h2>
+      <div className="instrument-heading">
+        <h2>
+          <Icon size={21} />
+          {children}
+        </h2>
+        {help}
+      </div>
       {aside}
     </div>
   )
@@ -247,8 +253,14 @@ function Graphics({ gpu, view }: { gpu: GPU; view: View }) {
       />
       <EngineBars values={{ ...gpu.engines, encode: v.encode, decode: v.decode }} detail={view.detail} />
       <MetricStrip view={view} ids={['smClock', 'memClock', 'videoClock']} />
-      <details className="readout">
+      <details className="readout gpu-readout">
         <summary>显存与 PCIe 链路</summary>
+        <span className="readout-help">
+          <Help title="显存与 PCIe 链路" hint="显存活动率反映读写时长，BAR1 表示映射窗口。">
+            <p>显存活动率是采样期间显存发生读写的时间占比。查看已用容量，请看「显存占用」。</p>
+            <p>BAR1 是主机访问显存的映射窗口。计算显存占用时无需加上 BAR1 已用量。</p>
+          </Help>
+        </span>
         <MetricStrip
           view={view}
           ids={['bus', 'pcieSpeed', 'pcieWidth']}
@@ -263,12 +275,16 @@ function Graphics({ gpu, view }: { gpu: GPU; view: View }) {
             ['PCIe 累计重放', quantity(v.pcieReplays, '次')],
           ]}
         />
-        <p className="instrument-note">
-          显存活动率指发生读写的时间占比。BAR1 是主机访问显存的映射窗口，不计入额外显存。
-        </p>
       </details>
-      <details className="readout">
+      <details className="readout gpu-readout">
         <summary>{limited ? '限频信号已触发 · ' : ''}功耗、散热与纠错</summary>
+        <span className="readout-help">
+          <Help title="功耗、散热与纠错" hint="是否触发限频以驱动报告为准。">
+            <p>温度上限由设备报告。判断是否已经限频，请看驱动报告的功耗限频、温度限频和外部供电限制。</p>
+            <p>计算和图形上下文都包含空闲进程。同一进程可能同时出现在两组中。</p>
+            <p>驱动重新加载后，累计值可能重置。没有读数的指标显示为「—」或隐藏。</p>
+          </Help>
+        </span>
         <MetricStrip view={view} ids={['power', 'instant', 'memTemp']} />
         <MetricStrip view={view} ids={['powerHeadroom', 'fanRPM']} labels={{ fanRPM: '风扇 1 · NVML' }} />
         <Facts
@@ -301,9 +317,6 @@ function Graphics({ gpu, view }: { gpu: GPU; view: View }) {
             ['已纠正 / 未纠正', fmt(v.eccCorrected, 0) + ' / ' + fmt(v.eccUncorrected, 0)],
           ]}
         />
-        <p className="instrument-note">
-          上下文统计含空闲进程，两类可能重叠。累计值来自驱动，重载后可能重置。温度上限取自设备报告，实际限频以驱动标志为准。未报告的读数显示为「—」或隐藏。
-        </p>
       </details>
     </section>
   )
@@ -358,6 +371,15 @@ function nvmeWarnings(flags: number) {
   if (flags & ~31) active.push('其他控制器警告')
   return active.join('、')
 }
+function hasNvmeReadings({ values: v }: Drive) {
+  return (
+    v.spare != null ||
+    v.readGiB != null ||
+    v.writeGiB != null ||
+    v.mediaErrors != null ||
+    v.criticalWarning != null
+  )
+}
 function Storage({ drive }: { drive: Drive }) {
   const v = drive.values
   return (
@@ -378,18 +400,14 @@ function Storage({ drive }: { drive: Drive }) {
           ['通电', quantity(v.hours, '小时')],
         ]}
       />
-      {v.spare != null ||
-      v.readGiB != null ||
-      v.writeGiB != null ||
-      v.mediaErrors != null ||
-      v.criticalWarning != null ? (
+      {!!v.criticalWarning && (
+        <p className="instrument-note drive-warning">{nvmeWarnings(v.criticalWarning)}</p>
+      )}
+      {hasNvmeReadings(drive) && (
         <details className="readout">
           <summary>
             NVMe 寿命与错误{v.mediaErrors ? ' · 介质错误 ' + fmt(v.mediaErrors, 0) + ' 次' : ''}
           </summary>
-          {!!v.criticalWarning && (
-            <p className="instrument-note drive-warning">{nvmeWarnings(v.criticalWarning)}</p>
-          )}
           <Facts
             rows={[
               ['累计读取', lifetimeSize(v.readGiB)],
@@ -413,12 +431,8 @@ function Storage({ drive }: { drive: Drive }) {
                 : [['临界温度累计', quantity(v.criticalMinutes, '分钟')] as [string, string]]),
             ]}
           />
-          <p className="instrument-note">
-            读写量来自控制器的主机数据计数。非安全关机代表设备断电前未收到关机通知。错误日志条数和介质错误次数分别统计。
-            {!!drive.thermometers?.length && '探头按控制器原始编号列出，具体测点由厂商定义。'}
-          </p>
         </details>
-      ) : null}
+      )}
     </div>
   )
 }
@@ -480,10 +494,12 @@ function MemorySlots({ sys }: { sys: Sys }) {
           ))}
         </ul>
       )}
-      {!!temps.length && <Facts rows={temps.map((s) => [s.name, quantity(s.value, '°C', 1)])} />}
-      <p className="instrument-note">
-        速率和电压取自固件配置。温度按传感器编号展示，与插槽的对应关系未经确认。
-      </p>
+      {!!temps.length && (
+        <>
+          <Facts rows={temps.map((s) => [s.name, quantity(s.value, '°C', 1)])} />
+          <p className="instrument-note">温度传感器与插槽的对应关系尚未确认。</p>
+        </>
+      )}
     </details>
   )
 }
@@ -493,7 +509,20 @@ function SystemActivity({ sys }: { sys: Sys }) {
   const events = sys.bootEvents
   return (
     <section className="panel instrument">
-      <SectionTitle icon={History} aside={<span>持续运行 {duration(sys.uptime)}</span>}>
+      <SectionTitle
+        icon={History}
+        aside={<span>持续运行 {duration(sys.uptime)}</span>}
+        help={
+          !!events?.length && (
+            <Help title="开关机记录" hint="事件时间按浏览器所在时区显示。">
+              <p>
+                时间按当前浏览器所在的时区显示。事件 12 表示 Windows 已启动，事件 13 表示系统开始关机。
+              </p>
+              <p>事件 41 的时间是下次启动时发现异常的时刻。仅凭这条记录无法确定断电时间或原因。</p>
+            </Help>
+          )
+        }
+      >
         开关机记录
       </SectionTitle>
       {events?.length ? (
@@ -510,9 +539,6 @@ function SystemActivity({ sys }: { sys: Sys }) {
               </li>
             ))}
           </ol>
-          <p className="instrument-note">
-            时间按当前浏览器时区显示。事件 41 记录下次启动时检测到异常的时刻，无法据此确定断电时间或原因。
-          </p>
         </details>
       ) : (
         <p className="instrument-note">暂未读到 Windows 开关机事件。</p>
@@ -528,6 +554,11 @@ export function Hardware(view: View) {
   const used = sys.total > 0 && sys.values.ram != null ? sys.values.ram / sys.total : undefined
   const measured = (...ids: Metric[]) => ids.filter((k) => sys.values[k] != null || data.history.stats[k])
   const boardTemps = measured('pchTemp', 'vrmTemp')
+  const tcp =
+    sys.values.tcp4Retransmits != null ||
+    sys.values.tcp6Retransmits != null ||
+    sys.values.tcp4Connections != null ||
+    sys.values.tcp6Connections != null
   return (
     <>
       <BoardExplorer {...view} />
@@ -571,6 +602,14 @@ export function Hardware(view: View) {
       >
         <SectionTitle
           icon={MemoryStick}
+          help={
+            !!sys.modules?.length && (
+              <Help title="内存条与插槽" hint="内存条的速率和电压取自固件配置。">
+                <p>固件提供插槽、容量、速率和电压等配置信息。实际运行速率和电压可能变化。</p>
+                <p>温度按传感器编号列出，仅凭编号无法确认传感器对应哪个插槽。</p>
+              </Help>
+            )
+          }
           aside={
             <span>
               {percent(used == null ? undefined : used * 100)} · 共 {fmt(sys.total)} GiB
@@ -593,7 +632,30 @@ export function Hardware(view: View) {
         className="panel instrument"
         style={style({ '--accent': 'var(--cyan)' })}
       >
-        <SectionTitle icon={HardDrive} aside={<span>物理磁盘合计</span>}>
+        <SectionTitle
+          icon={HardDrive}
+          aside={<span>物理磁盘合计</span>}
+          help={
+            !!sys.drives?.length && (
+              <Help title="磁盘健康与读写" hint="健康读数约每 30 秒刷新。">
+                <p>
+                  健康读数约每 30 秒刷新。磨损比例来自硬盘寿命估计。没有读写时，磁盘可能不提供响应时间。
+                </p>
+                {sys.drives.some(hasNvmeReadings) && (
+                  <>
+                    <p>
+                      NVMe 累计读写量来自控制器记录的主机数据。非安全关机表示磁盘断电前未收到关机通知。
+                    </p>
+                    <p>控制器分别统计错误日志条数和介质错误次数。判断介质异常时，请查看「介质错误」。</p>
+                    {sys.drives.some((d) => d.thermometers?.length) && (
+                      <p>温度探头沿用控制器的原始编号。具体测温位置由厂商定义。</p>
+                    )}
+                  </>
+                )}
+              </Help>
+            )
+          }
+        >
           存储
         </SectionTitle>
         <MetricStrip
@@ -606,20 +668,36 @@ export function Hardware(view: View) {
             <Storage key={d.id} drive={d} />
           ))}
         </div>
-        <p className="instrument-note">
-          {sys.drives?.length
-            ? '健康读数约每 30 秒刷新。磨损比例来自硬盘寿命估计，无读写时可能没有响应时间。'
-            : '物理磁盘读数尚不可用。各卷容量见设备信息。'}
-        </p>
+        {!sys.drives?.length && (
+          <p className="instrument-note">物理磁盘读数尚不可用。各卷容量见设备信息。</p>
+        )}
       </section>
       <div className="instruments">
         <section id="part-net" tabIndex={-1} className="panel instrument">
-          <SectionTitle icon={Network}>网络接口</SectionTitle>
+          <SectionTitle
+            icon={Network}
+            help={
+              (!!sys.adapters?.length || tcp) && (
+                <Help title="网络接口" hint="网卡计数按接口显示，TCP 活动按整机统计。">
+                  {!!sys.adapters?.length && (
+                    <p>
+                      网卡累计量来自系统计数器，重连或重启后可能重置。错误和丢弃只反映本机网卡的状态。
+                    </p>
+                  )}
+                  {tcp && (
+                    <p>
+                      Windows 按协议统计整台主机的 TCP
+                      活动，包含本机连接。重传速率无法直接换算为端到端丢包率。
+                    </p>
+                  )}
+                </Help>
+              )
+            }
+          >
+            网络接口
+          </SectionTitle>
           <MetricStrip view={view} ids={['rx', 'tx', ...measured('netErrors', 'netDiscards')]} />
-          {(sys.values.tcp4Retransmits != null ||
-            sys.values.tcp6Retransmits != null ||
-            sys.values.tcp4Connections != null ||
-            sys.values.tcp6Connections != null) && (
+          {tcp && (
             <details className="readout">
               <summary>主机 TCP 连接与重传</summary>
               <Facts
@@ -630,19 +708,12 @@ export function Hardware(view: View) {
                   ['IPv6 重传', quantity(sys.values.tcp6Retransmits, '段/秒', 2)],
                 ]}
               />
-              <p className="instrument-note">
-                Windows 按协议统计整台主机的 TCP 活动，包含本机连接。重传速率无法直接换算为端到端丢包率。
-              </p>
             </details>
           )}
           {sys.adapters?.map((a) => (
             <Interface key={a.name} adapter={a} />
           ))}
-          <p className="instrument-note">
-            {sys.adapters?.length
-              ? '累计量来自系统网卡计数器，重连或重启后可能重置。错误和丢弃仅反映本机网卡状态。'
-              : '暂无活动物理网卡读数'}
-          </p>
+          {!sys.adapters?.length && <p className="instrument-note">暂无活动物理网卡读数</p>}
         </section>
         <section
           id="part-cool"
