@@ -1,0 +1,147 @@
+.task-control,
+.task-import,
+.task-instance header,
+.task-readings,
+.task-counts,
+.task-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.task-control {
+  font-size: 0.84rem;
+  color: var(--secondary);
+  min-height: 40px;
+  gap: 7px;
+}
+.task-control svg,
+.task-control:hover,
+.task-counts b {
+  color: var(--aqua);
+}
+.task-sheet {
+  display: grid;
+  gap: 16px;
+  font-size: 0.9rem;
+  color: var(--secondary);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  line-height: 1.52;
+}
+.task-tabs {
+  border-radius: 18px;
+  padding: 4px;
+  background: var(--well);
+  gap: 4px;
+}
+.task-tabs button {
+  flex: 1;
+  min-height: 36px;
+  border-radius: 15px;
+  font-size: 0.85rem;
+  font-weight: 570;
+}
+.task-tabs button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--aqua) 14%, transparent);
+  color: var(--aqua);
+}
+.task-sheet p,
+.task-instance small {
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.65;
+}
+.task-sheet code,
+.task-instance {
+  padding: 14px;
+  background: var(--well);
+  border-radius: 17px;
+  overflow-wrap: anywhere;
+}
+.task-instance {
+  display: grid;
+  gap: 9px;
+}
+.task-instance header {
+  justify-content: space-between;
+}
+.task-readings,
+.task-counts {
+  font-size: 0.83rem;
+  font-variant-numeric: tabular-nums;
+}
+.task-readings b,
+.task-instance strong,
+.task-compare td {
+  color: var(--ink);
+  font-weight: 600;
+}
+.task-instance progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--aqua);
+}
+.task-sheet select,
+.task-compare input {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  background: var(--well);
+  color: var(--ink);
+  font-size: 1rem;
+}
+.task-compare input {
+  width: 7em;
+  margin: 0 5px;
+}
+.task-compare {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.task-import button {
+  font-size: 0.86rem;
+  min-height: 36px;
+}
+.task-import button:disabled {
+  color: var(--muted);
+}
+.task-sheet [role='alert'] {
+  color: var(--orange);
+}
+.task-compare table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.86rem;
+  border-collapse: collapse;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.task-compare th,
+.task-compare td {
+  padding: 10px 2px;
+  text-align: right;
+  border-bottom: 1px solid var(--border);
+}
+.task-compare th {
+  font-weight: 500;
+}
+.task-compare th:first-child {
+  text-align: left;
+}
+@media (max-width: 420px) {
+  .task-compare table {
+    font-size: 0.78rem;
+  }
+  .task-tabs button {
+    font-size: 0.8rem;
+  }
+  .task-sheet select {
+    font-size: 0.89rem;
+  }
+}

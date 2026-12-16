@@ -1,7 +1,7 @@
 {
   "name": "pulse-monitor",
   "private": true,
-  "version": "7.3.0",
+  "version": "7.4.0",
   "edition": "organic",
   "packageManager": "pnpm@11.2.2",
   "engines": {

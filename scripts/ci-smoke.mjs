@@ -83,6 +83,8 @@ async function checkDashboard(address, expectedVersion, signal, previous) {
   const nearby = await api('devices/discovery')
   assert(!nearby.enabled && nearby.status === 'disabled' && nearby.candidates?.length === 0)
   assert.deepEqual((await api('devices/events')).events, [])
+  const tasks = await api('tasks')
+  assert(Array.isArray(tasks.current) && Array.isArray(tasks.recent) && tasks.time > 0)
   return { ...replay.sample, gpu: live.gpus?.[0]?.index ?? 0 }
 }
 

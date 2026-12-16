@@ -131,6 +131,60 @@ func history(dir string) int {
 	check(n > 0, "empty history copy")
 	return n
 }
+
+// A fixture in the temporary binary directory exposes aggregate counts only.
+// Never reuse a user's apps.json, probe a real workload or bind a LAN socket.
+func taskFixture(bin string) func() {
+	exe, err := os.Executable()
+	must(err)
+	check(filepath.Dir(exe) == filepath.Dir(bin) && filepath.Base(bin) == "pulse"+filepath.Ext(exe), "expected an isolated binary")
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	must(err)
+	port := ln.Addr().(*net.TCPAddr).Port
+	rules, err := json.Marshal([]map[string]any{{"address": "127.0.0.1", "port": port, "monitor": "comfyui", "process": filepath.Base(exe), "name": "Pulse fixture", "protocol": "http"}})
+	must(err)
+	path := filepath.Join(filepath.Dir(bin), "apps.json")
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	must(err)
+	_, err = f.Write(rules)
+	must(err)
+	must(f.Close())
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /prompt", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"exec_info":{"queue_remaining":0}}`)
+	})
+	server := http.Server{Handler: mux, ReadTimeout: 2 * time.Second, WriteTimeout: 2 * time.Second}
+	go server.Serve(ln)
+	return func() { server.Close(); must(os.Remove(path)) }
+}
+
+func checkTasks(addr string) {
+	var report struct {
+		Time, At int64
+		Partial  bool
+		Current  []struct {
+			PID                     int
+			Adapter, Source, Status string
+			Work                    *struct{ Remaining *int }
+		}
+		Recent []json.RawMessage
+	}
+	get(addr, "tasks", &report)
+	check(report.Time > 0 && report.Current != nil && report.Recent != nil, "invalid task response")
+	if report.Partial {
+		fmt.Print("Task API partial, fixture skipped; ")
+		return
+	}
+	for _, row := range report.Current {
+		if row.PID == os.Getpid() {
+			check(row.Adapter == "comfyui" && row.Source == "native" && row.Status == "reported" && row.Work != nil && row.Work.Remaining != nil && *row.Work.Remaining == 0, "missing aggregate fixture")
+			fmt.Print("Task fixture: 0 remaining; ")
+			return
+		}
+	}
+	check(false, "fixture process absent")
+}
 func audit(addr, gpu string, s Snapshot, restarted bool) {
 	sys := s.Live.System
 	withCapacity, withType := 0, 0
@@ -191,6 +245,7 @@ func audit(addr, gpu string, s Snapshot, restarted bool) {
 	}
 	get(addr, "apps", &apps)
 	check(apps.Local && apps.Listeners != nil, "missing application inventory")
+	checkTasks(addr)
 	var devices struct {
 		CanManage bool
 		Devices   []struct {
@@ -272,6 +327,8 @@ func main() {
 	}
 	baseline := replay(original, live.Live.Time, gpu)
 	n := history(dir)
+	removeFixture := taskFixture(bin)
+	defer removeFixture()
 	if len(os.Args) == 4 {
 		ip, err := netip.ParseAddr(os.Args[3])
 		check(err == nil && ip.Is4() && ip.IsPrivate(), "peer must be a private IPv4 address")

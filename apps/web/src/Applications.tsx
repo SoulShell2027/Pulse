@@ -1,3 +1,4 @@
+import { TaskPanel } from './TaskPanel'
 import {
   memo,
   useCallback,
@@ -649,8 +650,9 @@ function AppWorkspace({ data, paused, offline, storageKey }: Props & { storageKe
   return (
     <>
       <Overview sample={sample} entries={entries} filter={filter} choose={choose} a={actions} />
-      {(!!sample.stopped?.length || sample.storage) && (
+      {(local || !!sample.stopped?.length || sample.storage) && (
         <div className="app-records">
+          {local && <TaskPanel paused={paused || stale} />}
           {!!sample.stopped?.length && <StoppedApps rows={sample.stopped} paused={paused || stale} />}
           {sample.storage && (
             <AppStorageControl

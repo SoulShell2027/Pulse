@@ -89,4 +89,10 @@ sudo /bin/bash -p ./sample-power.sh
 
 「设备 → 布局」调整密度与顺序。点候选数比较显卡。开启单台设备的历史汇总后，可在「历史对比」拖动查看同一时刻的读数。连接与采样变化记录在本机「设备动态」里。
 
+任务说明　打开本机「应用 → 任务与成本」。在可执行文件旁的 apps.json 数组中加入规则，保留已有配置，重启看板后生效。示例 {"adapter":"ffmpeg","monitor":"process"} 只识别进程，适用于 ffmpeg、blender、docker、lmstudio、comfyui、ollama、vllm。
+
+仅授权自己的监听应用。例 {"process":"python.exe","address":"127.0.0.1","port":8188,"name":"ComfyUI","protocol":"http","monitor":"comfyui"} 读取运行与等待合计。进程名、监听地址和端口必须与实际相符。ollama 仅检查版本接口响应，vllm 只显示接口报告的负载。
+
+提供 GET /pulse-metrics 的本机数值插件可设置 "monitor":"metrics" 和对应的 "adapter"。连续两次明确报告 running 大于 0，才记录可估算费用的任务时段。按同期显卡整体用电估价，包含并发任务。已结束时段可导出后在另一台设备导入对比。
+
 「洞察 → 设备画像」按本机历史比较低载功耗、同功耗温度和风扇变化。点「运行线索」可回放当时的采样。「今日应用活动」按主机当地日期汇总服务活跃时间、重启与响应异常。未开启应用记录保存时只统计本次运行。

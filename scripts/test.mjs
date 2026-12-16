@@ -21,6 +21,7 @@ run(process.execPath, [
   'scripts/scene-views.test.mjs',
   'scripts/hardware-profile.test.mjs',
   'scripts/sensor-display.test.mjs',
+  'scripts/task-compare.test.mjs',
   'scripts/tower.test.mjs',
 ])
 run('go', ['vet', './...'], goDir)
