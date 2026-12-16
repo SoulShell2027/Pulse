@@ -21,6 +21,21 @@
 }
 .fleet-header > div {
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fleet-header .fleet-platform {
+  color: var(--ink);
+  font-weight: 530;
+  margin-bottom: 3px;
+}
+@media (min-width: 961px) {
+  /* Keep rings level when a 6.x peer has no platform metadata. */
+  .fleet:has(.fleet-platform) .fleet-header {
+    min-height: 6.4rem;
+  }
+  .fleet:has(.fleet-platform) .fleet-header > div {
+    align-self: flex-start;
+  }
 }
 .fleet-header .action {
   flex-shrink: 0;
@@ -101,6 +116,8 @@
 }
 .fleet-rows > div {
   display: grid;
+  overflow-wrap: anywhere;
+  min-width: 0;
   gap: 4px;
   padding-top: 14px;
   border-top: 1px solid var(--border);

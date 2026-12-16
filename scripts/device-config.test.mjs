@@ -31,6 +31,64 @@ test('Groups and opt-in permissions survive edits to other devices', () => {
   assert.ok(validateDevice({ ...target, group: '好'.repeat(25) }, []))
 })
 
+test('Cross-platform names are searchable and unified memory never qualifies as dedicated VRAM', () => {
+  const apple = {
+    address: '192.168.0.37:9610',
+    live: {
+      system: {
+        name: 'mini',
+        platform: 'darwin',
+        architecture: 'arm64',
+        model: 'Mac16,10',
+        unifiedMemory: true,
+        total: 24,
+        values: { cpu: 0, ram: 4 },
+      },
+      gpus: [{ index: 0, name: 'M4', total: 24, values: { gpu: 0, free: 20, vram: 4, power: 0 } }],
+    },
+  }
+  const mac = hostRow(apple, false, false)
+  const legacy = row('6.x', [{ free: 8, vram: 2, gpu: 1, power: 70 }])
+  const linux = hostRow(
+    {
+      address: 'vm',
+      live: {
+        system: { name: 'node', platform: 'linux', architecture: 'amd64', model: 'WSL 2', values: {} },
+        gpus: null,
+      },
+    },
+    true,
+    false,
+  )
+  const rows = [mac, legacy, linux]
+  assert.equal(mac.identity, 'macOS · arm64 · Mac16,10')
+  assert.equal(legacy.identity, '')
+  assert.deepEqual(matchingHosts(rows, 'MacOS arm64 mac16 统一内存', '', 'default', false), [mac])
+  assert.deepEqual(matchingHosts(rows, 'linux x64 WSL', '', 'default', false), [linux])
+  assert.deepEqual(matchingHosts(rows, '', '0', 'free', false), [legacy])
+  assert.equal(leadingHost(rows, 'free'), legacy)
+  assert.equal(leadingHost([mac], 'gpu'), mac)
+  assert.deepEqual(
+    fittingCards(rows, 0).map((c) => c.row),
+    [legacy],
+  )
+  assert.deepEqual(fleetStats(rows), { cards: 2, watts: 70, powerCount: 2, used: 2, usedCount: 1 })
+  const mixed = hostRow(
+    {
+      ...apple,
+      live: {
+        ...apple.live,
+        system: { values: {} },
+        gpus: [{ ...apple.live.gpus[0], unified: true }, ...legacy.peer.live.gpus],
+      },
+    },
+    true,
+    false,
+  )
+  assert.equal(mixed.free, 8)
+  assert.equal(fleetStats([mixed]).used, 2)
+})
+
 function row(alias, values, stale = false, cpu = 10) {
   return hostRow(
     {

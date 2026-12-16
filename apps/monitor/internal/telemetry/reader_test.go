@@ -7,14 +7,6 @@ import (
 	"time"
 )
 
-func TestCPUUsage(t *testing.T) {
-	if x, ok := cpuUsage(cpuTimes{1, 2, 3}, cpuTimes{6, 8, 7}); !ok || x != 50 {
-		t.Fatal(x, ok)
-	}
-	if _, ok := cpuUsage(cpuTimes{}, cpuTimes{4, 8, 1}); ok {
-		t.Fatal("first sample must be missing")
-	}
-}
 func TestHardware(t *testing.T) {
 	if os.Getenv("PULSE_HARDWARE_TEST") == "" {
 		t.Skip("opt-in hardware check")

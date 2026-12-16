@@ -83,7 +83,7 @@ func appView(r *http.Request, access Access, sample applications.Sample) appList
 			b.Current = l.PID == os.Getpid() && l.Port == int(here.Port()) && a == ip
 			// Only an explicit action on a local preview can check a single
 			// existing loopback Web listener. No client-supplied URL or port.
-			if local && a.IsLoopback() && !b.Current && l.PID > 4 && l.Started > 0 {
+			if local && a.IsLoopback() && !b.Current && applications.IsApplicationPID(l.PID) && l.Started > 0 {
 				sum := sha256.Sum256([]byte(fmt.Sprintf("%d/%d/%s/%d", l.PID, l.Started, l.Address, l.Port)))
 				b.Check = fmt.Sprintf("%x", sum[:16])
 			}

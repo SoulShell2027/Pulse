@@ -3,11 +3,17 @@ import { createHash } from 'node:crypto'
 import { root, run, goDir, pnpm, version, edition } from './common.mjs'
 import { buildSensors } from './sensors.mjs'
 import { icon } from './icon.mjs'
+import { buildUnix } from './unix.mjs'
 const dist = root + 'dist/'
 mkdirSync(dist, { recursive: true })
-const sensors = buildSensors(dist)
+const windows = process.platform === 'win32'
+const all = process.argv.includes('--all')
+const archive = process.argv.includes('--zip')
+const sensors = windows ? buildSensors(dist) : undefined
 pnpm('--filter', '@pulse/web', 'build')
 writeFileSync(goDir + '/ui/.keep', '')
+if (all || !windows) buildUnix({ all, archive })
+if (!windows) process.exit(0)
 icon(dist + 'Pulse.ico')
 run('powershell.exe', ['-NoProfile', '-File', root + 'scripts/resources.ps1', '-Version', version])
 run(
@@ -22,6 +28,7 @@ run(
     '.',
   ],
   goDir,
+  { GOOS: 'windows', GOARCH: 'amd64' },
 )
 if (process.argv.includes('--zip')) {
   const label = 'Pulse-' + version + '-' + edition + '-windows-x64'

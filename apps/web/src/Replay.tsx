@@ -219,9 +219,11 @@ export function Replay({
     const h = window.setTimeout(() => jump(next), 970)
     return () => window.clearTimeout(h)
   }, [play, next, p, gap, result, url])
-  const important: Metric[] = gpu
-    ? ['gpu', 'vram', 'temp', 'power', 'cpu', 'ram', 'cpuTemp', 'cpuPower']
-    : ['cpu', 'ram', 'cpuTemp', 'cpuPower', 'read', 'write', 'rx', 'tx']
+  const important: Metric[] = gpu?.unified
+    ? ['gpu', 'cpu', 'ram', 'cpuPower', 'power', 'anePower', 'read', 'write']
+    : gpu
+      ? ['gpu', 'vram', 'temp', 'power', 'cpu', 'ram', 'cpuTemp', 'cpuPower']
+      : ['cpu', 'ram', 'cpuTemp', 'cpuPower', 'read', 'write', 'rx', 'tx']
   const list = all
     ? [
         ...important,

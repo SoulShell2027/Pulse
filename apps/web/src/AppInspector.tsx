@@ -279,6 +279,7 @@ export function AppInspector({
     data.live.processes.find(
       (p) =>
         p.pid === first.pid &&
+        (!p.started || !first.started || p.started === first.started) &&
         (!first.started || first.started <= data.live.time) &&
         p.name.toLowerCase().replace(/\.exe$/, '') === e.process.toLowerCase().replace(/\.exe$/, ''),
     )

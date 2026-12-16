@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { value, quantity } from '../apps/web/src/model.ts'
 import { driveKey, driveWarnings, hasNvmeReadings, linkUsage } from '../apps/web/src/deviceReadings.ts'
 
 test('Disk selection follows the same drive through live updates and reordering', () => {
@@ -40,4 +41,13 @@ test('Link use distinguishes idle traffic from missing or unavailable link rates
   assert.equal(linkUsage(undefined, 100), undefined)
   assert.equal(linkUsage(1, 0), undefined)
   assert.equal(linkUsage(1, undefined), undefined)
+})
+
+test('Power distinguishes milliwatts, measured zero and missing data', () => {
+  assert.equal(value('power', 0.005), '0.005')
+  assert.equal(quantity(0.226, 'W'), '0.226 W')
+  assert.equal(value('anePower', 0), '0.00')
+  assert.equal(value('cpuPower', 0.0001), '<0.001')
+  assert.equal(value('power', undefined), '—')
+  assert.equal(quantity(undefined, 'W'), '—')
 })

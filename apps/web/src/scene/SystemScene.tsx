@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { Cpu, MemoryStick, HardDrive, Network } from 'lucide-react'
-import { fmt, type Data, type GPU } from '../model'
+import { fmt, watts, type Data, type GPU } from '../model'
 import './system-scene.css'
 
 // The paths represent related activity, not a measured physical route.
@@ -53,7 +53,7 @@ export function SystemScene({
     },
     {
       Icon: MemoryStick,
-      label: 'RAM',
+      label: data.live.system.unifiedMemory ? '统一内存' : 'RAM',
       x: 126,
       y: 256,
       color: '#acb4ff',
@@ -103,7 +103,7 @@ export function SystemScene({
         '负载 ' +
         fmt(pct) +
         '%，功耗 ' +
-        fmt(power) +
+        watts(power) +
         ' W。内存显示占用率，存储和网络为双向速率之和。'
       }
     >
@@ -250,13 +250,13 @@ export function SystemScene({
         letterSpacing="3"
         fill={accent}
       >
-        {gpu ? 'GPU ' + gpu.index : 'CPU'}
+        {gpu?.unified ? 'GPU' : gpu ? 'GPU ' + gpu.index : 'CPU'}
       </text>
       <text x="400" y="180" textAnchor="middle" fontWeight="620" fontSize="30" fill="#f2fffe">
         {pct != null ? fmt(pct, 0) + '%' : '—'}
       </text>
       <text x="400" y="302" textAnchor="middle" fontWeight="570" fill="#f2fffe" fontSize="17">
-        {[power != null && fmt(power) + ' W', temp != null && fmt(temp) + ' °C']
+        {[power != null && watts(power) + ' W', temp != null && fmt(temp) + ' °C']
           .filter(Boolean)
           .join('   ·   ')}
       </text>

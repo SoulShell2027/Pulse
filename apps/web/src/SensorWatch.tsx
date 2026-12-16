@@ -1,8 +1,8 @@
 import { useContext, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Chart, Dialog } from '@pulse/ui'
 import { Activity, Check, ChevronRight, Pin, Search, SlidersHorizontal, X } from 'lucide-react'
-import { digits, reading, sensorSource, title, unitTitles } from './Cooling'
-import { fmt, time, type Sensor, type Sys } from './model'
+import { sensorValue, reading, sensorSource, title, unitTitles } from './Cooling'
+import { time, type Sensor, type Sys } from './model'
 import { Rhythm } from './Rhythm'
 import { Rolling } from './Rolling'
 import {
@@ -65,7 +65,7 @@ function Trace({ pin, frames, mini = false }: { pin: PinInfo; frames: SensorFram
         breakOnMissing
         minScale={scales[unit] ?? 1}
         color={color(unit)}
-        format={(v) => fmt(v, digits(unit))}
+        format={(v) => sensorValue(unit, v)}
         unit={unit}
         annotate={!mini}
         peak={!mini && peak && peak.y !== min ? peak : undefined}
@@ -83,7 +83,7 @@ function Trace({ pin, frames, mini = false }: { pin: PinInfo; frames: SensorFram
               <div key={label}>
                 <span>{label}</span>
                 <strong>
-                  {fmt(v, digits(unit))}
+                  {sensorValue(unit, v)}
                   {v != null && <small>{unit}</small>}
                 </strong>
               </div>
@@ -269,7 +269,7 @@ export function SensorWatch({
                 <strong>
                   {s ? (
                     <>
-                      <Rolling text={fmt(s.value, digits(s.unit))} />
+                      <Rolling text={sensorValue(s.unit, s.value)} />
                       <small>{s.unit}</small>
                     </>
                   ) : (

@@ -101,7 +101,7 @@ func cpuUsage(old, cur cpuTimes) (float64, bool) {
 }
 func (r *Reader) system(now time.Time) System {
 	m := Metrics{}
-	sys := System{Name: r.host, CPU: r.cpu, Threads: runtime.NumCPU(), Values: m, Uptime: int64(windows.DurationSinceBoot() / time.Second)}
+	sys := System{Platform: runtime.GOOS, Architecture: runtime.GOARCH, Name: r.host, CPU: r.cpu, Threads: runtime.NumCPU(), Values: m, Uptime: int64(windows.DurationSinceBoot() / time.Second)}
 	var mem struct {
 		Size, Load                                                               uint32
 		Total, Available, TotalPF, AvailPF, TotalVirtual, AvailVirtual, Extended uint64

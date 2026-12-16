@@ -1,0 +1,78 @@
+/* The overview and full process table share Pulse's existing row transitions. */
+.resources .resource-label .volume-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.resources .resource-label .volume-label + strong {
+  flex: none;
+}
+.volume .volume-label {
+  overflow-wrap: anywhere;
+}
+.system-processes td.cpu {
+  padding-top: 13px;
+}
+.system-processes .process-dot {
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--aqua) calc(20% + var(--activity) * 80%), var(--track));
+  transition: background-color 0.44s var(--ease);
+}
+.system-processes.compact :is(td, th).cpu {
+  width: 18%;
+}
+@media (max-width: 740px) {
+  .system-processes.processes:not(.compact) tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: 'name id' 'cpu memory';
+  }
+  .system-processes.processes:not(.compact) td.pid {
+    justify-self: end;
+    width: auto;
+  }
+  .system-processes.processes:not(.compact) td.cpu {
+    grid-area: cpu;
+    padding-top: 0;
+  }
+  .system-processes.processes:not(.compact) .memory {
+    grid-area: memory;
+  }
+  .system-processes.compact :is(td, th).cpu {
+    width: 22%;
+  }
+  .system-processes.compact :is(td, th).name {
+    width: 41%;
+  }
+}
+@media (max-width: 390px) {
+  .system-processes.compact :is(td, th).name {
+    width: 37%;
+  }
+  .system-processes.compact :is(td, th).cpu {
+    width: 24%;
+  }
+  .system-processes.compact .level {
+    font-size: 0.77rem;
+  }
+}
+@container (max-width: 18rem) {
+  .system-processes.compact tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+  .system-processes.compact :is(td.name, td.cpu, td.memory) {
+    width: 100%;
+    padding: 0;
+  }
+  .system-processes.compact td.name {
+    grid-column: 1 / -1;
+  }
+  .system-processes.compact .level .rolling {
+    justify-content: flex-start;
+  }
+}

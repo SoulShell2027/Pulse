@@ -235,7 +235,7 @@ func (m *Monitor) update(s applications.Sample) []probeJob {
 	entries := map[string]*applications.Listener{}
 	unknown := map[netip.AddrPort]bool{}
 	for i, l := range s.Listeners {
-		if l.PID <= 4 || l.Process == "" {
+		if !applications.IsApplicationPID(l.PID) || l.Process == "" {
 			if l.Process == "" {
 				unknown[netip.AddrPortFrom(bindingKey(l).address, uint16(l.Port))] = true
 			}

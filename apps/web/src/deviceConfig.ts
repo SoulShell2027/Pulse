@@ -12,8 +12,19 @@ export type Peer = Device & {
   latencyMs?: number
   live?: {
     time: number
-    system: Pick<Sys, 'values' | 'name' | 'cpu' | 'uptime' | 'total'>
-    gpus: Pick<GPU, 'index' | 'name' | 'total' | 'values'>[] | null
+    system: Pick<
+      Sys,
+      | 'values'
+      | 'name'
+      | 'cpu'
+      | 'uptime'
+      | 'total'
+      | 'platform'
+      | 'architecture'
+      | 'model'
+      | 'unifiedMemory'
+    >
+    gpus: Pick<GPU, 'index' | 'name' | 'total' | 'values' | 'unified'>[] | null
   }
 }
 export type Fleet = {

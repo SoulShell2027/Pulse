@@ -94,7 +94,7 @@ function Current() {
   return <canvas ref={ref} className="current" aria-hidden="true" />
 }
 
-function Band({ label, children }: { label: string; children: ReactNode }) {
+export function Band({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section aria-label={label} className="panel band">
       <Current />

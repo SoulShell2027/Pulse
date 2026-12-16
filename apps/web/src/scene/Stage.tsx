@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowUpRight, Expand, RotateCcw, Shrink, Pause, Play, CircuitBoard, Gpu } from 'lucide-react'
 import { SystemScene } from './SystemScene'
-import { metrics, value, time, shortName, type Metric } from '../model'
+import { metrics, value, time, hostModel, shortName, type Metric } from '../model'
 import { GpuArt } from '../GpuArt'
 import type { View } from '../Trends'
 import { Rolling } from '../Rolling'
@@ -111,9 +111,11 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
   const start = useRef<number | undefined>(undefined)
   const native = useRef(false)
   const freeze = paused || error
-  const systemView = whole || !gpu
-  const tower = systemView && expanded && !noTower
   const sys = data.live.system
+  const compact =
+    sys.platform === 'darwin' || sys.unifiedMemory || !!sys.container || sys.model?.includes('WSL')
+  const systemView = whole || !gpu || !!compact
+  const tower = systemView && expanded && !noTower && !compact && sys.platform !== 'linux'
   const rig: Rig | undefined = tower
     ? {
         board: sys.board?.product ?? '',
@@ -126,11 +128,14 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
   const focus = !gpu && inspection === 'card' ? 'tower' : inspection
   const cardName = gpu ? shortName(gpu.name) : ''
   const prefix = cardName.match(/^(?:NVIDIA )?(?:GeForce )?/)?.[0] ?? ''
-  const stats: Metric[] = tower
-    ? ['cpu', sys.values.cpuTemp == null ? 'ram' : 'cpuTemp', gpu ? 'gpu' : 'read', gpu ? 'temp' : 'rx']
-    : systemView
-      ? ['cpu', 'ram', 'read', 'rx']
-      : ['gpu', 'vram', 'temp', 'power']
+  const choices: Metric[] = ['cpu', 'gpu', 'ram', 'cpuPower', 'read', 'rx', 'tx']
+  const stats: Metric[] = compact
+    ? choices.filter((k) => gpu?.values[k] != null || sys.values[k] != null).slice(0, 4)
+    : tower
+      ? ['cpu', sys.values.cpuTemp == null ? 'ram' : 'cpuTemp', gpu ? 'gpu' : 'read', gpu ? 'temp' : 'rx']
+      : systemView
+        ? ['cpu', 'ram', 'read', 'rx']
+        : ['gpu', 'vram', 'temp', 'power']
   const unit = gpu ?? data.live.system
   const utilization = systemView
     ? Math.max(data.live.system.values.cpu ?? -1, gpu?.values.gpu ?? -1)
@@ -226,7 +231,7 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
     <section
       ref={root}
       className={'stage ' + edition + (expanded ? ' is-expanded' : '') + (freeze ? ' frozen' : '')}
-      aria-label={tower ? '整机沉浸模式' : sceneName}
+      aria-label={systemView ? '整机沉浸模式' : sceneName}
       data-pc={tower || undefined}
       data-look={tower ? enclosure : undefined}
       data-zoom={tower ? focus : undefined}
@@ -270,10 +275,24 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
           disabled={expanded}
           aria-label="查看设备信息"
         >
-          <span>{showcase ? '外观预览' : systemView ? '整机' : 'GPU ' + gpu?.index}</span>
+          <span>
+            {showcase
+              ? '外观预览'
+              : systemView
+                ? sys.platform === 'darwin'
+                  ? 'macOS'
+                  : sys.platform === 'linux'
+                    ? 'Linux'
+                    : '整机'
+                : 'GPU ' + gpu?.index}
+          </span>
           <strong>
             {systemView ? (
-              data.live.system.name
+              compact ? (
+                hostModel(sys)
+              ) : (
+                sys.name
+              )
             ) : (
               <>
                 <span className="gpu-prefix">{prefix}</span>
@@ -294,7 +313,7 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
               {paused ? <Play size={17} /> : <Pause size={17} />}
             </button>
           )}
-          {gpu && !showcase && (
+          {gpu && !compact && !showcase && (
             <button
               className="scene-switch"
               aria-label={whole ? '查看显卡场景' : '查看整机场景'}
@@ -380,7 +399,11 @@ export function Stage({ data, gpu, detail, onHost, error, paused, onPause, showc
         {stats.map((k) => {
           const m = metrics[k],
             reading = (
-              tower && (k === 'gpu' || k === 'temp') ? unit : systemView ? data.live.system : unit
+              (tower || compact) && (k === 'gpu' || k === 'temp')
+                ? unit
+                : systemView
+                  ? data.live.system
+                  : unit
             ).values[k]
           return (
             <button

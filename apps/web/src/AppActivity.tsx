@@ -351,16 +351,23 @@ export function AppActivity({
                 <td>{row.ram == null ? '—' : memory(row.ram)}</td>
                 <td>{row.treeRam == null ? '—' : memory(row.treeRam)}</td>
               </tr>
-              <tr>
-                <th scope="row">最忙 GPU 引擎</th>
-                <td>{percent(process?.gpu)}</td>
-                <td>{percent(runtime?.gpu)}</td>
-              </tr>
-              <tr>
-                <th scope="row">专用显存</th>
-                <td>{process ? memory(process.memory) : '—'}</td>
-                <td>{runtime?.vram == null ? '—' : memory(runtime.vram)}</td>
-              </tr>
+              {process?.gpu != null ||
+              runtime?.gpu != null ||
+              process?.memory ||
+              runtime?.vram != null ? (
+                <>
+                  <tr>
+                    <th scope="row">最忙 GPU 引擎</th>
+                    <td>{percent(process?.gpu)}</td>
+                    <td>{percent(runtime?.gpu)}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">专用显存</th>
+                    <td>{process ? memory(process.memory) : '—'}</td>
+                    <td>{runtime?.vram == null ? '—' : memory(runtime.vram)}</td>
+                  </tr>
+                </>
+              ) : null}
             </tbody>
           </table>
           {runtime?.residentSince && !offline && (

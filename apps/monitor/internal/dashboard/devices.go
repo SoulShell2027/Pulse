@@ -22,10 +22,11 @@ type deviceList struct {
 }
 
 type briefGPU struct {
-	Index  int     `json:"index"`
-	Name   string  `json:"name"`
-	Total  float64 `json:"total"`
-	Values struct {
+	Unified bool    `json:"unified,omitempty"`
+	Index   int     `json:"index"`
+	Name    string  `json:"name"`
+	Total   float64 `json:"total"`
+	Values  struct {
 		Load  *float64 `json:"gpu,omitempty"`
 		Temp  *float64 `json:"temp,omitempty"`
 		Power *float64 `json:"power,omitempty"`
@@ -37,11 +38,15 @@ type briefGPU struct {
 type briefHost struct {
 	Time   int64 `json:"time"`
 	System struct {
-		Name   string  `json:"name"`
-		CPU    string  `json:"cpu"`
-		Total  float64 `json:"total"`
-		Uptime int64   `json:"uptime"`
-		Values struct {
+		Platform      string  `json:"platform,omitempty"`
+		Architecture  string  `json:"architecture,omitempty"`
+		Model         string  `json:"model,omitempty"`
+		UnifiedMemory bool    `json:"unifiedMemory,omitempty"`
+		Name          string  `json:"name"`
+		CPU           string  `json:"cpu"`
+		Total         float64 `json:"total"`
+		Uptime        int64   `json:"uptime"`
+		Values        struct {
 			CPU   *float64 `json:"cpu,omitempty"`
 			RAM   *float64 `json:"ram,omitempty"`
 			Power *float64 `json:"cpuPower,omitempty"`
@@ -68,7 +73,7 @@ func fetchPeer(ctx context.Context, addr netip.AddrPort) deviceReport {
 		if err != nil {
 			return false
 		}
-		req.Header.Set("User-Agent", "Pulse/6 (configured dashboard)")
+		req.Header.Set("User-Agent", "Pulse/7 (configured dashboard)")
 		res, err := direct.RoundTrip(req)
 		if err != nil {
 			return false

@@ -1,31 +1,11 @@
-import { useState, useLayoutEffect, useRef, type CSSProperties } from 'react'
+import { useState } from 'react'
 import { Gauge, Glyph, Dialog } from '@pulse/ui'
-import {
-  AppWindow,
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  ChevronRight,
-  Cpu,
-  HardDrive,
-  MemoryStick,
-  Network,
-  Search,
-  Terminal,
-  Code2,
-  Globe,
-  Box,
-  Monitor,
-  Wifi,
-  ChevronsUpDown,
-  X,
-  ArrowDownWideNarrow,
-} from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronRight, Cpu, HardDrive, MemoryStick, Wifi } from 'lucide-react'
+import { AppIcon, ProcessPanel, SystemProcesses } from './SystemProcesses'
 import { fmt, percent, memory, duration, time, type Proc, type GPU, type Sys, type Data } from './model'
 import type { View } from './Trends'
 import { ProcessBand } from './Band'
 import { Help } from './Help'
-import { Rolling } from './Rolling'
 import { GpuArt } from './GpuArt'
 import { EngineBars } from './Hardware'
 import { engines, metrics, type Engine } from './model'
@@ -43,28 +23,47 @@ function List({ items }: { items: [string, string][] }) {
     </dl>
   )
 }
+function volumeName(s: Sys, label: string) {
+  if (s.platform === 'darwin' || s.platform === 'linux') return label === '/' ? '系统卷 /' : label
+  return label + ' 盘'
+}
 function disks(s: Sys) {
-  return s.disks.map((d) => (
-    <div className="volume" key={d.letter}>
-      <div>
-        <span>{d.letter} 盘</span>
-        <span>
-          {fmt(d.used)} / {fmt(d.total)} GiB
-        </span>
+  return (s.disks ?? [])
+    .filter((d) => d.total > 0)
+    .map((d) => (
+      <div className="volume" key={d.letter}>
+        <div>
+          <span className="volume-label">{volumeName(s, d.letter)}</span>
+          <span>
+            {fmt(d.used)} / {fmt(d.total)} GiB
+          </span>
+        </div>
+        <Gauge
+          value={(d.used / d.total) * 100}
+          color={d.used / d.total > 0.9 ? 'var(--orange)' : 'var(--cyan)'}
+        />
       </div>
-      <Gauge
-        value={(d.used / d.total) * 100}
-        color={d.used / d.total > 0.9 ? 'var(--orange)' : 'var(--cyan)'}
-      />
-    </div>
-  ))
+    ))
 }
 export function HostInfo({ data, gpu, close }: { data: Data; gpu?: GPU; close: () => void }) {
   const s = data.live.system
   const board = boardTitle(s.board)
+  const platform =
+    s.platform === 'darwin'
+      ? 'macOS'
+      : s.platform === 'linux'
+        ? 'Linux'
+        : s.platform === 'windows'
+          ? 'Windows'
+          : undefined
+  const architecture = s.architecture === 'amd64' ? 'x64' : s.architecture
+  const os = [platform, architecture].filter(Boolean).join(' · ')
+  const dedicated = gpu && !(gpu.unified ?? s.unifiedMemory)
+  const cpu = [s.cpu, s.threads > 0 ? s.threads + ' 线程' : undefined].filter(Boolean).join(' · ')
+  const optional = (k: string, v?: string): [string, string][] => (v ? [[k, v]] : [])
   return (
     <Dialog title="设备信息" close={close}>
-      {gpu && (
+      {dedicated && s.platform !== 'darwin' && (
         <div className="device-image">
           <GpuArt pro={gpu.name.includes('PRO')} />
         </div>
@@ -72,26 +71,29 @@ export function HostInfo({ data, gpu, close }: { data: Data; gpu?: GPU; close: (
       <List
         items={[
           ['主机', s.name],
+          ...optional('系统', os),
+          ...optional('机型', s.model),
+          ...optional('容器', s.container),
           ['局域网地址', s.ip || '—'],
           ['运行时间', duration(s.uptime)],
-          ['处理器', s.cpu + ' · ' + s.threads + ' 线程'],
-          ['物理内存', fmt(s.total) + ' GiB'],
+          ['处理器', cpu || '—'],
+          [s.unifiedMemory ? '统一内存' : '物理内存', s.total > 0 ? fmt(s.total) + ' GiB' : '—'],
           ...(board ? [['主板', board] as [string, string]] : []),
           ...(s.board?.bios ? [['BIOS', s.board.bios] as [string, string]] : []),
         ]}
       />
-      {gpu && (
+      {dedicated && (
         <>
           <h3>GPU {gpu.index}</h3>
           <List
             items={[
               ['型号', gpu.name],
-              ['显存', fmt(gpu.total, 2) + ' GiB'],
+              ['显存', gpu.total > 0 ? fmt(gpu.total, 2) + ' GiB' : '—'],
               [
                 '系统预留显存',
                 gpu.values.reserved == null ? '—' : fmt(gpu.values.reserved * 1024, 0) + ' MiB',
               ],
-              ['驱动版本', gpu.driver],
+              ...optional('驱动版本', gpu.driver),
               ['性能状态', gpu.values.pstate != null ? 'P' + gpu.values.pstate : '—'],
               ['风扇转速', percent(gpu.values.fan, 0)],
               ['功耗上限', gpu.limit ? fmt(gpu.limit, 0) + ' W' : '—'],
@@ -100,8 +102,12 @@ export function HostInfo({ data, gpu, close }: { data: Data; gpu?: GPU; close: (
           />
         </>
       )}
-      <h3>本地存储</h3>
-      {disks(s)}
+      {s.disks?.some((d) => d.total > 0) && (
+        <>
+          <h3>本地存储</h3>
+          {disks(s)}
+        </>
+      )}
       <small className="hint">
         采样时间 {time(data.live.time)} ·{' '}
         {data.persistent ? '已启用分层历史记录，最长保留 1 年' : '存储不可写，仅保留内存中的记录'}
@@ -112,7 +118,8 @@ export function HostInfo({ data, gpu, close }: { data: Data; gpu?: GPU; close: (
 export function Resources({ data, detail, onHost }: View & { onHost: () => void }) {
   const s = data.live.system,
     m = s.values,
-    d = s.disks.find((x) => x.letter === 'C:') ?? s.disks[0]
+    volumes = s.disks?.filter((d) => d.total > 0) ?? [],
+    d = volumes.find((x) => x.letter === 'C:' || x.letter === '/') ?? volumes[0]
   const useKB = (m.rx ?? 0) < 0.1 && (m.tx ?? 0) < 0.1
   return (
     <section className="panel resources">
@@ -133,7 +140,7 @@ export function Resources({ data, detail, onHost }: View & { onHost: () => void 
               <span>CPU</span>
               <strong>{percent(m.cpu)}</strong>
             </div>
-            <Gauge value={m.cpu || 0} color="var(--blue)" />
+            {m.cpu != null && <Gauge value={m.cpu} color="var(--blue)" />}
           </div>
         </button>
         <button className="resource" onClick={() => detail('ram')}>
@@ -142,12 +149,15 @@ export function Resources({ data, detail, onHost }: View & { onHost: () => void 
           </Glyph>
           <div>
             <div className="resource-label">
-              <span>内存</span>
+              <span>{s.unifiedMemory ? '统一内存' : '内存'}</span>
               <strong>
-                {fmt(m.ram)} <em>/ {fmt(s.total)} GiB</em>
+                {fmt(m.ram)}{' '}
+                {s.total > 0 ? <em>/ {fmt(s.total)} GiB</em> : m.ram != null ? <em>GiB</em> : null}
               </strong>
             </div>
-            <Gauge value={((m.ram || 0) / s.total) * 100} color="var(--violet)" />
+            {m.ram != null && s.total > 0 && (
+              <Gauge value={(m.ram / s.total) * 100} color="var(--violet)" />
+            )}
           </div>
         </button>
         {d && (
@@ -157,7 +167,11 @@ export function Resources({ data, detail, onHost }: View & { onHost: () => void 
             </Glyph>
             <div>
               <div className="resource-label">
-                <span>磁盘 {d.letter}</span>
+                <span className="volume-label" title={d.letter}>
+                  {s.platform === 'linux' || s.platform === 'darwin'
+                    ? volumeName(s, d.letter)
+                    : '磁盘 ' + d.letter}
+                </span>
                 <strong>
                   {fmt(d.used, 0)} <em>/ {fmt(d.total, 0)} GiB</em>
                 </strong>
@@ -199,300 +213,66 @@ export function Resources({ data, detail, onHost }: View & { onHost: () => void 
   )
 }
 
-const iconSet = [
-  [/python|pythonw|uvicorn/i, Code2, 'var(--blue)'],
-  [/chrome|browser|firefox|edge/i, Globe, 'var(--green)'],
-  [/cmd|powershell|terminal/i, Terminal, 'var(--violet)'],
-  [/dwm|system|logonui/i, Monitor, 'var(--cyan)'],
-  [/blender|comfy/i, Box, 'var(--orange)'],
-  [/service|host/i, Network, 'var(--muted)'],
-] as const
-function AppIcon({ name }: { name: string }) {
-  const [, Icon, color] = iconSet.find(([re]) => re.test(name)) || [null, AppWindow, 'var(--muted)']
-  return (
-    <Glyph color={color}>
-      <Icon size={17} />
-    </Glyph>
-  )
-}
-type Sort = 'name' | 'pid' | 'gpu' | 'memory' | 'shared'
-const cols: { id: Sort; title: string }[] = [
-  { id: 'name', title: '进程名称' },
-  { id: 'pid', title: 'PID' },
-  { id: 'gpu', title: 'GPU' },
-  { id: 'memory', title: '专用显存' },
-  { id: 'shared', title: '共享内存' },
-]
-// FLIP only changed rows. Use offsets in the table, independent of page scroll.
-function useRows(query: string) {
-  const table = useRef<HTMLTableElement>(null)
-  const frame = useRef(new Map<string, { top: number; node: HTMLTableRowElement }>())
-  const filter = useRef(query)
-  useLayoutEffect(() => {
-    const host = table.current!
-    const rows = Array.from(host.tBodies[0].rows)
-    const next = new Map(rows.map((row) => [row.dataset.key!, { top: row.offsetTop, node: row }]))
-    const prev = frame.current
-    frame.current = next
-    const changed = filter.current !== query
-    filter.current = query
-    if (
-      changed ||
-      !prev.size ||
-      !next.size ||
-      document.hidden ||
-      document.documentElement.dataset.rest === 'true' ||
-      matchMedia('(prefers-reduced-motion: reduce)').matches
-    )
-      return
-    const ease = 'cubic-bezier(.18,.81,.25,1)'
-    const base = host.getBoundingClientRect().top
-    for (const [id, { node, top }] of next) {
-      const before = prev.get(id)
-      if (base + top < -100 || base + top > innerHeight + 100) continue
-      if (!before)
-        node.animate(
-          [
-            { opacity: 0, transform: 'translateY(7px)' },
-            { opacity: 1, transform: 'none' },
-          ],
-          { duration: 390, easing: ease },
-        )
-      else if (before.top !== top)
-        node.animate([{ transform: 'translateY(' + (before.top - top) + 'px)' }, { transform: 'none' }], {
-          duration: 440,
-          easing: ease,
-        })
-    }
-    for (const [id, { node, top }] of prev) {
-      if (next.has(id) || base + top < -100 || base + top > innerHeight) continue
-      const ghost = document.createElement('table')
-      ghost.ariaHidden = 'true'
-      ghost.inert = true
-      ghost.className = 'leaving-row'
-      ghost.style.top = top + 'px'
-      ghost.createTBody().append(node.cloneNode(true))
-      host.parentElement?.append(ghost)
-      const fade = ghost.animate([{ opacity: 0.5 }, { opacity: 0, transform: 'translateX(12px)' }], {
-        duration: 210,
-      })
-      fade.onfinish = fade.oncancel = () => ghost.remove()
-    }
-  })
-  return table
-}
-
-function Level({
-  width,
-  text,
-  relative = false,
-}: {
-  width: number | null
-  text: string
-  relative?: boolean
-}) {
-  return (
-    <span className="level" title={relative ? '条长相对当前显存占用最高的进程' : undefined}>
-      <Rolling text={text} />
-      {width != null && (
-        <i aria-hidden="true">
-          <b style={{ width: Math.min(100, Math.max(0, width)) + '%' }} />
-        </i>
-      )}
-    </span>
+type ProcessProps = { data: Data; more?: () => void }
+export function Processes(props: ProcessProps) {
+  const { platform, name } = props.data.live.system
+  return platform === 'linux' || platform === 'darwin' ? (
+    <SystemProcesses {...props} key={name} />
+  ) : (
+    <GpuProcesses {...props} />
   )
 }
 
-export function Processes({ data, more }: { data: Data; more?: () => void }) {
+function GpuProcesses({ data, more }: ProcessProps) {
   const [kind, setKind] = useState<Engine | 'all' | 'resident'>('all')
-  const [sort, setSort] = useState<Sort>('memory'),
-    [desc, reverse] = useState(true),
-    [query, search] = useState(''),
-    [selected, pick] = useState<Proc>()
-  const table = useRows(query + ':' + kind)
+  const [selected, pick] = useState<Proc>()
   const all = data.live.processes
-  const maxMiB = Math.max(1, ...all.map((p) => p.memory))
-  const items = all
-    .filter(
-      (p) =>
-        kind === 'all' ||
-        (kind === 'resident' ? (p.idleSeconds ?? 0) >= 60 : (p.engines?.[kind] ?? 0) > 0),
-    )
-    .filter((row) => (row.name + ' ' + row.pid).toLowerCase().includes(query.trim().toLowerCase()))
-    .sort((a, b) => {
-      const x = a[sort] ?? -1,
-        y = b[sort] ?? -1
-      return (
-        (desc ? -1 : 1) * (typeof x === 'string' ? x.localeCompare(String(y)) : Number(x) - Number(y)) ||
-        a.pid - b.pid
-      )
-    })
+  const rows = all.filter(
+    (p) =>
+      kind === 'all' || (kind === 'resident' ? (p.idleSeconds ?? 0) >= 60 : (p.engines?.[kind] ?? 0) > 0),
+  )
   const active = selected
     ? all.find((row) => row.pid === selected.pid && row.name === selected.name)
     : null
   const info = active ?? selected
-  const toggle = (key: Sort) => {
-    reverse(sort === key ? !desc : key !== 'name')
-    setSort(key)
-  }
-  const Arrow = desc ? ArrowDown : ArrowUp
+
   return (
     <>
       {!more && <ProcessBand list={all} pick={pick} />}
-      <section className={'panel processes ' + (more ? 'compact' : '')}>
-        <div className="section-title">
-          <div className="instrument-heading">
-            <h2>
-              GPU 进程
-              <span className="count">
-                {query || kind !== 'all' ? items.length + ' / ' : ''}
-                {all.length}
-              </span>
-            </h2>
-            {!more && (
-              <Help title="GPU 进程读数" hint="统计所有显卡，GPU 利用率取进程最忙的引擎。">
-                <p>
-                  <strong>GPU</strong>{' '}
-                  一栏显示进程在所有显卡上最忙的引擎利用率。选中某个引擎可以查看正在使用它的进程。
-                </p>
-                <p>
-                  <strong>显存条</strong>{' '}
-                  以占用专用显存最多的进程为基准。多个进程可能共用资源，直接相加会重复计数。
-                </p>
-                <p>
-                  <strong>显存驻留</strong> 筛出专用显存占用至少 256 MiB、最忙引擎利用率持续低于 1% 达 60
-                  秒的进程。模型缓存也可能符合条件。
-                </p>
-              </Help>
-            )}
-          </div>
-          {more ? (
-            <button className="link" onClick={more}>
-              查看全部
-              <ChevronRight size={14} />
-            </button>
-          ) : (
-            <label className="search">
-              <Search size={16} />
-              <input
-                aria-label="搜索进程或 PID"
-                type="search"
-                value={query}
-                onChange={(e) => search(e.target.value)}
-                placeholder="搜索进程或 PID"
-              />
-              {query && (
-                <button onClick={() => search('')} aria-label="清除搜索">
-                  <X size={15} />
+      <ProcessPanel
+        data={data}
+        more={more}
+        pick={pick}
+        help={
+          <Help title="GPU 进程读数" hint="统计所有显卡，GPU 利用率取进程最忙的引擎。">
+            <p>
+              <strong>GPU</strong>{' '}
+              一栏显示进程在所有显卡上最忙的引擎利用率。选中某个引擎可以查看正在使用它的进程。
+            </p>
+            <p>
+              <strong>显存条</strong>{' '}
+              以占用专用显存最多的进程为基准。多个进程可能共用资源，直接相加会重复计数。
+            </p>
+            <p>
+              <strong>显存驻留</strong> 筛出专用显存占用至少 256 MiB、最忙引擎利用率持续低于 1% 达 60
+              秒的进程。模型缓存也可能符合条件。
+            </p>
+          </Help>
+        }
+        gpu={{
+          filter: kind,
+          rows,
+          controls: (
+            <div className="categories process-filters" role="group" aria-label="按活动引擎筛选">
+              {(['all', ...engines, 'resident'] as const).map((id) => (
+                <button key={id} aria-pressed={kind === id} onClick={() => setKind(id)}>
+                  {id === 'all' ? '全部' : id === 'resident' ? '显存驻留' : metrics[id].title}
                 </button>
-              )}
-            </label>
-          )}
-        </div>
-        {!more && (
-          <div className="categories process-filters" role="group" aria-label="按活动引擎筛选">
-            {(['all', ...engines, 'resident'] as const).map((id) => (
-              <button key={id} aria-pressed={kind === id} onClick={() => setKind(id)}>
-                {id === 'all' ? '全部' : id === 'resident' ? '显存驻留' : metrics[id].title}
-              </button>
-            ))}
-          </div>
-        )}
-        {!more && (
-          <div className="sort-controls">
-            <label>
-              <ArrowDownWideNarrow size={17} />按
-              <select
-                aria-label="选择进程排序方式"
-                value={sort}
-                onChange={(e) => toggle(e.target.value as Sort)}
-              >
-                {cols.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button onClick={() => reverse((v) => !v)}>
-              <Arrow size={16} />
-              {desc ? '降序' : '升序'}
-            </button>
-          </div>
-        )}
-        <div className="table-wrap">
-          <table ref={table}>
-            <thead>
-              <tr>
-                {cols.slice(0, more ? 4 : 5).map(({ id, title }) => (
-                  <th
-                    key={id}
-                    className={id}
-                    aria-sort={sort === id ? (desc ? 'descending' : 'ascending') : 'none'}
-                  >
-                    <button onClick={() => toggle(id)}>
-                      {title}
-                      {sort === id ? (
-                        <Arrow size={13} color="var(--blue)" />
-                      ) : !more ? (
-                        <ChevronsUpDown size={13} />
-                      ) : (
-                        <ArrowUpDown size={11} />
-                      )}
-                    </button>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {items.slice(0, more ? 4 : undefined).map((p) => (
-                <tr
-                  key={p.pid + p.name}
-                  data-key={p.pid + p.name}
-                  style={{ '--activity': Math.max(0, Math.min(1, (p.gpu ?? 0) / 100)) } as CSSProperties}
-                  onClick={(e) => {
-                    e.currentTarget.querySelector('button')?.focus({ preventScroll: true })
-                    pick(p)
-                  }}
-                >
-                  <td className="name">
-                    <button className="process-name" title={p.name} onClick={() => pick(p)}>
-                      <AppIcon name={p.name} />
-                      <span>{p.name}</span>
-                    </button>
-                  </td>
-                  <td className="pid">
-                    <span className="cell-label">PID </span>
-                    {p.pid}
-                  </td>
-                  <td className="gpu">
-                    <span className="cell-label">GPU </span>
-                    <Level width={p.gpu} text={percent(p.gpu)} />
-                  </td>
-                  <td className="memory">
-                    <span className="cell-label">专用显存 </span>
-                    <Level relative width={(100 * p.memory) / maxMiB} text={memory(p.memory)} />
-                  </td>
-                  {!more && (
-                    <td className="shared">
-                      <span className="cell-label">共享内存 </span>
-                      <Rolling text={memory(p.shared)} />
-                    </td>
-                  )}
-                </tr>
               ))}
-            </tbody>
-          </table>
-        </div>
-        {!items.length && (
-          <div className="empty">
-            {!data.live.counters
-              ? 'Windows GPU 计数器暂不可用'
-              : query || kind !== 'all'
-                ? '未找到匹配的进程'
-                : '暂无使用 GPU 的进程'}
-          </div>
-        )}
+            </div>
+          ),
+        }}
+      >
         {info && (
           <Dialog title="进程详情" close={() => pick(undefined)}>
             <div className="process-title">
@@ -519,7 +299,7 @@ export function Processes({ data, more }: { data: Data; more?: () => void }) {
             </p>
           </Dialog>
         )}
-      </section>
+      </ProcessPanel>
     </>
   )
 }

@@ -534,16 +534,22 @@ export function Insights({ data, gpu, detail, paused }: View & { paused: boolean
   const price = text.trim() !== '' && Number.isFinite(+text) && +text >= 0 ? +text : undefined
   const r = data.history.insights
   if (!r) return <section className="panel instrument">采集服务尚未提供洞察数据。</section>
-  if (!gpu)
+  if (!gpu || (gpu.unified && !data.history.stats.power))
     return (
       <>
         <section className="panel instrument">
           <SectionTitle icon={Activity}>主机活动</SectionTitle>
           <p className="explain">
-            未检测到受支持的显卡，暂时无法估算显卡能耗。CPU 平均利用率{' '}
-            {percent(data.history.stats.cpu?.avg)}。
+            {gpu?.unified ? '当前没有 GPU 功耗样本。' : '未读到 GPU，暂时无法估算显卡能耗。'}CPU
+            平均利用率 {percent(data.history.stats.cpu?.avg)}。
           </p>
           <Trend data={data} k="cpu" />
+          {gpu && data.history.stats.gpu && (
+            <>
+              <p className="instrument-note">GPU 平均利用率 {percent(data.history.stats.gpu.avg)}</p>
+              <Trend data={data} k="gpu" />
+            </>
+          )}
         </section>
         <RunReview data={data} paused={paused} />
         <Findings report={r} long={long} data={data} />
@@ -631,7 +637,11 @@ export function Insights({ data, gpu, detail, paused }: View & { paused: boolean
               <p>各项分别按有效采样时长计算，时段可能重叠。</p>
             </Help>
           }
-          aside={<span>所选时段 · 显存峰值 {quantity(data.history.stats.vram?.max, 'GiB', 2)}</span>}
+          aside={
+            !gpu.unified && (
+              <span>所选时段 · 显存峰值 {quantity(data.history.stats.vram?.max, 'GiB', 2)}</span>
+            )
+          }
         >
           算力使用
         </SectionTitle>
@@ -688,7 +698,9 @@ export function Insights({ data, gpu, detail, paused }: View & { paused: boolean
         </section>
         <TaskMeter gpu={gpu} data={data} paused={paused} price={price} />
         <Diagnosis gpu={gpu} data={data} />
-        <Residents data={data} />
+        {(!data.live.system.platform || data.live.system.platform === 'windows') && (
+          <Residents data={data} />
+        )}
       </div>
       <Findings report={r} long={long} data={data} gpu={gpu} />
     </>

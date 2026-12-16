@@ -86,6 +86,8 @@ export function FleetControls({
   const free = leadingHost(rows, 'free')
   const busy = leadingHost(rows, 'gpu')
   const absent = rows.length - online
+  const sharedOnly =
+    rows.some((r) => r.online && r.unified) && !rows.some((r) => r.online && r.dedicated.length)
   return (
     <>
       <section className="fleet-summary panel" aria-label="全部设备概况" data-still={quiet}>
@@ -114,7 +116,13 @@ export function FleetControls({
             <Rolling text={fmt(free?.free)} />
             {free && <small> GiB</small>}
           </strong>
-          <small>{free ? free.title + ' · GPU ' + free.largest?.index : '暂无可用读数'}</small>
+          <small>
+            {free
+              ? free.title + ' · GPU ' + free.largest?.index
+              : sharedOnly
+                ? '统一内存不计入'
+                : '暂无可用读数'}
+          </small>
         </div>
         <div>
           <span>GPU 负载最高</span>
@@ -132,7 +140,7 @@ export function FleetControls({
           <input
             type="search"
             aria-label="搜索设备"
-            placeholder="名称、IP 或型号"
+            placeholder="名称、系统、IP 或型号"
             value={query}
             onChange={(e) => filter(e.target.value)}
           />
@@ -218,13 +226,15 @@ export function CompareRow({ row, quiet, action }: { row: HostRow; quiet: boolea
         : local
           ? '当前主机'
           : '已连接'
-  const card = largest ?? peer.live?.gpus?.[0]
+  const card = largest ?? row.dedicated[0] ?? peer.live?.gpus?.[0]
   const s = peer.live?.system
+  const sharedOnly = row.unified && !row.dedicated.length
   const link = local ? '#overview' : 'http://' + peer.address + '/#overview'
   return (
     <section className="fleet-compare" data-online={online && !quiet}>
       <div className="fleet-who">
         <strong>{title}</strong>
+        {row.identity && <span>{row.identity}</span>}
         <span>
           {peer.group && peer.group + ' · '}
           {peer.address}
@@ -234,8 +244,8 @@ export function CompareRow({ row, quiet, action }: { row: HostRow; quiet: boolea
         </small>
       </div>
       <div>
-        <span>单卡可用显存</span>
-        <strong>{free != null ? fmt(free) + ' GiB' : '—'}</strong>
+        <span>{sharedOnly ? 'GPU 内存' : '单卡可用显存'}</span>
+        <strong>{sharedOnly ? '与 CPU 共享' : free != null ? fmt(free) + ' GiB' : '—'}</strong>
         <small>{card ? 'GPU ' + card.index + ' · ' + shortName(card.name) : '—'}</small>
       </div>
       <div>
@@ -247,8 +257,9 @@ export function CompareRow({ row, quiet, action }: { row: HostRow; quiet: boolea
         <strong>{percent(cpu)}</strong>
       </div>
       <div>
-        <span>内存占用</span>
+        <span>{row.unified ? '统一内存占用' : '内存占用'}</span>
         <strong>{s?.values.ram != null ? fmt(s.values.ram) + ' GiB' : '—'}</strong>
+        {row.unified && s && s.total > 0 && <small>共 {fmt(s.total)} GiB</small>}
       </div>
       <div className="fleet-links">
         {action}

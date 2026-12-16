@@ -35,6 +35,7 @@ import { SensorWatch } from './SensorWatch'
 import { HealthPanel } from './HardwareHealth'
 import { Rolling } from './Rolling'
 import type { View } from './Trends'
+import { HostPlatform, SystemGPU, PlatformCooling } from './HostPlatform'
 import './hardware-details.css'
 
 export { quantity }
@@ -77,27 +78,36 @@ function MetricStrip({
 }) {
   return (
     <div className="strip">
-      {ids.map((k) => {
-        const m = metrics[k],
-          n = view.gpu?.values[k] ?? view.data.live.system.values[k]
-        return (
-          <button
-            key={k}
-            aria-label={m.title + ' ' + quantity(n, m.unit, m.places)}
-            disabled={!view.data.history.stats[k]}
-            onClick={() => view.detail(k)}
-          >
-            <span>
-              {labels[k] ?? m.title}
-              {view.data.history.stats[k] && <ChevronRight size={13} />}
-            </span>
-            <strong>
-              <Rolling text={value(k, n)} />
-              {n != null && <small>{m.unit}</small>}
-            </strong>
-          </button>
+      {ids
+        .filter(
+          (k) =>
+            !view.data.live.system.platform ||
+            view.data.live.system.platform === 'windows' ||
+            view.gpu?.values[k] != null ||
+            view.data.live.system.values[k] != null ||
+            view.data.history.stats[k],
         )
-      })}
+        .map((k) => {
+          const m = metrics[k],
+            n = view.gpu?.values[k] ?? view.data.live.system.values[k]
+          return (
+            <button
+              key={k}
+              aria-label={m.title + ' ' + quantity(n, m.unit, m.places)}
+              disabled={!view.data.history.stats[k]}
+              onClick={() => view.detail(k)}
+            >
+              <span>
+                {labels[k] ?? m.title}
+                {view.data.history.stats[k] && <ChevronRight size={13} />}
+              </span>
+              <strong>
+                <Rolling text={value(k, n)} />
+                {n != null && <small>{m.unit}</small>}
+              </strong>
+            </button>
+          )
+        })}
     </div>
   )
 }
@@ -496,6 +506,7 @@ export function Hardware(view: View) {
   const [browsing, browse] = useState(false)
   const { data, gpu } = view,
     sys = data.live.system
+  const portable = sys.platform === 'darwin' || sys.platform === 'linux'
   const used = sys.total > 0 && sys.values.ram != null ? sys.values.ram / sys.total : undefined
   const measured = (...ids: Metric[]) => ids.filter((k) => sys.values[k] != null || data.history.stats[k])
   const boardTemps = measured('pchTemp', 'vrmTemp')
@@ -506,7 +517,7 @@ export function Hardware(view: View) {
     sys.values.tcp6Connections != null
   return (
     <>
-      <BoardExplorer {...view} />
+      {portable ? <HostPlatform sys={sys} /> : <BoardExplorer {...view} />}
       {sys.health && <HealthPanel health={sys.health} />}
       <SensorWatch key={sys.name} sys={sys} now={data.live.time} browsing={browsing} browse={browse} />
       <div className={'instruments' + (!gpu ? ' single' : '')}>
@@ -536,9 +547,9 @@ export function Hardware(view: View) {
             />
           )}
         </section>
-        {gpu && <Graphics gpu={gpu} view={view} />}
+        {gpu && (portable ? <SystemGPU view={view} gpu={gpu} /> : <Graphics gpu={gpu} view={view} />)}
       </div>
-      {gpu && <Interconnect view={view} gpu={gpu} />}
+      {gpu && !portable && <Interconnect view={view} gpu={gpu} />}
       <section
         id="part-ram"
         tabIndex={-1}
@@ -561,12 +572,26 @@ export function Hardware(view: View) {
             </span>
           }
         >
-          物理内存
+          {sys.unifiedMemory ? '统一内存' : '物理内存'}
         </SectionTitle>
-        <MemoryModule used={used} view={view} />
+        {sys.unifiedMemory ? (
+          <div className="unified-capacity" aria-hidden="true">
+            <span style={{ width: 100 * bounded(used ?? 0) + '%' }} />
+          </div>
+        ) : (
+          <MemoryModule used={used} view={view} />
+        )}
         <MetricStrip
           view={view}
-          ids={['ram', 'available', 'cache', 'commit', 'commitLimit', 'pagesIn', ...measured('dimmTemp')]}
+          ids={[
+            'ram',
+            'available',
+            'cache',
+            'commit',
+            'commitLimit',
+            'pagesIn',
+            ...measured('dimmTemp', 'memoryPSI'),
+          ]}
           labels={{ ram: '已使用', available: '可用', cache: '缓存', commit: '已提交' }}
         />
         <MemorySlots sys={sys} />
@@ -627,7 +652,7 @@ export function Hardware(view: View) {
                   )}
                   {tcp && (
                     <p>
-                      Windows 按协议统计整台主机的 TCP
+                      系统按协议统计整台主机的 TCP
                       活动，包含本机连接。重传速率无法直接换算为端到端丢包率。
                     </p>
                   )}
@@ -650,15 +675,20 @@ export function Hardware(view: View) {
           <SectionTitle icon={Thermometer} aside={<span>{sensorState(sys)}</span>}>
             温度与散热
           </SectionTitle>
-          {(sys.values.cpuTemp != null ||
+          {(sys.values.anePower != null ||
+            data.history.stats.anePower ||
+            sys.values.cpuTemp != null ||
             sys.values.cpuPower != null ||
             data.history.stats.cpuTemp ||
-            data.history.stats.cpuPower) && <MetricStrip view={view} ids={['cpuTemp', 'cpuPower']} />}
+            data.history.stats.cpuPower) && (
+            <MetricStrip view={view} ids={['cpuTemp', 'cpuPower', ...measured('anePower')]} />
+          )}
           {!!boardTemps.length && <MetricStrip view={view} ids={boardTemps} />}
+          {portable && <PlatformCooling sys={sys} />}
           <Cooling view={view} browse={() => browse(true)} />
         </section>
       </div>
-      <SystemActivity sys={sys} />
+      {!portable && <SystemActivity sys={sys} />}
     </>
   )
 }

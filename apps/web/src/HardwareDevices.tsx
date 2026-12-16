@@ -192,11 +192,26 @@ function lifetimeSize(gib?: number) {
   return gib != null && gib >= 1024 ? quantity(gib / 1024, 'TiB', 2) : quantity(gib, 'GiB', 2)
 }
 
+function DiskSummary({ drive, detail = false }: { drive: Drive; detail?: boolean }) {
+  const v = drive.values
+  const rows: Row[] = []
+  if (detail && drive.health) rows.push(['健康状态', statusFor(drive)])
+  if (!detail && v.temp != null) rows.push(['温度', quantity(v.temp, '°C')])
+  if (v.wear != null) rows.push(['已磨损', percent(v.wear, 0)])
+  if (v.hours != null) rows.push(['通电', quantity(v.hours, '小时')])
+  if (!detail && v.wear == null && v.hours == null) {
+    if (v.iops != null) rows.push(['每秒操作', quantity(v.iops, 'IOPS')])
+    if (v.latency != null) rows.push(['平均响应', quantity(v.latency, 'ms', 2)])
+    if (v.queue != null) rows.push(['队列', quantity(v.queue, '项', 1)])
+  }
+  return rows.length ? <Values className="device-summary" rows={rows} /> : null
+}
+
 function DriveDetail({ drive }: { drive: Drive }) {
   const v = drive.values
   const alarms = driveWarnings(drive)
   const summary = hasNvmeReadings(drive)
-  const temperatures: Row[] = [['当前温度', quantity(v.temp, '°C')]]
+  const temperatures: Row[] = v.temp == null ? [] : [['当前温度', quantity(v.temp, '°C')]]
   for (const probe of drive.thermometers ?? [])
     temperatures.push(['温度探头 ' + probe.number, quantity(probe.degrees, '°C')])
   if (v.warningMinutes != null) temperatures.push(['警告温度累计', quantity(v.warningMinutes, '分钟')])
@@ -208,23 +223,18 @@ function DriveDetail({ drive }: { drive: Drive }) {
         {drive.model}
       </div>
       {alarms.length > 0 && <Notice>{alarms.join(' · ')}</Notice>}
-      <Values
-        className="device-summary"
-        rows={[
-          ['健康状态', statusFor(drive)],
-          ['已磨损', percent(v.wear, 0)],
-          ['通电', quantity(v.hours, '小时')],
-        ]}
-      />
+      <DiskSummary drive={drive} detail />
       <Group
         title="实时读写"
-        rows={[
-          ['读取', quantity(v.read, 'MiB/s', 2)],
-          ['写入', quantity(v.write, 'MiB/s', 2)],
-          ['每秒操作', quantity(v.iops, 'IOPS')],
-          ['平均响应', quantity(v.latency, 'ms', 2)],
-          ['磁盘队列', quantity(v.queue, '项', 1)],
-        ]}
+        rows={
+          [
+            ['读取', quantity(v.read, 'MiB/s', 2)],
+            ['写入', quantity(v.write, 'MiB/s', 2)],
+            ['每秒操作', quantity(v.iops, 'IOPS')],
+            ['平均响应', quantity(v.latency, 'ms', 2)],
+            ['磁盘队列', quantity(v.queue, '项', 1)],
+          ].filter(([, value]) => value !== '—') as Row[]
+        }
       />
       {summary && (
         <>
@@ -249,7 +259,7 @@ function DriveDetail({ drive }: { drive: Drive }) {
           />
         </>
       )}
-      <Group title="温度记录" rows={temperatures} />
+      {!!temperatures.length && <Group title="温度记录" rows={temperatures} />}
     </>
   )
 }
@@ -269,20 +279,13 @@ export function StorageDevices({ drives }: { drives: Drive[] }) {
               <DeviceHeading
                 label={'磁盘 ' + drive.name}
                 subtitle={drive.model}
-                status={statusFor(drive)}
+                status={drive.health ? statusFor(drive) : undefined}
                 warning={drive.health === 'Unhealthy' || drive.health === 'Warning'}
                 open={() => select(key)}
               />
               <DriveModule drive={drive} />
               <Transfers disk left={v.read} right={v.write} />
-              <Values
-                className="device-summary"
-                rows={[
-                  ['温度', quantity(v.temp, '°C')],
-                  ['已磨损', percent(v.wear, 0)],
-                  ['通电', quantity(v.hours, '小时')],
-                ]}
-              />
+              <DiskSummary drive={drive} />
               {!!alarms.length && <Notice>{alarms.join(' · ')}</Notice>}
             </div>
           )

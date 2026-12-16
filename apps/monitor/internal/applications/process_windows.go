@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 	"unsafe"
@@ -14,45 +13,8 @@ import (
 
 var memoryInfo = windows.NewLazySystemDLL("kernel32.dll").NewProc("K32GetProcessMemoryInfo")
 
-type process struct {
-	name, product, fileVersion string
-	parent                     int
-	threads, handles           int
-	started                    int64
-	cpu, ram                   *float64
-	clock                      usage
-}
-
-type usage struct {
-	created, used uint64 // Exact creation and cumulative kernel+user time in 100 ns units.
-	at            time.Time
-}
-
 func ticks(t windows.Filetime) uint64 {
 	return uint64(t.HighDateTime)<<32 | uint64(t.LowDateTime)
-}
-
-func (u usage) percent(old usage, cpus int) *float64 {
-	elapsed := u.at.Sub(old.at).Seconds()
-	if cpus < 1 || elapsed <= 0 || u.created == 0 || u.created != old.created || u.used < old.used {
-		return nil
-	}
-	percent := 100 * float64(u.used-old.used) / (elapsed * 1e7 * float64(cpus))
-	v := math.Round(min(100, percent)*100) / 100
-	return &v
-}
-
-func (p *process) updateCPU(previous process) {
-	if p.clock.created == 0 || p.clock.created != previous.clock.created {
-		return
-	}
-	// A just-in-time ownership check must not amplify a scheduler tick
-	// into a CPU spike or reset the normal two-second baseline.
-	if p.clock.at.Sub(previous.clock.at) < 250*time.Millisecond {
-		p.clock, p.cpu = previous.clock, previous.cpu
-	} else {
-		p.cpu = p.clock.percent(previous.clock, runtime.NumCPU())
-	}
 }
 
 func workingSet(h windows.Handle) *float64 {

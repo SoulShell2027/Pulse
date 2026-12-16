@@ -16,7 +16,7 @@ import { fleetStats, fittingCards, type HostRow } from './fleet'
 import { addressFor, protocolFor, hostAppFor, groupListeners, type AppSample } from './appCatalog'
 import { AppIcon, identifyApp } from './AppIcons'
 import { Help } from './Help'
-import { fmt, percent, time, type Series } from './model'
+import { fmt, watts, percent, time, type Series } from './model'
 import './hub.css'
 
 const sections = { hosts: '设备', apps: '统一应用', history: '历史对比', alerts: '异常中心' } as const
@@ -92,28 +92,32 @@ export function ClusterStatus({
   const stats = fleetStats(rows)
   const [candidate] = fittingCards(eligible, Number(minimum || 0))
   const active = rows.filter((r) => r.online).length
+  const dedicated = rows.reduce((count, r) => count + (r.online ? r.dedicated.length : 0), 0)
   return (
     <div className="hub-strip">
       <span>
         <Zap size={15} />
-        {stats.cards} 张显卡
+        {stats.cards} 个 GPU
       </span>
       <span>
-        显卡功耗{' '}
+        GPU 功耗{' '}
         <b>
-          {fmt(stats.watts)}
+          {watts(stats.watts)}
           {stats.powerCount > 0 ? ' W' : ''}
         </b>
-        {stats.powerCount !== stats.cards && ' (' + stats.powerCount + ' 张)'}
+        {stats.powerCount !== stats.cards && '（' + stats.powerCount + ' 个有读数）'}
       </span>
-      <span>
-        已用显存{' '}
-        <b>
-          {fmt(stats.used)}
-          {stats.usedCount > 0 ? ' GiB' : ''}
-        </b>
-        {stats.usedCount !== stats.cards && ' (' + stats.usedCount + ' 张)'}
-      </span>
+      {dedicated > 0 && (
+        <span>
+          已用专用显存{' '}
+          <b>
+            {fmt(stats.used)}
+            {stats.usedCount > 0 ? ' GiB' : ''}
+          </b>
+          {stats.usedCount !== dedicated && '（' + stats.usedCount + ' 个有读数）'}
+        </span>
+      )}
+      {stats.cards > dedicated && <span>{stats.cards - dedicated} 个 GPU 使用统一内存</span>}
       <span>{active} 台有读数</span>
       {minimum && (
         <div className="hub-fit" role="status">
@@ -144,6 +148,7 @@ export function ClusterStatus({
                 hint="先看显存是否足够，再优先选择负载较低的显卡。"
               >
                 <p>只比较可用显存达标且有负载读数的显卡。先选负载较低的，负载相同时选可用显存更多的。</p>
+                <p>统一内存由处理器和 GPU 共享，不计入单卡可用显存。</p>
                 <p>
                   温度达到 85 °C 的显卡会被排除。温度未知的显卡仍可入选，使用前请核实散热和模型兼容性。
                 </p>
@@ -261,7 +266,12 @@ function statusIssues(
         text: 'GPU ' + card.index + ' 当前温度 ' + fmt(card.values.temp) + ' °C',
         page: 'hardware',
       })
-    if (card.values.free != null && card.total > 0 && card.values.free / card.total <= 0.05)
+    if (
+      row.dedicated.includes(card) &&
+      card.values.free != null &&
+      card.total > 0 &&
+      card.values.free / card.total <= 0.05
+    )
       issues.push({
         text: 'GPU ' + card.index + ' 可用显存仅 ' + fmt(card.values.free, 2) + ' GiB',
         page: 'overview',
@@ -420,6 +430,8 @@ export function Hub({
           s = trend?.history,
           info = s?.insights
         const gpus = row.peer.live?.gpus ?? []
+        const current = gpus.find((g) => g.index === selected[address]) ?? gpus[0]
+        const hostLabel = [row.identity, address].filter(Boolean).join(' · ')
         const view = (page: string) => (row.local ? '' : 'http://' + address + '/') + '#' + page
         if (tab === 'apps')
           return matches.length ? (
@@ -427,7 +439,7 @@ export function Hub({
               <h3>
                 {row.title}{' '}
                 <small>
-                  {address} · {time(a!.apps!.time)}
+                  {hostLabel} · {time(a!.apps!.time)}
                 </small>
               </h3>
               <div className="hub-entries">
@@ -456,7 +468,7 @@ export function Hub({
           return issues.length ? (
             <div key={address} className="hub-host">
               <h3>
-                {row.title} <small>{address}</small>
+                {row.title} <small>{hostLabel}</small>
               </h3>
               {issues.map((issue, i) => (
                 <a key={i} className="hub-issue" href={view(issue.page)}>
@@ -473,12 +485,12 @@ export function Hub({
             <div>
               <strong>{row.title}</strong>
               <small>
-                {address} · {time(trend.live.time)}
+                {hostLabel} · {time(trend.live.time)}
               </small>
               {gpus.length > 1 ? (
                 <select
                   aria-label={row.title + ' 的显卡'}
-                  value={selected[address] ?? gpus[0].index}
+                  value={current.index}
                   onChange={(e) => pick({ ...selected, [address]: Number(e.target.value) })}
                 >
                   {gpus.map((g) => (
@@ -498,8 +510,15 @@ export function Hub({
             </div>
             <div>
               <small>最高温度</small>
-              <b>{fmt(s.stats.temp?.max)} °C</b>
-              <small>峰值显存 {fmt(s.stats.vram?.max)} GiB</small>
+              <b>{s.stats.temp?.max != null ? fmt(s.stats.temp.max) + ' °C' : '—'}</b>
+              {current &&
+                (row.dedicated.includes(current) ? (
+                  <small>
+                    峰值显存 {s.stats.vram?.max != null ? fmt(s.stats.vram.max) + ' GiB' : '—'}
+                  </small>
+                ) : (
+                  <small>统一内存</small>
+                ))}
             </div>
             <div>
               <small>高载时长</small>
@@ -509,7 +528,9 @@ export function Hub({
             <div>
               <small>显卡用电估算</small>
               <b>{info?.energyWh != null ? fmt(info.energyWh / 1000, 3) + ' kWh' : '—'}</b>
-              <small>有效计量 {fmt((info?.energySec ?? 0) / 3600, 2)} 小时</small>
+              <small>
+                有效计量 {info?.energySec != null ? fmt(info.energySec / 3600, 2) + ' 小时' : '—'}
+              </small>
             </div>
           </div>
         )

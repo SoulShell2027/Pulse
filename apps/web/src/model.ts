@@ -42,7 +42,7 @@ export const metrics = {
     Icon: Activity,
     places: 0,
     scale: 4,
-    info: 'NVIDIA 采样时间内，GPU 正在执行计算内核的时间占比。',
+    info: '系统或驱动报告的 GPU 忙碌时间占比，统计方式随平台而异。',
   },
   vram: {
     title: '显存占用',
@@ -69,7 +69,7 @@ export const metrics = {
     Icon: Zap,
     places: 1,
     scale: 10,
-    info: 'NVIDIA 报告的显卡功耗。整机耗电还包括处理器、存储、电源等其他设备。',
+    info: '系统或驱动报告的 GPU 功耗，整机耗电还包括处理器、存储等其他设备。',
   },
   clock: {
     title: '核心频率',
@@ -187,15 +187,7 @@ export const metrics = {
     0,
     '触发温度限制时为 100%，未触发为 0%。汇总点显示触发采样的比例。',
   ),
-  cpuMHz: extra(
-    'CPU 频率',
-    'MHz',
-    Gauge,
-    'blue',
-    0,
-    'Windows 性能计数器报告的频率，部分平台仅提供标称频率。',
-    100,
-  ),
+  cpuMHz: extra('CPU 频率', 'MHz', Gauge, 'blue', 0, '系统报告的频率，部分平台仅提供标称频率。', 100),
   cpuUtility: extra(
     'CPU 性能利用率',
     '%',
@@ -205,7 +197,23 @@ export const metrics = {
     '以标称频率为基准的处理器工作量，睿频时可能高于 100%。',
   ),
   cpuTemp: extra('CPU 温度', '°C', Thermometer, 'orange', 1, '硬件传感器提供的处理器温度。'),
-  cpuPower: extra('CPU 封装功耗', 'W', Zap, 'green', 1, 'CPU 封装功耗，不包含显卡和机箱其他设备。'),
+  anePower: extra(
+    '神经网络引擎功耗',
+    'W',
+    Zap,
+    'violet',
+    2,
+    'Apple 神经网络引擎的平均功耗，仅在采样有效时显示。',
+  ),
+  memoryPSI: extra(
+    '内存压力',
+    '%',
+    MemoryStick,
+    'orange',
+    2,
+    'Linux PSI 在过去 10 秒内至少一个任务因内存压力而等待的时间比例。',
+  ),
+  cpuPower: extra('CPU 功耗', 'W', Zap, 'green', 1, '处理器或封装报告的功耗，计量范围随平台而异。'),
   available: extra('可用内存', 'GiB', MemoryStick, 'green', 2, '可供新分配的物理内存。'),
   commit: extra(
     '已提交内存',
@@ -216,7 +224,7 @@ export const metrics = {
     'Windows 已承诺以物理内存或分页文件支持的内存量。',
   ),
   commitLimit: extra('提交上限', 'GiB', MemoryStick, 'cyan', 2, '系统当前允许提交的内存总量。'),
-  cache: extra('缓存内存', 'GiB', MemoryStick, 'blue', 2, 'Windows 系统缓存占用量。'),
+  cache: extra('缓存内存', 'GiB', MemoryStick, 'blue', 2, '系统报告的缓存占用量。'),
   pagesIn: extra('页面读入', '页/秒', ArrowDown, 'orange', 0, '为解决硬页面错误而从磁盘读入的页面数。'),
   read: extra('磁盘读取', 'MiB/s', ArrowDown, 'blue', 2, '所有物理磁盘的总读取速率。'),
   write: extra('磁盘写入', 'MiB/s', ArrowUp, 'orange', 2, '所有物理磁盘的总写入速率。'),
@@ -229,7 +237,7 @@ export const metrics = {
     Cpu,
     'blue',
     1,
-    'Windows 将逻辑处理器分成两个能效等级时，性能较高一组的平均线程负载。',
+    '系统区分性能核与能效核时，性能较高一组的平均线程负载。',
   ),
   eLoad: extra(
     '能效核负载',
@@ -237,7 +245,7 @@ export const metrics = {
     Cpu,
     'cyan',
     1,
-    'Windows 将逻辑处理器分成两个能效等级时，能效较高一组的平均线程负载。',
+    '系统区分性能核与能效核时，能效较高一组的平均线程负载。',
   ),
   dimmTemp: extra('内存条最高温', '°C', Thermometer, 'orange', 1, '每次采样取已识别内存条的最高温度。'),
   driveTemp: extra(
@@ -295,6 +303,9 @@ export type Engine = 'compute' | 'graphics' | 'copy' | 'encode' | 'decode'
 export const engines: Engine[] = ['compute', 'graphics', 'copy', 'encode', 'decode']
 export type EngineValues = Partial<Record<Engine, number>>
 type Extra =
+  | 'pCores'
+  | 'eCores'
+  | 'gpuCores'
   | 'cpuActualMHz'
   | 'cpuPerformanceLimit'
   | 'tcp4Retransmits'
@@ -417,6 +428,7 @@ export type Adapter = {
   >
 }
 export type GPU = {
+  unified?: boolean
   name: string
   fans?: { index: number; rpm: number }[]
   index: number
@@ -428,6 +440,9 @@ export type GPU = {
   values: Values
 }
 export type Proc = {
+  started?: number
+  cpu?: number
+  ram?: number
   pid: number
   name: string
   gpu: number | null
@@ -475,6 +490,14 @@ export type HardwareHealth = {
   }[]
 }
 export type Sys = {
+  platform?: 'windows' | 'darwin' | 'linux'
+  architecture?: string
+  model?: string
+  unifiedMemory?: boolean
+  memoryPressure?: string
+  thermalPressure?: string
+  container?: string
+  capabilities?: Record<string, 'available' | 'permission' | 'unavailable' | 'unsupported' | 'disabled'>
   name: string
   ip: string
   uptime: number
@@ -495,12 +518,16 @@ export type Sys = {
   adapters?: Adapter[]
   board?: Board
   sensors?: Sensor[]
-  sensorSource?: 'integrated' | 'wmi' | 'none'
+  sensorSource?: 'hwmon' | 'macos' | 'integrated' | 'wmi' | 'none'
   sensorWMI?: boolean
   sensorStatus?: 'starting' | 'ok' | 'limited' | 'unavailable' | 'error' | 'disabled'
   total: number
   disks: { letter: string; used: number; total: number }[]
   values: Values
+}
+export function hostModel(sys: Sys) {
+  if (sys.platform === 'darwin' && sys.model === 'Mac16,10') return 'Mac mini'
+  return sys.model || sys.name
 }
 export type Stat = { min: number; max: number; avg: number; n: number; peakAt?: number }
 export type Series = {
@@ -519,11 +546,18 @@ export type Data = {
 export const fmt = (n?: number | null, p = 1) =>
   n == null ? '—' : n.toLocaleString('en-US', { maximumFractionDigits: p, minimumFractionDigits: p })
 export const percent = (n?: number | null, p = 1) => (n == null ? '—' : fmt(n, p) + '%')
+// Apple reports power in mW. Do not round an idle but active rail to 0 W.
+export function watts(n?: number, digits = 1) {
+  if (n != null && n > 0 && n < 0.001) return '<0.001'
+  return fmt(n, n != null && n > 0 && n < 1 ? 3 : digits)
+}
 export function quantity(n: number | undefined, unit: string, digits = 0) {
-  return n == null ? '—' : fmt(n, digits) + (unit.startsWith('%') ? '' : ' ') + unit
+  return n == null
+    ? '—'
+    : (unit === 'W' ? watts(n, digits) : fmt(n, digits)) + (unit.startsWith('%') ? '' : ' ') + unit
 }
 export const value = (k: Metric, n?: number, avg = false) =>
-  fmt(n, avg ? Math.max(1, metrics[k].places) : metrics[k].places)
+  (metrics[k].unit === 'W' ? watts : fmt)(n, avg ? Math.max(1, metrics[k].places) : metrics[k].places)
 export const time = (n: number) => new Date(n).toLocaleTimeString('zh-CN', { hourCycle: 'h23' })
 export const sampleTime = (n: number, data: Data) =>
   data.live.time - data.history.start >= 86400000

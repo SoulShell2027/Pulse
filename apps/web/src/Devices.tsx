@@ -3,7 +3,7 @@ import { ArrowUpRight, Check, CircuitBoard, PencilLine, Plus, Server, Timer } fr
 import { version } from '../package.json'
 import { duration, fmt, percent, shortName, time, type Data } from './model'
 import { DeviceEditor, type DeviceSelection, type DeviceUpdate } from './DeviceEditor'
-import type { Fleet, Peer } from './deviceConfig'
+import type { Fleet } from './deviceConfig'
 import { hostRow, matchingHosts, type DeviceOrder, type HostRow } from './fleet'
 import { CompareRow, FleetControls } from './FleetView'
 import { quantity } from './Hardware'
@@ -57,24 +57,12 @@ function Ring({ cpu, gpu, quiet }: { cpu?: number; gpu?: number; quiet: boolean 
   )
 }
 
-function Machine({
-  peer,
-  local = false,
-  stale,
-  quiet,
-  action,
-}: {
-  peer: Peer
-  local?: boolean
-  stale: boolean
-  quiet: boolean
-  action?: ReactNode
-}) {
+function Machine({ row, quiet, action }: { row: HostRow; quiet: boolean; action?: ReactNode }) {
+  const { peer, local, stale, identity, unified, dedicated, cpu, gpu: top } = row
   const { live, address, latencyMs } = peer
   const s = live?.system,
-    cpu = s?.values.cpu,
     cards = live?.gpus ?? []
-  const online = !!s && !quiet && !stale
+  const online = row.online && !quiet
   const label = quiet
     ? '已暂停更新'
     : !s
@@ -85,8 +73,6 @@ function Machine({
           ? '当前主机'
           : '已连接'
   const link = local ? '' : 'http://' + address + '/'
-  const gpu = cards.map((g) => g.values.gpu).filter((n) => n != null)
-  const top = gpu.length ? Math.max(...gpu) : undefined
   return (
     <section className="panel instrument fleet-machine" data-online={online}>
       <div className="fleet-header">
@@ -94,13 +80,18 @@ function Machine({
           <span>
             <i /> {label} {peer.version && ' · Pulse ' + peer.version.replace(/-organic$/, '')}
           </span>
-          <h2>{peer.alias || s?.name || address}</h2>
+          <h2>{row.title}</h2>
+          {identity && <p className="fleet-platform">{identity}</p>}
           {(s || peer.alias) && (
             <p>
-              {peer.alias && s && peer.alias !== s.name && s.name + ' · '}
-              {peer.group && peer.group + ' · '}
-              {address}
-              {live && ' · ' + time(live.time)}
+              {[
+                peer.alias && s && peer.alias !== s.name && s.name,
+                peer.group,
+                address,
+                live && time(live.time),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
           )}
         </div>
@@ -125,29 +116,38 @@ function Machine({
             </div>
           </div>
           <div className="fleet-rows">
-            {cards.map((g, i) => (
-              <div key={i}>
-                <strong>{shortName(g.name)}</strong>
-                {g.values.free != null && (
+            {cards.map((g) => (
+              <div key={g.index}>
+                <strong>
+                  {shortName(g.name)}
+                  {g.name === s.cpu && ' GPU'}
+                </strong>
+                {dedicated.includes(g) && g.values.free != null && (
                   <span className="fleet-free">可用 {fmt(g.values.free, 2)} GiB</span>
                 )}
                 <span>
-                  GPU {g.index} · {percent(g.values.gpu)} · {quantity(g.values.temp, '°C')} ·{' '}
-                  {quantity(g.values.power, 'W')}
+                  GPU {g.index} · {percent(g.values.gpu)}
+                  {g.values.temp != null && ' · ' + quantity(g.values.temp, '°C')}
+                  {g.values.power != null && ' · ' + quantity(g.values.power, 'W')}
                 </span>
-                <span>
-                  显存 {fmt(g.values.vram, 2)} / {quantity(g.total, 'GiB', 1)}
-                </span>
+                {dedicated.includes(g) && (g.values.vram != null || g.total > 0) && (
+                  <span>
+                    显存 {fmt(g.values.vram, 2)}
+                    {g.total > 0 ? ' / ' + quantity(g.total, 'GiB', 1) : ' GiB'}
+                  </span>
+                )}
               </div>
             ))}
             <div>
               <strong>{s.cpu}</strong>
               <span>
-                CPU · {percent(cpu)} · {quantity(s.values.cpuTemp, '°C')} ·{' '}
-                {quantity(s.values.cpuPower, 'W')}
+                CPU · {percent(cpu)}
+                {s.values.cpuTemp != null && ' · ' + quantity(s.values.cpuTemp, '°C')}
+                {s.values.cpuPower != null && ' · ' + quantity(s.values.cpuPower, 'W')}
               </span>
               <span>
-                内存 {fmt(s.values.ram)} / {quantity(s.total, 'GiB', 1)}
+                {unified ? '统一内存' : '内存'} {fmt(s.values.ram)}
+                {s.total > 0 ? ' / ' + quantity(s.total, 'GiB', 1) : s.values.ram != null ? ' GiB' : ''}
               </span>
             </div>
           </div>
@@ -211,7 +211,7 @@ const HostResult = memo(function HostResult({
   return list ? (
     <CompareRow row={row} quiet={quiet} action={action} />
   ) : (
-    <Machine local={row.local} peer={peer} quiet={quiet} stale={row.stale} action={action} />
+    <Machine row={row} quiet={quiet} action={action} />
   )
 })
 

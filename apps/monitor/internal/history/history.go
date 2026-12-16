@@ -28,6 +28,7 @@ var hostExtra = [...]string{
 	"cpuMHz", "cpuUtility", "available", "commit", "commitLimit", "cache", "pagesIn",
 	"read", "write", "iops", "latency", "queue", "cpuTemp", "cpuPower",
 	"pLoad", "eLoad", "dimmTemp", "driveTemp", "pchTemp", "vrmTemp", "netErrors", "netDiscards",
+	"anePower", "memoryPSI",
 }
 var gpuExtra = [...]string{
 	"memClock", "smClock", "videoClock", "pcieRx", "pcieTx", "encode", "decode",

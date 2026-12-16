@@ -3,7 +3,6 @@ package applications
 import (
 	"math"
 	"os"
-	"slices"
 	"time"
 	"unsafe"
 
@@ -126,77 +125,4 @@ func processBaseName(entry []byte, name windows.NTUnicodeString) string {
 		return ""
 	}
 	return baseName(windows.UTF16ToString(unsafe.Slice(name.Buffer, int(name.Length)/2)))
-}
-
-// A PID may outlive its original parent and appear to have an unrelated
-// parent after PID reuse. Only include live, creation-ordered parent links.
-func attachTrees(rows []Listener, processes map[int]process, owners map[int]int) {
-	children := make(map[int][]int)
-	for pid, p := range processes {
-		parent := processes[p.parent]
-		if pid > 4 && p.parent > 4 && parent.clock.created > 0 && parent.clock.created <= p.clock.created {
-			children[p.parent] = append(children[p.parent], pid)
-		}
-	}
-	trees := make(map[int]*Listener)
-	for i := range rows {
-		r := &rows[i]
-		if r.PID <= 4 || processes[r.PID].clock.created == 0 {
-			continue
-		}
-		if first := trees[r.PID]; first != nil {
-			r.TreePIDs, r.TreeStarted, r.TreeSize = first.TreePIDs, first.TreeStarted, first.TreeSize
-			r.TreeCPU, r.TreeRAM, r.TreeConnections = first.TreeCPU, first.TreeRAM, first.TreeConnections
-			r.TreeThreads, r.TreeHandles = first.TreeThreads, first.TreeHandles
-			continue
-		}
-		trees[r.PID] = r
-		seen := map[int]bool{r.PID: true}
-		r.TreePIDs = []int{r.PID}
-		var cpu, ram float64
-		var sockets, threads, handles int
-		cpuOK, ramOK := true, true
-		for j := 0; j < len(r.TreePIDs); j++ {
-			pid := r.TreePIDs[j]
-			p := processes[pid]
-			if p.cpu != nil {
-				cpu += *p.cpu
-			} else {
-				cpuOK = false
-			}
-			if p.ram != nil {
-				ram += *p.ram
-			} else {
-				ramOK = false
-			}
-			sockets += owners[pid]
-			threads += p.threads
-			handles += p.handles
-			for _, child := range children[pid] {
-				if !seen[child] {
-					r.TreePIDs = append(r.TreePIDs, child)
-					seen[child] = true
-				}
-			}
-		}
-		slices.Sort(r.TreePIDs[1:])
-		r.TreeSize = len(r.TreePIDs)
-		r.TreeStarted = make([]int64, r.TreeSize)
-		for j, pid := range r.TreePIDs {
-			r.TreeStarted[j] = processes[pid].started
-		}
-		r.TreeThreads = &threads
-		r.TreeHandles = &handles
-		if cpuOK {
-			cpu = math.Round(min(100, cpu)*100) / 100
-			r.TreeCPU = &cpu
-		}
-		if ramOK {
-			ram = math.Round(ram*100) / 100
-			r.TreeRAM = &ram
-		}
-		if owners != nil {
-			r.TreeConnections = &sockets
-		}
-	}
 }

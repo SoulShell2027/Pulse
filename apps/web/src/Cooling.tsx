@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 're
 import { Dialog, Popover, Segment } from '@pulse/ui'
 import { ChevronDown, ChevronRight, CircuitBoard } from 'lucide-react'
 import { Help } from './Help'
-import { fmt, percent, type Sensor, type Sys } from './model'
+import { fmt, percent, watts, type Sensor, type Sys } from './model'
 import { boardSensor, boardTitle, confidenceLabels, regularSensor, sensorCaption } from './sensorDisplay'
 import type { View } from './Trends'
 import { Rolling } from './Rolling'
@@ -12,7 +12,8 @@ const clamp = (x: number) => Math.max(0, Math.min(1, x))
 const byName = new Intl.Collator('zh-CN', { numeric: true }).compare
 const sensorKey = (s: Sensor) => s.id || [s.device, s.name, s.unit].join('/')
 export const digits = (unit: string) => (unit === 'V' ? 3 : unit === 'RPM' ? 0 : 1)
-export const reading = (s: Sensor) => fmt(s.value, digits(s.unit)) + ' ' + s.unit
+export const sensorValue = (unit: string, n?: number) => (unit === 'W' ? watts(n) : fmt(n, digits(unit)))
+export const reading = (s: Sensor) => sensorValue(s.unit, s.value) + ' ' + s.unit
 const heat = (celsius: number) => clamp((celsius - 70) / 16)
 const sensorTitles: Record<string, string> = {
   'GPU Memory Junction': '显存结温',
@@ -22,7 +23,7 @@ const sensorTitles: Record<string, string> = {
   'GPU Power': '显卡功耗',
   'Core Max': '核心最高温',
   'Core Average': '核心平均温度',
-  'CPU Package Power': 'CPU 封装功耗',
+  'CPU Package Power': 'CPU功耗',
   'CPU Cores': 'CPU 核心功耗',
   'CPU Memory': 'CPU 内存功耗',
   'CPU Platform': 'CPU 平台功耗',
@@ -42,7 +43,7 @@ export function title(s: Sensor) {
   return sensorCaption(s, translatedName(s))
 }
 function translatedName(s: Sensor) {
-  if (s.name === 'CPU Package') return s.unit === '°C' ? 'CPU 封装温度' : 'CPU 封装功耗'
+  if (s.name === 'CPU Package') return s.unit === '°C' ? 'CPU温度' : 'CPU功耗'
   if (s.name === 'CPU Core' && s.unit === 'V') return 'CPU 核心电压'
   if (s.name === 'GPU Core' && s.unit === '°C') return 'GPU 核心温度'
   if (/^[PE]-Core #\d+$/.test(s.name))
@@ -196,6 +197,8 @@ export function ProcessorMap({ sys }: { sys: Sys }) {
 }
 
 export function sensorSource(sys: Sys) {
+  if (sys.sensorSource === 'hwmon') return 'Linux hwmon'
+  if (sys.sensorSource === 'macos') return 'macOS'
   if (sys.sensorSource === 'wmi') return 'WMI'
   if (sys.sensorSource === 'integrated') return sys.sensorWMI ? '内置采集 + WMI' : '内置采集'
 }
@@ -384,7 +387,7 @@ function SensorPicker({
         caption
       )}
       <strong>
-        <Rolling text={fmt(active.value, digits(active.unit))} />
+        <Rolling text={sensorValue(active.unit, active.value)} />
         <small>{active.unit}</small>
       </strong>
     </div>
@@ -469,7 +472,7 @@ function PowerShare({ cpu, gpu, index }: { cpu: number; gpu: number; index: numb
   return (
     <div className="package-power">
       <div>
-        CPU 封装与 GPU {index} 合计<strong>{fmt(total)} W</strong>
+        CPU 与 GPU {index} 合计<strong>{watts(total)} W</strong>
       </div>
       {total > 0 && (
         <span aria-hidden="true">
@@ -477,8 +480,8 @@ function PowerShare({ cpu, gpu, index }: { cpu: number; gpu: number; index: numb
         </span>
       )}
       <div>
-        <span>CPU {fmt(cpu)} W</span>
-        <span>GPU {fmt(gpu)} W</span>
+        <span>CPU {watts(cpu)} W</span>
+        <span>GPU {watts(gpu)} W</span>
       </div>
     </div>
   )
@@ -565,7 +568,8 @@ export function Cooling({ view, browse }: { view: View; browse: () => void }) {
           扩展传感器 · {sensors.length} 项 <ChevronRight size={15} aria-hidden />
         </button>
       )}
-      {sys.sensorStatus === 'limited' || sys.sensorStatus === 'unavailable' ? (
+      {(!sys.platform || sys.platform === 'windows') &&
+      (sys.sensorStatus === 'limited' || sys.sensorStatus === 'unavailable') ? (
         <p className="instrument-note">
           本机预览可用 Start-Enhanced.cmd 启动增强采集。
           <Help title="扩展传感器" hint="CPU 和主板读数取决于硬件、驱动和采集权限。">
@@ -578,6 +582,7 @@ export function Cooling({ view, browse }: { view: View; browse: () => void }) {
         !fan &&
         !temp &&
         !sys.sensors?.length &&
+        (!sys.platform || sys.platform === 'windows') &&
         sys.sensorStatus !== 'starting' && (
           <p className="instrument-note">当前没有可用的温度或转速读数。</p>
         )

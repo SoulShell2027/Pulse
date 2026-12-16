@@ -12,6 +12,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"pulse.local/monitor/internal/applications"
 )
 
 // Labels alone are passive. Only explicit host-side monitoring modes may
@@ -103,7 +105,7 @@ func (rules appRules) annotate(bindings []appBinding) {
 	}
 	for i := range bindings {
 		b := &bindings[i]
-		if b.Current || b.PID <= 4 {
+		if b.Current || !applications.IsApplicationPID(b.PID) {
 			continue
 		}
 		if ip, err := netip.ParseAddr(b.Address); err == nil {

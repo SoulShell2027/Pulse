@@ -15,6 +15,7 @@ run(process.execPath, [
 ])
 run('go', ['vet', './...'], goDir)
 run('go', ['test', '-count=1', './...'], goDir)
+if (process.platform !== 'win32') process.exit(0)
 const target = root + 'output/test-bundle'
 buildSensors(target)
 run('powershell.exe', [

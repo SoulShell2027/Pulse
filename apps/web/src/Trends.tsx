@@ -181,12 +181,13 @@ function MetricPicker({ k, data, onMetric }: ReadProps & { onMetric: (k: Metric)
 // Match the driver's memory counter version. Legacy used memory includes the reserve.
 function Capacity({ data, gpu, detail }: View) {
   const s = data.live.system,
-    k = gpu ? 'vram' : 'ram'
-  const total = gpu ? gpu.total : s.total,
+    k = gpu && !gpu.unified && gpu.total > 0 ? 'vram' : 'ram'
+  const total = k === 'vram' ? gpu!.total : s.total,
     used = current(data, gpu, k),
-    reserved = gpu?.values.reserved ?? 0
+    reserved = k === 'vram' ? (gpu?.values.reserved ?? 0) : 0
   const free =
-    gpu?.values.free ?? (used != null && total > 0 ? Math.max(0, total - used - reserved) : undefined)
+    (k === 'vram' ? gpu?.values.free : s.values.available) ??
+    (used != null && total > 0 ? Math.max(0, total - used - reserved) : undefined)
   const reserveNote = reserved > 0 ? '系统预留 ' + fmt(reserved * 1024, 0) + ' MiB' : ''
   const { Icon, color } = metrics[k]
   return (
@@ -207,7 +208,7 @@ function Capacity({ data, gpu, detail }: View) {
       >
         <span className="card-label">
           <Icon color={color} size={20} />
-          {gpu ? '可用显存' : '可用内存'}
+          {k === 'vram' ? '可用显存' : s.unifiedMemory ? '可用统一内存' : '可用内存'}
           <ChevronRight size={17} />
         </span>
         <div className="reading">
@@ -264,9 +265,25 @@ export function Hero(props: View & { k: Metric; onMetric: (k: Metric) => void; o
 }
 
 export function SmallCards({ data, gpu, detail }: View) {
-  const cards: Metric[] = gpu
-    ? ['temp', 'power', 'clock', data.history.stats.fan || !data.history.stats.bus ? 'fan' : 'bus']
-    : ['rx', 'tx']
+  const portable = data.live.system.platform === 'darwin' || data.live.system.platform === 'linux'
+  const choices: Metric[] = [
+    'temp',
+    'power',
+    'cpuPower',
+    'anePower',
+    'cpuTemp',
+    'clock',
+    'memoryPSI',
+    'read',
+    'write',
+    'rx',
+    'tx',
+  ]
+  const cards: Metric[] = portable
+    ? choices.filter((id) => current(data, gpu, id) != null || data.history.stats[id]).slice(0, 4)
+    : gpu
+      ? ['temp', 'power', 'clock', data.history.stats.fan || !data.history.stats.bus ? 'fan' : 'bus']
+      : ['rx', 'tx']
   return (
     <div className="minis">
       {cards.map((k) => {
@@ -349,8 +366,8 @@ const groups: Record<string, Metric[]> = {
     'pcieSpeed',
   ],
   引擎: ['compute', 'graphics', 'copy', 'encode', 'decode', 'pcieRx', 'pcieTx'],
-  处理器: ['cpu', 'pLoad', 'eLoad', 'cpuUtility', 'cpuMHz', 'cpuTemp', 'cpuPower'],
-  内存: ['ram', 'available', 'commit', 'commitLimit', 'cache', 'pagesIn', 'dimmTemp'],
+  处理器: ['cpu', 'pLoad', 'eLoad', 'cpuUtility', 'cpuMHz', 'cpuTemp', 'cpuPower', 'anePower'],
+  内存: ['ram', 'available', 'commit', 'commitLimit', 'cache', 'pagesIn', 'dimmTemp', 'memoryPSI'],
   存储与网络: [
     'read',
     'write',

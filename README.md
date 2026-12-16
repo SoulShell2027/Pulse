@@ -1,12 +1,15 @@
-# Pulse 6.1.0 · 共生
+# Pulse 7.0.0 · 共生
 
 > **B · 全宽连续浏览**　保留七页导航，设备和应用可连续浏览全部匹配结果。[查看本分支布局说明](docs/layout-b.md)。
 
-Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、TypeScript 和 Three.js 编译后随 EXE 一同分发，在浏览器里直接运行。
+Windows、macOS 和 Linux 原生算力看板。每台主机独立采集并保存历史，网页随程序一起分发。可独立使用，也能在算力中心汇总已授权的主机。
+
+- [跨平台使用和验证范围](docs/platforms.md) · [Mac 使用说明](docs/macos.md) · [Linux 使用说明](docs/linux.md) · [Unix 登录自启与网络设置](deploy/unix/USAGE.md)
+- Windows 使用原有双服务与传感器。Mac 按芯片与统一内存显示，Linux 支持 procfs、sysfs、hwmon 和可选 NVIDIA 采集。三端默认仅本机访问。
 
 青绿色与暖橙色的光丝围绕设备舒展，进程和历史页的多层曲面随负载起伏。界面随硬件负载改变节奏，负载降低后光效逐步恢复，数值仍按最新实际读数显示。
 
-界面配色、布局、动效与交互规则见 [共生设计规范](DESIGN.md)。解压后可直接打开[中文使用说明](deploy/使用说明.html)。
+界面配色、布局、动效与交互规则见 [共生设计规范](DESIGN.md)。Windows 解压后可直接打开[中文使用说明](deploy/使用说明.html)。
 
 光带沿着三维显卡前后流动，背面的光线会被机身遮住。负载改变光带节奏，温度改变光色。显卡为原创示意模型，型号和读数来自采样。扇叶根据驱动报告的风扇百分比按比例转动，未报告或为零时静止，画面转速不代表实际 RPM。场景在 70–86 °C 区间逐步偏暖，此配色仅供展示，温度以数值为准。
 
@@ -14,7 +17,7 @@ Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、
 
 显卡场景在浏览器中用 WebGL 2 绘制，没有三维加速时显示静态插图。打开系统的减少动态效果后可手动旋转。暂停、连接中断、页面进入后台或场景离开视口时停止自动渲染。
 
-## 6.1.0 在沉浸模式里近看整机
+## 在沉浸模式里近看整机
 
 在「总览」切到「整机」，再点「沉浸模式」。普通整机视图仍用活动示意图展示各部件的负载，进入沉浸模式后可以旋转三维主机。
 
@@ -30,7 +33,7 @@ Windows x64 本地算力看板。Go 采集硬件数据并保存历史，React、
 curl.exe --noproxy "*" -fsS "http://127.0.0.1:9610/api/snapshot?range=5m&gpu=0" | node apps/web/preview.mjs
 ```
 
-输出的 `dist/Pulse-6.1.0-preview.html` 可离线打开。文件保留硬件型号、部分规格、采样值和短趋势，不包含主机名、IP、进程或其他设备列表。预览不会继续采集数据，也不会进入部署包。
+输出的 `dist/Pulse-7.0.0-preview.html` 可离线打开。文件保留硬件型号、部分规格、采样值和短趋势，不包含主机名、IP、进程或其他设备列表。预览不会继续采集数据，也不会进入部署包。
 
 ## 6.0.0 从整机到算力中心
 
@@ -171,7 +174,7 @@ curl.exe --noproxy "*" -fsS "http://127.0.0.1:9610/api/snapshot?range=5m&gpu=0" 
 | 局域网普通服务 | `Install.cmd` | 看板使用 LocalService，首次安装不添加高权限采集服务 |
 | 局域网增强服务 | 增强包里的 `Install-Enhanced.cmd` | 需管理员确认。添加独立的整机采集服务，仅在缺少 PawnIO 时安装包内驱动 |
 
-[增强版 ZIP](dist/Pulse-6.1.0-organic-windows-x64-enhanced.zip) 含 [PawnIO 2.2.0 官方安装器](https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0) 的原始签名文件，位置为 `drivers/PawnIO_setup.exe`。增强版另附 [SHA-256](dist/Pulse-6.1.0-organic-windows-x64-enhanced.zip.sha256)。普通版不含驱动。本机预览如需单独安装，请选官方签名版。安装器若要求重启，请自行安排时间重启后再运行增强安装。
+[增强版 ZIP](dist/Pulse-7.0.0-organic-windows-x64-enhanced.zip) 含 [PawnIO 2.2.0 官方安装器](https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0) 的原始签名文件，位置为 `drivers/PawnIO_setup.exe`。增强版另附 [SHA-256](dist/Pulse-7.0.0-organic-windows-x64-enhanced.zip.sha256)。普通版不含驱动。本机预览如需单独安装，请选官方签名版。安装器若要求重启，请自行安排时间重启后再运行增强安装。
 
 ### 局域网服务的权限与升级
 
@@ -220,14 +223,14 @@ curl.exe --noproxy "*" -fsS "http://127.0.0.1:9610/api/snapshot?range=5m&gpu=0" 
 - 「原始传感器」保留主板通道的原始名称。风扇编号用于区分接口，不能单凭转速判断接口接的是风扇还是水泵。没有有效读数时显示「—」或隐藏该项，转速为零时风扇静止。
 - 旧的硬件记录仍能读取。新指标从首次有效采样开始显示。硬件历史不含进程清单、网卡名称、磁盘型号和各线程读数。
 
-## 独立预览
+## Windows 独立预览
 
-`main` 采用「共生」设计，沿用有机生命主题与 `organic` 包名。在本工作目录执行 `pnpm package` 会生成 [Windows x64 部署包](dist/Pulse-6.1.0-organic-windows-x64.zip) 和 [SHA-256 文件](dist/Pulse-6.1.0-organic-windows-x64.zip.sha256)。包中不含采样数据、访问凭据或项目源码。
+`main` 采用「共生」设计，沿用有机生命主题与 `organic` 包名。在 Windows 上进入仓库根目录执行 `pnpm package` 会生成 [Windows x64 部署包](dist/Pulse-7.0.0-organic-windows-x64.zip) 和 [SHA-256 文件](dist/Pulse-7.0.0-organic-windows-x64.zip.sha256)。包中不含采样数据、访问凭据或项目源码。
 
 在解压目录双击 Pulse.exe，或在仓库根目录启动本机预览，然后打开 [本机看板](http://127.0.0.1:9610/)。
 
 ```powershell
-.\dist\Pulse-6.1.0-organic-windows-x64\Pulse.exe -no-open
+.\dist\Pulse-7.0.0-organic-windows-x64\Pulse.exe -no-open
 ```
 
 关闭浏览器后程序仍在采集。运行同目录的 Stop-Preview.cmd 可以停止它。升级预览前先停止旧版本，沿用数据目录即可保留历史和从页面保存的设备列表。更换解压目录时，请复制仍在使用的 `apps.json` 和旧版 `devices.json`。重打包前也需关闭正在运行的同一版本预览。
@@ -284,9 +287,13 @@ Invoke-RestMethod -Uri http://127.0.0.1:9610/api/health
 | apps/web | React 应用、三维场景、仪表板、应用、进程、历史页、数据轮询和重连 |
 | packages/ui | 图表、分段选择器、弹窗、菜单与进度条 |
 | deploy | 便携版说明、安装和卸载入口 |
-| scripts | 开发、构建、Windows 图标资源和 ZIP 生成 |
+| scripts | 开发、构建、Windows 图标资源、ZIP 与 tar.gz 打包 |
 
 ### 开发与构建
+
+macOS 和 Linux 可直接运行下列命令。使用 Node.js 24、pnpm 11 和 Go 1.25 或更高版本。Unix 下 `pnpm build` 生成 `dist/pulse`，`pnpm package` 生成当前平台的 tar.gz 和校验值。Windows 的 `pnpm package:all` 一次生成所有平台的六个压缩包。在 Unix 上该命令生成四个 Unix 包。
+
+以下传感器 SDK、图标和双 ZIP 步骤仅用于 Windows。
 
 在 Windows x64 下用 Node.js 24、pnpm 11.2.2、Go 1.26.3 和 .NET SDK 8.0.428 验证。构建时用 NuGet 锁文件还原依赖。默认使用 PATH 中的 dotnet 或本地 output/dotnet/dotnet.exe，也可设置 PULSE_DOTNET 指定 SDK 程序。Git 仓库中保留了 Windows 图标资源对象。重建资源对象需要 Windows SDK 与 Visual C++ 工具，缺少时可复用该对象。
 
@@ -299,8 +306,8 @@ pnpm package
 ```
 
 - `pnpm dev` 启动 127.0.0.1:5173 与 127.0.0.1:9611。Web 页面热更新，Go 修改后重启开发命令。Ctrl+C 结束开发进程。
-- `pnpm test` 运行 TypeScript 检查、go vet、单元测试、采集器构建与管道测试。设置环境变量 PULSE_HARDWARE_TEST=1 可额外执行当前机真实硬件读取测试。
-- `pnpm build` 构建主程序和 sensors 子目录。 `pnpm package` 构建普通版及增强版两个 ZIP 和校验值。首次打增强包会从官方发布地址获取原始安装器，缓存在 `output/lhm/PawnIO_setup.exe`，每次打包均核对 SHA-256 和签名。`pnpm package:standard` 可只构建普通版。更新版本时同步调整根 package.json 和发包说明。
+- `pnpm test` 运行 TypeScript 检查、go vet和单元测试。Windows 额外执行采集器构建与管道测试。设置环境变量 PULSE_HARDWARE_TEST=1 可额外执行当前机真实硬件读取测试。
+- Windows 的 `pnpm build` 构建主程序和 sensors 子目录。 `pnpm package` 构建普通版及增强版两个 ZIP 和校验值。首次打增强包会从官方发布地址获取原始安装器，缓存在 `output/lhm/PawnIO_setup.exe`，每次打包均核对 SHA-256 和签名。`pnpm package:standard` 可只构建普通版。更新版本时同步调整根 package.json 和发包说明。
 - `GET /api/devices` 获取设备摘要（缓存约 4 秒）、管理权限 `canManage` 和列表版本 `revision`。可管理时还会返回已设置的允许网段 `prefix`。
 - `PUT /api/devices` 仅接受本机直连的同源请求。须携带与当前看板匹配的 `Origin`、`Content-Type: application/json` 和 `X-Pulse-Devices: 1`。请求体包含最新的 `revision` 和完整的 `devices` 数组。每项仅提交 `address`（私有 IPv4 与端口，以冒号分隔）和可选的 `alias`、`group`、`apps`、`history`。如遇 HTTP 409 版本冲突，请重新读取列表并核对修改。两个设备接口都不接受查询参数。
 - `GET /api/fleet/apps`、`GET /api/fleet/history` 仅限本机直连，查询参数须包含已授权目标的 `address` 和当前设备列表的 `revision`。历史接口还需 `range`（1h、24h、7d、30d）和 `gpu`（0–31）。只返回选定字段。

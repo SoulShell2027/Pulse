@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/netip"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"pulse.local/monitor/internal/history"
 )
@@ -58,7 +58,7 @@ func (s *fleetApps) narrow(addr netip.AddrPort) {
 			continue
 		}
 		b.Current = b.Current && b.Port == int(addr.Port())
-		if filepath.Base(b.Process) != b.Process || !strings.HasSuffix(strings.ToLower(b.Process), ".exe") || len(b.Process) > 100 {
+		if strings.ContainsAny(b.Process, `/\:`) || strings.IndexFunc(b.Process, unicode.IsControl) >= 0 || b.Process == "." || b.Process == ".." || len(b.Process) > 100 {
 			b.Process = ""
 		}
 		if b.App == nil && !b.Current {
