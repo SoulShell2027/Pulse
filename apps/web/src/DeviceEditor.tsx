@@ -1,0 +1,200 @@
+import { useEffect, useRef, useState } from 'react'
+import { AlertCircle, LoaderCircle, Share2, Trash2 } from 'lucide-react'
+import { Dialog } from '@pulse/ui'
+import {
+  deviceChange,
+  pastedAddress,
+  saveDevices,
+  validateDevice,
+  type Fleet,
+  type Peer,
+} from './deviceConfig'
+
+export type DeviceSelection = { fleet: Fleet; peer?: Peer }
+export type DeviceUpdate = { fleet: Fleet; address?: string; message: string }
+
+export function DeviceEditor({
+  selection: { fleet, peer },
+  close,
+}: {
+  selection: DeviceSelection
+  close: (update?: DeviceUpdate) => void
+}) {
+  const [host, port] = peer?.address.split(':') ?? ['', '9610']
+  const [ip, setIP] = useState(host)
+  const [service, setPort] = useState(port)
+  const [alias, setAlias] = useState(peer?.alias ?? '')
+  const [removing, remove] = useState(false)
+  const [saving, save] = useState(false)
+  const [error, fail] = useState('')
+  const feedback = useRef<HTMLParagraphElement>(null)
+  const result = useRef<DeviceUpdate | undefined>(undefined)
+  const focus = useRef<HTMLInputElement>(null)
+  const cancel = useRef<HTMLButtonElement>(null)
+  const address = ip.trim() + ':' + service.trim()
+  const verify = !removing && address !== peer?.address
+  const unchanged = !removing && !verify && alias.trim() === (peer?.alias ?? '')
+  function submitLabel() {
+    if (saving) return verify ? '正在验证' : '正在保存'
+    if (removing) return '确认移除'
+    if (!verify) return '保存'
+    return peer ? '验证并保存' : '验证并添加'
+  }
+  useEffect(() => {
+    if (removing) cancel.current?.focus()
+    else focus.current?.focus({ preventScroll: true })
+  }, [removing])
+  useEffect(() => {
+    if (error) feedback.current?.scrollIntoView({ block: 'nearest' })
+  }, [error])
+
+  async function submit(dismiss: () => void) {
+    if (saving || unchanged) return
+    const next = removing ? undefined : { address, alias: alias.trim() || undefined }
+    if (next) {
+      const issue = validateDevice(
+        next,
+        fleet.devices.filter((d) => d.address !== peer?.address),
+      )
+      if (issue) return fail(issue)
+    }
+    save(true)
+    fail('')
+    try {
+      const updated = await saveDevices(deviceChange(fleet, peer, next))
+      result.current = {
+        fleet: updated,
+        address: next?.address,
+        message: removing ? '已从看板移除设备' : peer ? '已更新设备' : '已添加设备',
+      }
+      dismiss()
+    } catch (err) {
+      fail(
+        err instanceof Error && err.name === 'Error'
+          ? err.message
+          : '与看板的连接中断，请刷新设备列表确认结果。',
+      )
+      save(false)
+    }
+  }
+  function showRemoval(value: boolean) {
+    fail('')
+    remove(value)
+  }
+
+  return (
+    <Dialog
+      title={removing ? '移除设备？' : peer ? '管理设备' : '添加设备'}
+      color={removing ? 'var(--iris)' : 'var(--aqua)'}
+      busy={saving}
+      close={() => close(result.current)}
+    >
+      {(dismiss) => (
+        <form
+          className="fleet-editor"
+          autoComplete="off"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void submit(dismiss)
+          }}
+          onChange={() => fail('')}
+        >
+          {removing && peer ? (
+            <div className="fleet-confirm">
+              <strong>{peer.alias || peer.live?.system.name || peer.address}</strong>
+              {(peer.alias || peer.live) && <p>{peer.address}</p>}
+              <p>所有访问者都将看不到这台设备的摘要。对方的服务和历史数据会保留。</p>
+            </div>
+          ) : (
+            <>
+              <div className="fleet-inputs">
+                <label>
+                  局域网 IPv4 地址
+                  <input
+                    ref={focus}
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="输入 IP 或粘贴链接"
+                    value={ip}
+                    disabled={saving}
+                    onChange={(e) => setIP(e.target.value)}
+                    onPaste={(e) => {
+                      const text = e.clipboardData.getData('text')
+                      const parsed = pastedAddress(text)
+                      if (!parsed || !text.includes(':')) return
+                      e.preventDefault()
+                      setIP(parsed.ip)
+                      setPort(parsed.port)
+                      fail('')
+                    }}
+                    spellCheck={false}
+                  />
+                </label>
+                <label>
+                  端口
+                  <input
+                    value={service}
+                    disabled={saving}
+                    placeholder="9610"
+                    inputMode="numeric"
+                    onChange={(e) => setPort(e.target.value)}
+                  />
+                </label>
+              </div>
+              {fleet.prefix && <p className="fleet-prefix">允许网段 {fleet.prefix}</p>}
+              <label>
+                备注名（可选）
+                <input
+                  placeholder={peer?.live?.system.name || '默认显示对方的主机名'}
+                  value={alias}
+                  disabled={saving}
+                  onChange={(e) => setAlias(e.target.value)}
+                />
+              </label>
+              <div className="fleet-sharing">
+                <Share2 size={17} aria-hidden />
+                <p>所有看板访客都能看到地址、备注名和硬件摘要。请只添加已获授权的设备。</p>
+              </div>
+            </>
+          )}
+          {error && (
+            <p className="fleet-error" role="alert" ref={feedback}>
+              <AlertCircle size={17} aria-hidden />
+              {error}
+            </p>
+          )}
+          <div className="fleet-buttons">
+            {peer && !removing && (
+              <button
+                type="button"
+                className="fleet-remove"
+                disabled={saving}
+                onClick={() => showRemoval(true)}
+              >
+                <Trash2 size={15} /> 移除
+              </button>
+            )}
+            <button
+              ref={cancel}
+              type="button"
+              className="fleet-cancel"
+              disabled={saving}
+              onClick={removing ? () => showRemoval(false) : dismiss}
+            >
+              取消
+            </button>
+            <button
+              className="fleet-primary"
+              type="submit"
+              disabled={saving || unchanged}
+              aria-live="polite"
+            >
+              {saving && <LoaderCircle className="fleet-spin" size={16} aria-hidden />}
+              {submitLabel()}
+            </button>
+          </div>
+        </form>
+      )}
+    </Dialog>
+  )
+}

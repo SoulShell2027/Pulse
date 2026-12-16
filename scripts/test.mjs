@@ -7,6 +7,7 @@ run(process.execPath, [
   '--experimental-strip-types',
   '--test',
   'scripts/app-catalog.test.mjs',
+  'scripts/device-config.test.mjs',
   'scripts/sensor-display.test.mjs',
 ])
 run('go', ['vet', './...'], goDir)

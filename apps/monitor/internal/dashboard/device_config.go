@@ -1,0 +1,151 @@
+package dashboard
+
+import (
+	"bytes"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"io"
+	"log"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+const deviceConfigLimit = 8 << 10
+
+type deviceTarget struct {
+	Address netip.AddrPort `json:"address"`
+	Alias   string         `json:"alias,omitempty"`
+}
+
+type deviceConfig struct {
+	path, legacy string
+	prefix       netip.Prefix
+}
+
+func hostDevices(access Access, data string) deviceList {
+	exe, err := os.Executable()
+	if err != nil || data == "" {
+		return deviceList{invalid: true}
+	}
+	return deviceConfig{
+		path:   filepath.Join(data, ".pulse-devices-v1.json"),
+		legacy: filepath.Join(filepath.Dir(exe), "devices.json"),
+		prefix: access.prefix,
+	}.open()
+}
+
+func (c deviceConfig) open() deviceList {
+	targets, err := c.read()
+	if err != nil {
+		log.Printf("Pulse: cannot load device list: %v", err)
+	}
+	return deviceList{config: c, targets: targets, invalid: err != nil, revision: rand.Text(), fetch: fetchPeer}
+}
+
+func decodeDeviceJSON(raw []byte, out any) bool {
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.DisallowUnknownFields()
+	return utf8.Valid(raw) && d.Decode(out) == nil && d.Decode(new(any)) == io.EOF
+}
+
+func validateDevices(targets []deviceTarget, prefix netip.Prefix) string {
+	if targets == nil {
+		return "invalid"
+	}
+	if len(targets) > 8 {
+		return "limit"
+	}
+	seen := map[netip.AddrPort]bool{}
+	for i, target := range targets {
+		addr := target.Address
+		ip := addr.Addr()
+		if !ip.Is4() || !ip.IsPrivate() || addr.Port() == 0 || strings.IndexFunc(target.Alias, unicode.IsControl) >= 0 {
+			return "invalid"
+		}
+		if prefix.IsValid() && !prefix.Contains(ip) {
+			return "subnet"
+		}
+		if seen[addr] {
+			return "duplicate"
+		}
+		seen[addr] = true
+		targets[i].Alias = strings.TrimSpace(target.Alias)
+		if utf8.RuneCountInString(targets[i].Alias) > 32 {
+			return "invalid"
+		}
+	}
+	return ""
+}
+
+func readDeviceFile(path string, limit int64, out any) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if info.Mode().IsRegular() && info.Size() <= limit {
+		f, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		raw, err := io.ReadAll(io.LimitReader(f, limit+1))
+		if err != nil {
+			return err
+		}
+		if int64(len(raw)) <= limit && decodeDeviceJSON(bytes.TrimPrefix(raw, []byte("\ufeff")), out) {
+			return nil
+		}
+	}
+	return errors.New("invalid device file: " + path)
+}
+
+// The executable directory may be read-only. Import the original array only
+// until the first successful save, including an explicitly saved empty list.
+func (c deviceConfig) read() ([]deviceTarget, error) {
+	var targets []deviceTarget
+	err := readDeviceFile(c.path, deviceConfigLimit, &targets)
+	if errors.Is(err, os.ErrNotExist) {
+		var legacy []netip.AddrPort
+		err = readDeviceFile(c.legacy, 2048, &legacy)
+		if errors.Is(err, os.ErrNotExist) {
+			return []deviceTarget{}, nil
+		}
+		if legacy != nil {
+			targets = make([]deviceTarget, len(legacy))
+			for i, addr := range legacy {
+				targets[i].Address = addr
+			}
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	if reason := validateDevices(targets, c.prefix); reason != "" {
+		return nil, errors.New("cannot use device list: " + reason)
+	}
+	return targets, nil
+}
+
+func (c deviceConfig) save(targets []deviceTarget) error {
+	tmp, err := os.CreateTemp(filepath.Dir(c.path), ".pulse-devices-*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	err = json.NewEncoder(tmp).Encode(targets)
+	if err == nil {
+		err = tmp.Sync()
+	}
+	if closeErr := tmp.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), c.path)
+}

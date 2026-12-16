@@ -40,8 +40,8 @@ type Monitor struct {
 	current applications.Sample
 }
 
-func NewMonitor(access Access) *Monitor {
-	return &Monitor{source: applications.New(), rules: hostAppRules(), devices: hostDevices(access), tracks: make(map[string]*track)}
+func NewMonitor(access Access, data string) *Monitor {
+	return &Monitor{source: applications.New(), rules: hostAppRules(), devices: hostDevices(access, data), tracks: make(map[string]*track)}
 }
 
 func (m *Monitor) ObserveGPU(s telemetry.Snapshot) { m.gpu.Store(&s) }

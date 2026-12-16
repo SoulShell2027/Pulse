@@ -109,29 +109,54 @@
   flex-wrap: wrap;
   gap: 10px 16px;
 }
-.fleet-footer .link {
+.fleet-footer .link:first-of-type {
   margin-left: auto;
 }
-.fleet-guide code {
-  background: var(--well);
-  padding: 13px 16px;
-  border-radius: 14px;
-  user-select: all;
-}
-.fleet-guide {
+.fleet .fleet-guide {
   justify-content: center;
-  padding: clamp(24px, 5vw, 66px);
-  background: radial-gradient(
-    ellipse at top left,
-    color-mix(in srgb, var(--aqua) 9%, var(--panel)),
-    var(--panel) 70%
-  );
+  align-items: center;
+  text-align: center;
+  padding-block: 45px;
+  gap: 10px;
+  background:
+    radial-gradient(
+      ellipse 44% 38% at 39% 33%,
+      color-mix(in srgb, var(--aqua) 10%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 42% 38% at 66% 35%,
+      color-mix(in srgb, var(--iris) 8%, transparent),
+      transparent
+    ),
+    var(--panel);
 }
-.fleet-guide > svg {
+.fleet-pair {
+  width: min(272px, 90%);
+  margin-bottom: 15px;
   color: var(--aqua);
 }
+.fleet-halo {
+  fill: currentColor;
+  fill-opacity: 0.04;
+  stroke-opacity: 0.3;
+  transform-origin: center;
+  animation: flow-pair 6.4s var(--ease) infinite;
+}
+@keyframes flow-pair {
+  50% {
+    transform: scale(1.06);
+    opacity: 0.55;
+  }
+}
 .fleet-guide p {
-  line-height: 1.8;
+  max-width: 25em;
+  line-height: 1.7;
+  text-wrap: balance;
+}
+.fleet-guide .fleet-primary {
+  margin-top: 16px;
+  padding-inline: 23px;
 }
 .fleet-empty {
   margin-block: auto;
@@ -141,13 +166,173 @@
 .fleet-empty p {
   margin-top: 12px;
 }
+.fleet-primary,
+.fleet-buttons,
+.fleet-buttons button,
+.fleet-sharing,
+.fleet-error,
+.fleet-toast {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.fleet-editor {
+  display: grid;
+  gap: 18px;
+  color: var(--secondary);
+  font-size: 0.89rem;
+}
+.fleet-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 26%;
+  gap: 12px;
+}
+.fleet-editor label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  font-weight: 530;
+}
+.fleet-editor input {
+  padding: 11px 13px;
+  min-width: 0;
+  width: 100%;
+  background: var(--well);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 450;
+}
+.fleet-editor input:focus {
+  outline: 2px solid var(--aqua);
+  outline-offset: 1px;
+}
+.fleet-editor input::placeholder {
+  color: var(--muted);
+}
+.fleet-prefix {
+  margin-top: -11px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.fleet-sharing,
+.fleet-error {
+  align-items: flex-start;
+  font-size: 0.855rem;
+  line-height: 1.6;
+  gap: 10px;
+}
+.fleet-sharing svg,
+.fleet-error svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--aqua);
+}
+.fleet-error,
+.fleet-error svg {
+  color: var(--iris);
+}
+.fleet-buttons {
+  border-top: 1px solid var(--border);
+  padding-top: 17px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.fleet-buttons button,
+.fleet-primary {
+  min-height: 42px;
+  padding: 9px 18px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  border-radius: 24px;
+  white-space: nowrap;
+  justify-content: center;
+  gap: 5px;
+}
+.fleet-primary {
+  background: var(--accent, var(--aqua));
+  color: var(--panel);
+}
+.fleet-guide .fleet-primary {
+  background: var(--aqua);
+}
+.fleet-buttons .fleet-cancel {
+  color: var(--ink);
+  background: var(--switch);
+}
+.fleet-buttons .fleet-remove {
+  margin-right: auto;
+  padding-inline: 3px;
+  color: var(--iris);
+}
+.fleet-confirm {
+  overflow-wrap: anywhere;
+}
+.fleet-confirm strong {
+  font-size: 1.1rem;
+  color: var(--ink);
+}
+.fleet-confirm p:last-child {
+  margin-top: 16px;
+  line-height: 1.7;
+}
+.fleet-spin {
+  animation: fleet-rotate 1.2s linear infinite;
+}
+.fleet-toast {
+  position: fixed;
+  z-index: 8;
+  left: 50%;
+  bottom: calc(95px + env(safe-area-inset-bottom));
+  translate: -50%;
+  border-radius: 24px;
+  padding: 12px 22px;
+  box-shadow: var(--floating);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.fleet-toast svg {
+  color: var(--aqua);
+}
+@media (hover: hover) {
+  .fleet-primary:hover:not(:disabled) {
+    box-shadow: 0 5px 22px color-mix(in srgb, var(--accent, var(--aqua)) 24%, transparent);
+    transform: translateY(-1px);
+  }
+}
 @media (max-width: 800px) {
   .fleet {
     grid-template-columns: minmax(0, 1fr);
   }
+  .fleet .fleet-guide {
+    padding-block: 28px;
+  }
+  .fleet-pair {
+    width: 185px;
+    margin-bottom: 4px;
+  }
+}
+@media (max-width: 420px) {
+  .fleet-inputs {
+    grid-template-columns: minmax(0, 1fr) 76px;
+    gap: 9px;
+  }
+  .fleet-buttons button,
+  .fleet-editor input {
+    padding-inline: 10px;
+  }
+  .fleet-header .action {
+    padding-inline: 12px;
+  }
+}
+body:has(dialog[open]) .fleet :is(.fleet-halo, .fleet-orbit-run) {
+  animation-play-state: paused;
 }
 @media (prefers-reduced-motion: reduce) {
-  .fleet-orbit-run {
+  .fleet-orbit-run,
+  .fleet-halo,
+  .fleet-spin {
     animation: none;
   }
   .fleet-meter {

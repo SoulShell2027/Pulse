@@ -60,7 +60,7 @@ func run(ctx context.Context, ready func()) error {
 	}
 	root, _ := fs.Sub(ui, "ui")
 	store := history.Open(*data)
-	monitor := dashboard.NewMonitor(acl)
+	monitor := dashboard.NewMonitor(acl, *data)
 	app := &http.Server{Handler: monitor.Handler(store, root, acl, version), ReadTimeout: 6 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 35 * time.Second, MaxHeaderBytes: 8192}
 	ln, err := net.Listen("tcp4", *listen)
 	if err != nil {

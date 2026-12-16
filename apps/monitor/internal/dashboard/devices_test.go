@@ -27,7 +27,7 @@ func TestPeerConfig(t *testing.T) {
 		if err := os.WriteFile(path, []byte(tc.raw), 0600); err != nil {
 			t.Fatal(err)
 		}
-		_, err := readDevices(path, acl)
+		_, err := (deviceConfig{path: path + ".managed", legacy: path, prefix: acl.prefix}).read()
 		if (err == nil) != tc.want {
 			t.Errorf("unexpected acceptance %s: %v", tc.raw, err)
 		}
@@ -52,7 +52,7 @@ func TestPeerSummary(t *testing.T) {
 	}))
 	defer s.Close()
 	peer := netip.MustParseAddrPort(s.Listener.Addr().String())
-	d := deviceList{targets: []netip.AddrPort{peer}}
+	d := deviceList{targets: []deviceTarget{{Address: peer}}, fetch: fetchPeer}
 	for i := 0; i < 2; i++ {
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest("GET", "/api/devices", nil)

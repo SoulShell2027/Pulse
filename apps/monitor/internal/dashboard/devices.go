@@ -3,66 +3,21 @@ package dashboard
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"log"
 	"net/http"
 	"net/netip"
-	"os"
-	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 )
 
-// Only an operator at the monitored host can select peers. No browser input
-// is used to construct the address or the fixed, read-only Pulse paths.
 type deviceList struct {
-	targets []netip.AddrPort
-	invalid bool
-	mu      sync.Mutex
-	at      time.Time
-	cached  []deviceReport
-}
-
-func hostDevices(access Access) deviceList {
-	exe, err := os.Executable()
-	if err != nil {
-		return deviceList{}
-	}
-	targets, err := readDevices(filepath.Join(filepath.Dir(exe), "devices.json"), access)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		log.Printf("Pulse: ignoring devices.json: %v", err)
-		return deviceList{invalid: true}
-	}
-	return deviceList{targets: targets}
-}
-
-func readDevices(path string, access Access) ([]netip.AddrPort, error) {
-	invalid := errors.New("expected up to 8 distinct private IPv4 Pulse endpoints within the allowed LAN")
-	info, err := os.Lstat(path)
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() || info.Size() > 2048 {
-		return nil, invalid
-	}
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	var list []netip.AddrPort
-	if json.Unmarshal([]byte(strings.TrimPrefix(string(raw), "\ufeff")), &list) != nil || list == nil || len(list) > 8 {
-		return nil, invalid
-	}
-	seen := map[netip.AddrPort]bool{}
-	for _, addr := range list {
-		ip := addr.Addr()
-		if !ip.Is4() || !ip.IsPrivate() || addr.Port() == 0 || seen[addr] || access.prefix.IsValid() && !access.prefix.Contains(ip) {
-			return nil, invalid
-		}
-		seen[addr] = true
-	}
-	return list, nil
+	config   deviceConfig
+	invalid  bool
+	fetch    func(context.Context, netip.AddrPort) deviceReport
+	mu       sync.Mutex
+	targets  []deviceTarget
+	revision string
+	at       time.Time
+	cached   []deviceReport
 }
 
 type briefGPU struct {
@@ -95,6 +50,7 @@ type briefHost struct {
 }
 type deviceReport struct {
 	Address string     `json:"address"`
+	Alias   string     `json:"alias,omitempty"`
 	Version string     `json:"version,omitempty"`
 	Latency float64    `json:"latencyMs,omitempty"`
 	Live    *briefHost `json:"live,omitempty"`
@@ -129,29 +85,57 @@ func fetchPeer(ctx context.Context, addr netip.AddrPort) deviceReport {
 	return d
 }
 
+// A save checks only new addresses. Reuse previous reports by address, never
+// by row number, so offline devices can still be renamed, reordered or removed.
+func (d *deviceList) reports(parent context.Context, targets []deviceTarget, previous map[netip.AddrPort]deviceReport) []deviceReport {
+	ctx, cancel := context.WithTimeout(parent, 2500*time.Millisecond)
+	defer cancel()
+	results := make([]deviceReport, len(targets))
+	var group sync.WaitGroup
+	for i, t := range targets {
+		if old, ok := previous[t.Address]; ok {
+			results[i] = old
+			continue
+		}
+		group.Go(func() { results[i] = d.fetch(ctx, t.Address) })
+	}
+	group.Wait()
+	for i, t := range targets {
+		results[i].Alias = t.Alias
+	}
+	return results
+}
+
+type deviceView struct {
+	Devices   []deviceReport `json:"devices"`
+	Invalid   bool           `json:"invalid,omitempty"`
+	CanManage bool           `json:"canManage"`
+	Revision  string         `json:"revision"`
+	Prefix    string         `json:"prefix,omitempty"`
+}
+
+// Reports are immutable after publication. Keep the lock off the client write.
+func (d *deviceList) view(r *http.Request) deviceView {
+	v := deviceView{Devices: d.cached, Invalid: d.invalid, Revision: d.revision}
+	v.CanManage = !d.invalid && d.config.path != "" && localDeviceRequest(r)
+	if v.CanManage && d.config.prefix.IsValid() {
+		v.Prefix = d.config.prefix.String()
+	}
+	return v
+}
+
 func (d *deviceList) serve(w http.ResponseWriter, r *http.Request) {
 	if r.URL.RawQuery != "" {
-		http.Error(w, "configured devices only", 400)
+		deviceError(w, 400, "invalid")
 		return
 	}
 	d.mu.Lock()
 	if time.Since(d.at) > 4*time.Second {
-		results := make([]deviceReport, len(d.targets))
-		ctx, cancel := context.WithTimeout(context.Background(), 2500*time.Millisecond)
-		var group sync.WaitGroup
-		for i, t := range d.targets {
-			group.Go(func() { results[i] = fetchPeer(ctx, t) })
-		}
-		group.Wait()
-		cancel()
-		d.cached = results
+		d.cached = d.reports(context.Background(), d.targets, nil)
 		d.at = time.Now()
 	}
-	devices := d.cached
+	view := d.view(r)
 	d.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(struct {
-		Devices []deviceReport `json:"devices"`
-		Invalid bool           `json:"invalid,omitempty"`
-	}{devices, d.invalid})
+	json.NewEncoder(w).Encode(view)
 }

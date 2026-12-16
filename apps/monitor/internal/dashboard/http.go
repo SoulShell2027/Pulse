@@ -55,6 +55,7 @@ func (m *Monitor) Handler(st *history.Store, assets fs.FS, access Access, versio
 	mux := http.NewServeMux()
 	m.appRoutes(mux, access, m.source, m.rules)
 	mux.HandleFunc("GET /api/devices", m.devices.serve)
+	mux.HandleFunc("PUT /api/devices", m.devices.update)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if _, ok := st.JSON(300, 0); !ok {
@@ -116,14 +117,25 @@ func (m *Monitor) Handler(st *history.Store, assets fs.FS, access Access, versio
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Referrer-Policy", "no-referrer")
+		// Keep the browser's Origin on same-origin PUTs, never leak a
+		// dashboard URL when following a link to another device.
+		w.Header().Set("Referrer-Policy", "same-origin")
 		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+		edit := r.Method == http.MethodPut && r.URL.EscapedPath() == "/api/devices"
 		if !access.accepts(r) || (strings.HasPrefix(r.URL.Path, "/api/") && r.Header.Get("Sec-Fetch-Site") == "cross-site") {
+			if edit {
+				deviceError(w, 403, "forbidden")
+				return
+			}
 			http.Error(w, "forbidden", 403)
 			return
 		}
-		if r.Method != "GET" && r.Method != "HEAD" {
-			w.Header().Set("Allow", "GET, HEAD")
+		if r.Method != "GET" && r.Method != "HEAD" && !edit {
+			allow := "GET, HEAD"
+			if r.URL.EscapedPath() == "/api/devices" && localDeviceRequest(r) {
+				allow += ", PUT"
+			}
+			w.Header().Set("Allow", allow)
 			http.Error(w, "read only", 405)
 			return
 		}

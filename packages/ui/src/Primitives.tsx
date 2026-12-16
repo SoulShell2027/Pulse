@@ -187,11 +187,13 @@ export function Dialog({
   color = 'var(--blue)',
   children,
   close,
+  busy = false,
 }: {
   title: string
   color?: string
-  children: ReactNode
+  children: ReactNode | ((dismiss: () => void) => ReactNode)
   close: () => void
+  busy?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
@@ -268,16 +270,16 @@ export function Dialog({
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault()
-        dismiss()
+        if (!busy) dismiss()
       }}
       onClick={(e) => {
-        if (e.target === dialog.current) dismiss()
+        if (!busy && e.target === dialog.current) dismiss()
       }}
     >
       <div className="dialog-body">
         <header>
           <h2>{title}</h2>
-          <button className="dismiss" onClick={dismiss} aria-label="关闭">
+          <button className="dismiss" disabled={busy} onClick={dismiss} aria-label="关闭">
             <svg width="14" height="14" viewBox="0 0 16 16">
               <path
                 d="M2 2l12 12M14 2L2 14"
@@ -289,7 +291,9 @@ export function Dialog({
           </button>
         </header>
         <div className="dialog-scroll" ref={viewport} role="region" aria-label={title + '内容'}>
-          <div className="dialog-content">{children}</div>
+          <div className="dialog-content">
+            {typeof children === 'function' ? children(dismiss) : children}
+          </div>
         </div>
       </div>
     </dialog>

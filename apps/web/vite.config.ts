@@ -6,7 +6,8 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,
-    proxy: { '/api': { target: 'http://127.0.0.1:9611', changeOrigin: true } },
+    // Keep the browser's Host so Pulse can verify same-origin device changes.
+    proxy: { '/api': { target: 'http://127.0.0.1:9611' } },
   },
   build: {
     outDir: '../monitor/ui',

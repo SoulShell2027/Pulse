@@ -42,5 +42,10 @@ export function useFeed<T>(url: string, paused: boolean, interval = 8000) {
       window.removeEventListener('online', read)
     }
   }, [url, paused, interval])
-  return { data: last?.url === url ? last.data : undefined, error: failure === url }
+  // A paused editor can commit the server response before polling resumes.
+  function replace(data: T) {
+    set({ url, data })
+    fail('')
+  }
+  return { data: last?.url === url ? last.data : undefined, error: failure === url, replace }
 }
