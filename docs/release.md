@@ -22,7 +22,7 @@ node scripts/release-manifest.mjs check
 
 ## 与客户端互通
 
-`pulse-release.json` 不超过 16 KiB。外层依次包含 `manifest` 对象、`algorithm` 和 `signature`，紧凑 UTF-8 JSON，文件末尾一个 LF。内层依次包含 `schema: 1`、`product: "Pulse"`、`version`、`edition: "organic"` 和 `artifacts`。每项依次为 `name`、正整数字节数 `size`、64 位小写十六进制 `sha256`。固定顺序见 [packageNames](../scripts/release-manifest.mjs)。
+`pulse-release.json` 不超过 16 KiB。外层依次包含 `manifest` 对象、`algorithm` 和 `signature`，紧凑 UTF-8 JSON，文件末尾一个 LF。内层依次包含 `schema: 1`、`product: "Pulse"`、`version`、`edition: "organic"` 和 `artifacts`。每项依次为 `name`、不超过 2 GiB 的正整数字节数 `size`、64 位小写十六进制 `sha256`。固定顺序见 [packageNames](../scripts/release-manifest.mjs)。
 
 签名使用 [Node.js Ed25519](https://nodejs.org/api/crypto.html#cryptosignalgorithm-data-key-callback)。签名消息为 ASCII 前缀 `pulse-release-v1` 加一个 LF，再接内层 `manifest` 的原始 UTF-8 字节，末尾不加换行。签名值为 64 字节的标准带填充 Base64，算法字段为 `Ed25519`。未签名时算法字段为 `unsigned`，签名串为空。
 

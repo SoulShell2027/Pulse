@@ -23,6 +23,8 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const filename = 'pulse-release.json'
 const domain = 'pulse-release-v1\n'
 const maxMetadata = 16 * 1024
+// Keep the publisher in sync with the installer in internal/update.
+const maxPackage = 2 ** 31
 class ReleaseError extends Error {}
 function requireValid(condition, message) {
   if (!condition) throw new ReleaseError(message)
@@ -59,7 +61,7 @@ function readRegular(path, limit = 0) {
     s.mtimeNs === before.mtimeNs &&
     s.ctimeNs === before.ctimeNs
   requireValid(
-    valid(before) && before.size > 0n && before.size <= BigInt(limit || Number.MAX_SAFE_INTEGER),
+    valid(before) && before.size > 0n && before.size <= BigInt(limit || maxPackage),
     'Expected a nonempty regular file of valid size',
   )
   const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
@@ -104,6 +106,7 @@ function manifestFor(version, artifacts) {
         item?.name === name &&
           Number.isSafeInteger(item.size) &&
           item.size > 0 &&
+          item.size <= maxPackage &&
           typeof item.sha256 === 'string' &&
           /^[0-9a-f]{64}$/.test(item.sha256),
         'Invalid package entry',

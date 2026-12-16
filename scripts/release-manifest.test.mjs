@@ -42,6 +42,18 @@ function cli(dir, mode, env = {}) {
   return result
 }
 
+test('Package size limit matches the Go updater before hashing or comparing package bytes', (t) => {
+  const dir = fixture(t)
+  const envelope = JSON.parse(createRelease(dir, version))
+  const check = (size) => {
+    envelope.manifest.artifacts[0].size = size
+    checkUnsigned(dir, version, Buffer.from(JSON.stringify(envelope) + '\n'))
+  }
+  // At the limit we reach the real file, which is smaller than the declared size.
+  assert.throws(() => check(2 ** 31), /size or SHA-256 mismatch/)
+  assert.throws(() => check(2 ** 31 + 1), /Invalid package entry/)
+})
+
 test('Unsigned inventory is deterministic across the eight platform and edition names', (t) => {
   const dir = fixture(t)
   assert.deepEqual(packageNames(version), names)
