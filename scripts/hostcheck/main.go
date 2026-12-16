@@ -1,0 +1,188 @@
+// Test the packaged binary next to an existing installation. All writes go to
+// a private temporary directory. Do not copy device rules or app logs.
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strconv"
+	"time"
+)
+
+const original = "127.0.0.1:9610"
+
+var client = &http.Client{Timeout: 9 * time.Second, Transport: &http.Transport{}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
+func check(ok bool, msg string) {
+	if !ok {
+		panic(msg)
+	}
+}
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+func get(addr, path string, result any) {
+	for tries := 0; ; tries++ {
+		r, err := client.Get("http://" + addr + "/api/" + path)
+		must(err)
+		if r.StatusCode == 503 && tries < 60 {
+			r.Body.Close()
+			time.Sleep(250 * time.Millisecond)
+			continue
+		}
+		defer r.Body.Close()
+		check(r.StatusCode == 200, path+" "+r.Status)
+		check(json.NewDecoder(io.LimitReader(r.Body, 32<<20)).Decode(result) == nil, "invalid "+path)
+		return
+	}
+}
+
+type Snapshot struct {
+	Persistent bool
+	Live       struct {
+		Time   int64
+		System struct {
+			Platform, Architecture string
+			Values                 map[string]float64
+		}
+		GPUs []struct{ Index int }
+	}
+}
+
+func snapshot(addr string) Snapshot {
+	var s Snapshot
+	get(addr, "snapshot?range=5m", &s)
+	check(s.Persistent && s.Live.Time > 0 && s.Live.System.Platform == runtime.GOOS && s.Live.System.Architecture == runtime.GOARCH, "snapshot unavailable")
+	return s
+}
+
+type Point struct {
+	T int64
+	V map[string]float64
+}
+
+func replay(addr string, t int64, gpu string) Point {
+	var r struct{ Sample Point }
+	get(addr, fmt.Sprintf("replay?t=%d&gpu=%s", t, gpu), &r)
+	check(r.Sample.T == t, "replay timestamp changed")
+	return r.Sample
+}
+func compare(want, got Point) {
+	for _, metric := range []string{"cpu", "gpu", "ram"} {
+		a, have := want.V[metric]
+		b, ok := got.V[metric]
+		check(have == ok && a == b, "replayed value changed: "+metric)
+	}
+}
+func copyLog(src, dst string) {
+	f, err := os.Open(src)
+	must(err)
+	defer f.Close()
+	info, err := f.Stat()
+	must(err)
+	o, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	must(err)
+	defer o.Close()
+	_, err = io.CopyN(o, f, info.Size())
+	must(err)
+}
+func history(dir string) int {
+	var source string
+	switch runtime.GOOS {
+	case "windows":
+		source = filepath.Join(os.Getenv("ProgramData"), "PulseMonitor", "history")
+	case "darwin":
+		home, err := os.UserConfigDir()
+		must(err)
+		source = filepath.Join(home, "Pulse", "history")
+	default:
+		panic("unsupported host")
+	}
+	files, err := os.ReadDir(source)
+	must(err)
+	re := regexp.MustCompile(`^[0-9]{8}(-[0-9]{2}[.]pulse|[.]pulse-(30s|5m|1h))-v1[.]jsonl$`)
+	n := 0
+	for _, f := range files {
+		if f.Type().IsRegular() && re.MatchString(f.Name()) {
+			copyLog(filepath.Join(source, f.Name()), filepath.Join(dir, f.Name()))
+			n++
+		}
+	}
+	check(n > 0, "empty history copy")
+	return n
+}
+func audit(addr, gpu string, s Snapshot) {
+	var day struct{ Days []json.RawMessage }
+	get(addr, "review?gpu="+gpu, &day)
+	check(len(day.Days) == 14, "missing daily history")
+	var apps struct {
+		Local     bool
+		Listeners []json.RawMessage
+	}
+	get(addr, "apps", &apps)
+	check(apps.Local && apps.Listeners != nil, "missing application inventory")
+	var devices struct {
+		CanManage bool
+		Devices   []json.RawMessage
+	}
+	get(addr, "devices", &devices)
+	check(devices.CanManage && len(devices.Devices) == 0, "unexpected device rules")
+}
+func session(bin, dir, version, gpu string, prior Point) Point {
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	must(err)
+	addr := l.Addr().String()
+	must(l.Close())
+	ctx, cancel := context.WithTimeout(context.Background(), 75*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, "-listen", addr, "-data", dir, "-sensors=false", "-no-open")
+	cmd.Dir = dir
+	out, err := cmd.StdoutPipe()
+	must(err)
+	must(cmd.Start())
+	defer func() { cmd.Process.Kill(); cmd.Wait() }()
+	line := bufio.NewScanner(out)
+	check(line.Scan() && line.Text() == "Pulse "+version+" "+addr, "unexpected startup")
+	var status struct{ App, Version string }
+	get(addr, "health", &status)
+	check(status.App == "pulse" && status.Version == version, "wrong version")
+	live := snapshot(addr)
+	check(live.Live.Time > prior.T, "new sample missing")
+	compare(prior, replay(addr, prior.T, gpu))
+	audit(addr, gpu, live)
+	time.Sleep(2400 * time.Millisecond)
+	fresh := snapshot(addr)
+	check(fresh.Live.Time > live.Live.Time, "no sampling progress")
+	return replay(addr, fresh.Live.Time, gpu)
+}
+func main() {
+	check(len(os.Args) == 3, "usage: check <isolated Pulse binary> <release>")
+	bin, err := filepath.Abs(os.Args[1])
+	must(err)
+	dir, err := os.MkdirTemp("", "pulse-check-")
+	must(err)
+	defer os.RemoveAll(dir)
+	live := snapshot(original)
+	gpu := "0"
+	if len(live.Live.GPUs) > 0 {
+		gpu = strconv.Itoa(live.Live.GPUs[0].Index)
+	}
+	baseline := replay(original, live.Live.Time, gpu)
+	n := history(dir)
+	first := session(bin, dir, os.Args[2], gpu, baseline)
+	second := session(bin, dir, os.Args[2], gpu, first)
+	check(snapshot(original).Live.Time > baseline.T, "installed service stalled")
+	fmt.Printf("OK %s %s/%s: %d segments, %d GPUs, old sample %d, restart %d -> %d\n", os.Args[2], runtime.GOOS, runtime.GOARCH, n, len(live.Live.GPUs), baseline.T, first.T, second.T)
+}

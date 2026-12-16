@@ -17,7 +17,7 @@ async function loopbackAddress() {
   return '127.0.0.1:' + port
 }
 
-async function checkDashboard(address, expectedVersion, signal) {
+async function checkDashboard(address, expectedVersion, signal, previous) {
   const get = (path) => fetch('http://' + address + path, { signal, redirect: 'error' })
   async function api(path) {
     for (;;) {
@@ -64,19 +64,34 @@ async function checkDashboard(address, expectedVersion, signal) {
   assert(persistent && Number.isSafeInteger(live.time) && live.time > 0, 'Missing persisted sample')
   const replay = await api(`replay?t=${live.time}&gpu=${live.gpus?.[0]?.index ?? 0}`)
   assert(replay.sample?.t === live.time, 'Could not replay the captured sample')
+  if (previous) {
+    assert(live.time > previous.t, 'Sampling did not advance after restart')
+    const old = await api('replay?t=' + previous.t + '&gpu=' + previous.gpu)
+    assert(old.sample?.t === previous.t, 'History timestamp lost across restart')
+    for (const k of ['cpu', 'gpu', 'ram']) {
+      assert(old.sample.v[k] === previous.v[k], 'A recorded metric changed across restart: ' + k)
+    }
+  }
   const apps = await api('apps')
   assert(apps.local && Array.isArray(apps.listeners), 'Invalid application inventory')
   const devices = await api('devices')
   assert(devices.canManage && devices.devices?.length === 0, 'Expected a fresh local device list')
+  return { ...replay.sample, gpu: live.gpus?.[0]?.index ?? 0 }
 }
 
 export async function smokeDashboard(exe, expectedVersion) {
-  const address = await loopbackAddress()
   const dir = mkdtempSync(join(tmpdir(), 'pulse-smoke-'))
   const binary = join(dir, basename(exe))
   try {
     // Isolate both history and legacy app/device rules read next to the executable.
     copyFileSync(exe, binary)
+    const first = await sample()
+    await sample(first)
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+  }
+  async function sample(previous) {
+    const address = await loopbackAddress()
     const args = ['-no-open', '-sensors=false', '-listen', address, '-data', join(dir, 'history')]
     const child = spawn(binary, args, {
       cwd: dir,
@@ -95,8 +110,9 @@ export async function smokeDashboard(exe, expectedVersion) {
       const lines = createInterface({ input: child.stdout })
       const [ready] = await once(lines, 'line', { signal })
       assert(ready === `Pulse ${expectedVersion} ${address}`, 'Unexpected Pulse startup message')
-      await checkDashboard(address, expectedVersion, signal)
+      const point = await checkDashboard(address, expectedVersion, signal, previous)
       signal.throwIfAborted()
+      return point
     } finally {
       process.off('SIGTERM', abort)
       process.off('SIGINT', abort)
@@ -105,7 +121,5 @@ export async function smokeDashboard(exe, expectedVersion) {
       await closed
       clearTimeout(force)
     }
-  } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
   }
 }

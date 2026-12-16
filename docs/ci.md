@@ -8,6 +8,7 @@
 | 验收当前机器的发布包 | `pnpm ci:platform` | 运行测试、打包、校验、解压并启动程序，保留 `dist/` 下的本机包 |
 | 手动验收三台环境 | `pnpm ci:all` | 从 Windows 将同一份已提交源码分别交给本机、WSL 和指定 Mac 独立构建，输出汇总 |
 | 验收准备提交的变更 | `pnpm ci:all --staged` | 测试 Git 暂存区快照，报告使用 Git 树对象 ID |
+| 在已安装 Pulse 的机器上验证升级 | `pnpm verify:hosts local mac windows` | 在每台目标机器的临时目录中回读历史副本，验证发布包重启与新采样 |
 
 开发机使用 Node.js 24、根目录 `packageManager` 声明的 pnpm 版本和 Go 1.26。首次在工作目录运行前执行 `pnpm install --frozen-lockfile`。Windows 需要 .NET SDK 8 及 Windows PowerShell，支持在 `output/dotnet` 放置便携 SDK。Mac 需要 Command Line Tools。Linux 需要 tar 和 gzip。
 
@@ -28,6 +29,18 @@ pnpm ci:all
 - 任一环境失败后仍尝试其他环境，最后返回失败退出码。最近一次三端结果写到 `output/ci/latest.json`，包含快照 ID、各端耗时和通过状态。联测产生的临时源码、安装包和测试历史在正常结束时清理。
 - 本地不安装 Git 钩子，提交不会自动触发联测。需要交付安装包时另行运行 `pnpm package:all`。
 
+## 验证实机上的历史兼容性
+
+在 Windows x64 构建机上执行 `pnpm package:all`。验证程序读取当前版本的标准 Windows ZIP 和 macOS Apple 芯片版 tar.gz。机器需已有 Pulse 在默认历史目录写入、监听本机 9610，远程验证需已授权的 SSH 登录和读取本机历史的权限。
+
+```powershell
+$env:PULSE_VERIFY_WINDOWS = 'windows-test'
+$env:PULSE_VERIFY_MAC = 'mac-test'
+pnpm verify:hosts local mac windows
+```
+
+只传需要的目标名，省略时仅测本机。把示例别名换成自己的 SSH 配置。每台机器只接收已校验安装包中的独立程序和验证工具。验证工具将硬件历史片段复制到同机临时目录，使用随机回环端口启动两次，对比旧程序及上一次进程的 CPU、GPU、内存回放，检查日报、应用、设备列表、新采样和原看板连续性。程序不会复制设备配置、应用规则或应用日志，也不会启动额外的硬件驱动。机器离线时单独记录缺口，其他目标继续检查。
+
 ## GitHub Actions
 
 [工作流](../.github/workflows/ci.yml)随代码入库。将仓库推送到启用 Actions 的 GitHub 仓库后，推送、拉取请求和手动运行均可触发。它使用托管环境，无需访问局域网机器或配置 SSH 凭据。
@@ -46,7 +59,7 @@ pnpm ci:all
 
 1. 核对工作区版本，运行类型检查、前端逻辑测试、Go 静态检查和测试。Windows 另测传感器协议和主板样本。
 2. 构建当前平台的发布包，核对外层 SHA-256、内部文件清单和内容摘要，检查可执行权限及标准版和增强版差异。Mac 还会只读挂载 DMG，检查程序架构、临时签名、版本和安装入口。
-3. 从通过校验的 ZIP 或 tar.gz 中取出程序，在独立临时目录和随机回环端口启动，检查网页、静态资源、版本、实时快照、历史回放、应用和设备接口。结束后只关闭本次启动的程序。
+3. 从通过校验的 ZIP 或 tar.gz 中取出程序，在独立临时目录和随机回环端口启动，检查网页、静态资源、版本、实时快照、历史回放、应用和设备接口。重启后核对旧采样时间、CPU、GPU 和内存读数，确认时间继续推进。结束后只关闭本次启动的程序。
 
 验证关闭额外传感器，不安装驱动、服务或菜单栏应用。通过验证不代表真实硬件上的温度、功耗和风扇读数已经验收。
 

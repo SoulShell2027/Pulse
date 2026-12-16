@@ -165,16 +165,22 @@ function Get-PulseNetwork {
     return ($ip -join '.')+'/'+$prefix
 }
 function Wait-PulseHealthy {
+    $message="Pulse did not respond. See $history\last-error.log"
     for($i=0;$i -lt 25;$i++){
         try {
             $client=New-Object Net.WebClient
             $client.Proxy=$null
             $status=$client.DownloadString("http://127.0.0.1:$Port/api/health") | ConvertFrom-Json
-            if ($status.app -eq 'pulse'){return}
-        }catch{Start-Sleep -Milliseconds 600}
+            if ($status.app -eq 'pulse'){
+                $snapshot=$client.DownloadString("http://127.0.0.1:$Port/api/snapshot?range=5m") | ConvertFrom-Json
+                if($snapshot.persistent -eq $true -and $snapshot.live.time -gt 0){return}
+                $message="Pulse cannot persist samples. Check free space and service account permissions on $history."
+            }
+        }catch{}
         finally{if($client){$client.Dispose()}}
+        Start-Sleep -Milliseconds 600
     }
-    throw "Pulse did not respond. See $history\last-error.log"
+    throw $message
 }
 function Install-PulsePawnIO {
     # Only the explicit enhanced installation can add a driver. Never update,

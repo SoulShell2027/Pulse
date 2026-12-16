@@ -1,7 +1,7 @@
 {
   "name": "pulse-monitor",
   "private": true,
-  "version": "7.0.1-rc.2",
+  "version": "7.0.1",
   "edition": "organic",
   "packageManager": "pnpm@11.2.2",
   "engines": {
@@ -16,6 +16,7 @@
     "test": "node scripts/test.mjs",
     "ci:platform": "node scripts/ci-platform.mjs",
     "ci:all": "node scripts/ci-local.mjs",
+    "verify:hosts": "node scripts/check-hosts.mjs",
     "build": "node scripts/build.mjs",
     "start": "node scripts/start.mjs",
     "package:all": "node scripts/build.mjs --zip --enhanced --all",
