@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { edition, pnpm, root, version, release } from './common.mjs'
+import { edition, pnpm, root, run, version, release } from './common.mjs'
 import { dmgRelease, verifyArtifact } from './dmg.mjs'
 import { extractVerified } from './ci-archive.mjs'
 import { smokeDashboard } from './ci-smoke.mjs'
@@ -29,6 +30,33 @@ process.env.CI = 'true'
 delete process.env.PULSE_DMG_HOST
 delete process.env.PULSE_HARDWARE_TEST
 console.log('Pulse CI', target, release)
+if (process.platform === 'linux') run('python3', ['-I', '-B', join(root, 'scripts/test-linux-meter.py')])
+if (process.platform === 'darwin') {
+  // The Cocoa fixture imports Launcher.m directly. Do not launch the .app.
+  const work = mkdtempSync(join(tmpdir(), 'pulse-menu-tests-'))
+  try {
+    const executable = join(work, 'pulse-menu-tests')
+    execFileSync(
+      'clang',
+      [
+        '-mmacosx-version-min=12.0',
+        '-framework',
+        'Cocoa',
+        '-Wall',
+        '-Werror',
+        '-O2',
+        '-fobjc-arc',
+        join(root, 'scripts/test-mac-launcher.m'),
+        '-o',
+        executable,
+      ],
+      { cwd: root, stdio: 'inherit' },
+    )
+    execFileSync(executable, [], { cwd: root, stdio: 'inherit', timeout: 30000 })
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
+}
 pnpm('test')
 pnpm('package')
 

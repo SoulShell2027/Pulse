@@ -38,6 +38,7 @@ export function buildUnix({ all, archive, targets = all ? targetList : [native] 
         read(root + 'deploy/unix/USAGE.md'),
     )
     add('service.sh', read(root + 'deploy/unix/service.sh'), 0o755)
+    if (GOOS === 'linux') add('pulse-meter.py', read(root + 'deploy/unix/pulse-meter.py'), 0o755)
     if (mac) {
       add('Start.command', read(root + 'deploy/unix/Start.command'), 0o755)
       add('sample-power.sh', read(root + 'deploy/unix/sample-power.sh'), 0o755)

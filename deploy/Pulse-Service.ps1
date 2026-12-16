@@ -49,7 +49,7 @@ function Read-PulseManifest([string]$Path,[string]$SensorHash='') {
         $allowed='^'+$leaf+'$'
         $required=@('Pulse.Sensors.exe','Pulse.Sensors.exe.config','LibreHardwareMonitorLib.dll','THIRD-PARTY-NOTICES.txt')
     }else{
-        $allowed='^(Pulse\.exe|sensors/SHA256SUMS\.txt|Install\.cmd|Uninstall\.cmd|Stop-Preview\.cmd|Start-Enhanced\.cmd|Pulse-Service\.ps1|README\.txt|\u4f7f\u7528\u8bf4\u660e\.html|sensors/'+$leaf+')$'
+        $allowed='^(Pulse\.exe|PulseTray\.exe|sensors/SHA256SUMS\.txt|Install\.cmd|Uninstall\.cmd|Stop-Preview\.cmd|Start-Enhanced\.cmd|Pulse-Service\.ps1|README\.txt|\u4f7f\u7528\u8bf4\u660e\.html|sensors/'+$leaf+')$'
         $required=@('Pulse.exe',$sensorList)
     }
     $entries=@{}

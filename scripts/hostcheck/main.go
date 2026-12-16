@@ -246,6 +246,9 @@ func audit(addr, gpu string, s Snapshot, restarted bool) {
 	get(addr, "apps", &apps)
 	check(apps.Local && apps.Listeners != nil, "missing application inventory")
 	checkTasks(addr)
+	var updates struct{ State string }
+	get(addr, "updates", &updates)
+	check(updates.State == "disabled", "automatic checks must be opt-in")
 	var devices struct {
 		CanManage bool
 		Devices   []struct {
@@ -317,9 +320,13 @@ func main() {
 	check(len(os.Args) == 3 || len(os.Args) == 4, "usage: check <isolated Pulse binary> <release> [authorized peer IPv4]")
 	bin, err := filepath.Abs(os.Args[1])
 	must(err)
-	dir, err := os.MkdirTemp("", "pulse-check-")
+	base, err := os.MkdirTemp("", "pulse-check-")
 	must(err)
-	defer os.RemoveAll(dir)
+	defer os.RemoveAll(base)
+	base, err = filepath.EvalSymlinks(base)
+	must(err)
+	dir := filepath.Join(base, "history")
+	must(os.Mkdir(dir, 0700))
 	live := snapshot(original)
 	gpu := "0"
 	if len(live.Live.GPUs) > 0 {
@@ -337,7 +344,17 @@ func main() {
 		must(os.WriteFile(filepath.Join(dir, ".pulse-devices-v1.json"), data, 0600))
 	}
 	first := session(bin, dir, os.Args[2], gpu, baseline, false)
-	second := session(bin, dir, os.Args[2], gpu, first, true)
+	backup, restored := filepath.Join(base, "backup"), filepath.Join(base, "restored")
+	for _, args := range [][]string{{"-data", dir, "-backup-to", backup}, {"-restore-from", backup, "-data", restored}} {
+		ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
+		cmd := exec.CommandContext(ctx, bin, args...)
+		cmd.Dir = base
+		err := cmd.Run()
+		cancel()
+		must(err)
+	}
+	fmt.Print("Migration OK; ")
+	second := session(bin, restored, os.Args[2], gpu, first, true)
 	check(snapshot(original).Live.Time > baseline.T, "installed service stalled")
 	fmt.Printf("OK %s %s/%s: %d segments, %d GPUs, old sample %d, restart %d -> %d\n", os.Args[2], runtime.GOOS, runtime.GOARCH, n, len(live.Live.GPUs), baseline.T, first.T, second.T)
 }

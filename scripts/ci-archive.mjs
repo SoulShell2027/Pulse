@@ -36,6 +36,7 @@ function windows(archive, dir, extra) {
   }
   const files = [
     'Pulse.exe',
+    'PulseTray.exe',
     'Install.cmd',
     'Uninstall.cmd',
     'Stop-Preview.cmd',
@@ -73,6 +74,7 @@ function windows(archive, dir, extra) {
 
 function unix(archive, dir, label, mac) {
   const files = ['pulse', 'README.md', 'service.sh', 'NOTICE.txt']
+  if (!mac) files.push('pulse-meter.py')
   if (mac) files.push('Start.command', 'sample-power.sh')
   const expected = new Set([...files, manifest].map((file) => label + '/' + file))
   const list = (flag) =>
@@ -94,7 +96,7 @@ function unix(archive, dir, label, mac) {
   for (const file of files) {
     if (
       process.platform !== 'win32' &&
-      /^(pulse|.*\.(sh|command))$/.test(file) &&
+      /^(pulse|pulse-meter\.py|.*\.(sh|command))$/.test(file) &&
       !(lstatSync(join(root, file)).mode & 0o100)
     )
       throw Error('Not executable: ' + file)

@@ -28,7 +28,7 @@ func main() {
 		st, err := file.Stat()
 		check(err)
 		mode := int64(0644)
-		if name == "pulse" || filepath.Ext(name) == ".sh" || filepath.Ext(name) == ".command" {
+		if name == "pulse" || name == "pulse-meter.py" || filepath.Ext(name) == ".sh" || filepath.Ext(name) == ".command" {
 			mode = 0755
 		}
 		check(w.WriteHeader(&tar.Header{Name: label + "/" + name, Mode: mode, Size: st.Size(), Typeflag: tar.TypeReg}))

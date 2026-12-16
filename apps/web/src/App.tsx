@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   Monitor,
   Sun,
@@ -55,6 +55,8 @@ import { QuickFind } from './QuickFind'
 import { useFeed } from './useFeed'
 import type { Fleet } from './deviceConfig'
 import { Insights } from './Insights'
+import { useMobileInstall } from './MobileInstall'
+import { useDiagnostics } from './Diagnostics'
 
 const nav = [
   ['overview', '总览', LayoutGrid],
@@ -81,7 +83,7 @@ const themes = [
 ] as const
 type Theme = (typeof themes)[number][0]
 
-function Preferences({ retry }: { retry: () => void }) {
+function Preferences({ retry, extras }: { retry: () => void; extras: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() => {
     try {
       const value = localStorage.getItem('pulse.theme')
@@ -150,6 +152,7 @@ function Preferences({ retry }: { retry: () => void }) {
         <RefreshCw size={18} />
         立即刷新
       </button>
+      {extras}
     </Popover>
   )
 }
@@ -257,6 +260,7 @@ function currentPage(): Page {
   return nav.find(([key]) => location.hash === '#' + key)?.[0] ?? 'overview'
 }
 export function App() {
+  const mobile = useMobileInstall()
   const [page, setPage] = useState<Page>(currentPage)
   const [span, setSpan] = useState<Span>(
     () => ranges.find(([k]) => k === new URLSearchParams(location.search).get('range'))?.[0] ?? '5m',
@@ -275,6 +279,7 @@ export function App() {
   )
   const gpu = data?.live.gpus.find((g) => g.index === displayedGPU) ?? data?.live.gpus[0]
   const sys = data?.live.system
+  const diagnostics = useDiagnostics({ data, paused, error })
   const rhythm = useRhythm(
     page,
     gpu ? gpu.values.gpu : sys?.values.cpu,
@@ -408,12 +413,21 @@ export function App() {
                   <Pause size={16} fill="currentColor" />
                 )}
               </button>
-              <Preferences retry={reconnect} />
+              <Preferences
+                retry={reconnect}
+                extras={
+                  <>
+                    {diagnostics.entry}
+                    {mobile.entry}
+                  </>
+                }
+              />
             </div>
           </div>
         </div>
       </header>
       <main className={'wrap' + (paused || error ? ' is-static' : '')}>
+        {mobile.releaseNotice}
         <div className="page-head">
           {page === 'devices' ? (
             <div className="hub-heading">
@@ -579,6 +593,8 @@ export function App() {
           </>
         )}
       </main>
+      {mobile.dialog}
+      {diagnostics.dialog}
       {finding && (
         <QuickFind
           data={data}

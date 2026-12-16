@@ -2,6 +2,8 @@ import { mkdirSync, copyFileSync, writeFileSync, readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { root, run, goDir, pnpm, version, edition, release } from './common.mjs'
 import { buildSensors } from './sensors.mjs'
+import { buildTray } from './tray.mjs'
+import { join } from 'node:path'
 import { icon } from './icon.mjs'
 import { buildUnix } from './unix.mjs'
 import { buildDMGs, dmgTargets } from './dmg.mjs'
@@ -27,6 +29,7 @@ else if (all && archive)
 
 function buildWindows() {
   icon(dist + 'Pulse.ico')
+  buildTray(dist, join(dist, 'Pulse.ico'))
   run('powershell.exe', ['-NoProfile', '-File', root + 'scripts/resources.ps1', '-Version', version])
   run(
     'go',
@@ -55,8 +58,9 @@ function buildWindows() {
       'README.txt',
       '使用说明.html',
     ]
-    const files = ['Pulse.exe', ...scripts]
+    const files = ['Pulse.exe', 'PulseTray.exe', ...scripts]
     copyFileSync(dist + 'Pulse.exe', dir + 'Pulse.exe')
+    copyFileSync(dist + 'PulseTray.exe', dir + 'PulseTray.exe')
     for (const name of scripts) {
       const text = readFileSync(root + 'deploy/' + name, 'utf8').replace(/\r?\n/g, '\r\n')
       writeFileSync(dir + name, (name.endsWith('.txt') ? '\ufeff' : '') + text)

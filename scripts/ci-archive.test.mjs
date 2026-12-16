@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { extractVerified } from './ci-archive.mjs'
 
-function fixture(t, { extra = [], corrupt = false, executable = true } = {}) {
+function fixture(t, { extra = [], corrupt = false, executable = true, meter = true } = {}) {
   const tmp = mkdtempSync(join(tmpdir(), 'pulse-archive-'))
   t.after(() => rmSync(tmp, { recursive: true, force: true }))
   const label = 'Pulse-7.1.0-organic-linux-amd64'
@@ -15,9 +15,11 @@ function fixture(t, { extra = [], corrupt = false, executable = true } = {}) {
   const dir = join(tmp, 'unpacked')
   mkdirSync(join(tmp, label))
   mkdirSync(dir)
-  const files = ['pulse', 'README.md', 'service.sh', 'NOTICE.txt', ...extra]
+  const files = ['pulse', 'pulse-meter.py', 'README.md', 'service.sh', 'NOTICE.txt', ...extra]
   const lines = files.map((name) => {
-    writeFileSync(join(tmp, label, name), name, { mode: executable ? 0o755 : 0o644 })
+    writeFileSync(join(tmp, label, name), name, {
+      mode: executable && (name !== 'pulse-meter.py' || meter) ? 0o755 : 0o644,
+    })
     return createHash('sha256').update(name).digest('hex') + '  ' + name
   })
   writeFileSync(join(tmp, label, 'SHA256SUMS.txt'), lines.join('\n') + '\n')
@@ -45,6 +47,11 @@ test('An unexpected device list fails before extraction even with a matching has
 test('A damaged binary fails the package manifest check', (t) => {
   const { archive, dir } = fixture(t, { corrupt: true })
   assert.throws(() => extractVerified(archive, dir), /checksum mismatch/)
+})
+
+test('The Linux desktop meter must be executable', { skip: process.platform === 'win32' }, (t) => {
+  const { archive, dir } = fixture(t, { meter: false })
+  assert.throws(() => extractVerified(archive, dir), /Not executable: pulse-meter\.py/)
 })
 
 test('Unix launchers must be executable', { skip: process.platform === 'win32' }, (t) => {

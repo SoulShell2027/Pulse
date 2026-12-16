@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { spawnSync } from 'node:child_process'
 import { run, goDir, root, pnpm } from './common.mjs'
 import { buildSensors } from './sensors.mjs'
+import { testTray } from './tray.mjs'
 pnpm('typecheck')
 run(process.execPath, [
   ...(process.features.typescript === false
@@ -22,12 +23,16 @@ run(process.execPath, [
   'scripts/hardware-profile.test.mjs',
   'scripts/sensor-display.test.mjs',
   'scripts/task-compare.test.mjs',
+  'scripts/release-manifest.test.mjs',
+  'scripts/diagnostics.test.mjs',
+  'scripts/pwa.test.mjs',
   'scripts/tower.test.mjs',
 ])
 run('go', ['vet', './...'], goDir)
 run('go', ['test', '-count=1', './...'], goDir)
 if (process.platform !== 'win32') process.exit(0)
 const target = root + 'output/test-bundle'
+testTray(target)
 buildSensors(target)
 run('powershell.exe', [
   '-NoProfile',

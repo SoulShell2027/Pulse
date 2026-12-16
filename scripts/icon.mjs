@@ -19,8 +19,13 @@ const path = [
   [48, 35],
   [55, 35],
 ]
-function pixel(x, y) {
-  if (Math.hypot(Math.max(0, Math.abs(x - 32) - 15), Math.max(0, Math.abs(y - 32) - 15)) > 17) return
+function pixel(x, y, cover) {
+  if (cover) {
+    // Let the OS apply its own mask. Keep the pulse inside the centre safe zone.
+    x = 32 + (x - 32) / 0.88
+    y = 32 + (y - 32) / 0.88
+  } else if (Math.hypot(Math.max(0, Math.abs(x - 32) - 15), Math.max(0, Math.abs(y - 32) - 15)) > 17)
+    return
   for (let j = 1; j < path.length; j++) {
     const [x0, y0] = path[j - 1],
       dx = path[j][0] - x0,
@@ -28,10 +33,10 @@ function pixel(x, y) {
     const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy)))
     if (Math.hypot(x - x0 - dx * t, y - y0 - dy * t) <= 2.55) return [255, 255, 255]
   }
-  const t = (x * 0.2 + y * 0.8) / 64
+  const t = Math.max(0, Math.min(1, (x * 0.2 + y * 0.8) / 64))
   return [Math.round(85 * (1 - t) ** 2), Math.round(181 - 97 * t), Math.round(255 - 18 * t)]
 }
-function png(size) {
+function png(size, cover = false) {
   const raw = Buffer.alloc((4 * size + 1) * size)
   let i = 0
   for (let y = 0; y < size; y++) {
@@ -41,7 +46,7 @@ function png(size) {
       let count = 0
       for (let sy = 0; sy < 4; sy++)
         for (let sx = 0; sx < 4; sx++) {
-          const rgb = pixel((64 * (x + (sx + 0.5) / 4)) / size, (64 * (y + (sy + 0.5) / 4)) / size)
+          const rgb = pixel((64 * (x + (sx + 0.5) / 4)) / size, (64 * (y + (sy + 0.5) / 4)) / size, cover)
           if (!rgb) continue
           count++
           for (let k = 0; k < 3; k++) avg[k] += rgb[k]
@@ -56,6 +61,12 @@ function png(size) {
     chunk('IDAT', deflateSync(raw)),
     chunk('IEND', Buffer.alloc(0)),
   ])
+}
+// Regenerate checked-in web icons with pwaIcons('apps/web/public').
+export function pwaIcons(dir) {
+  for (const size of [192, 512]) writeFileSync(join(dir, 'pulse-' + size + '.png'), png(size))
+  writeFileSync(join(dir, 'pulse-maskable-512.png'), png(512, true))
+  writeFileSync(join(dir, 'apple-touch-icon.png'), png(180, true))
 }
 // Use the same Pulse artwork for the Windows resource and macOS iconutil.
 export function iconset(dir) {

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
-import { copyFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -83,25 +83,47 @@ async function checkDashboard(address, expectedVersion, signal, previous) {
   const nearby = await api('devices/discovery')
   assert(!nearby.enabled && nearby.status === 'disabled' && nearby.candidates?.length === 0)
   assert.deepEqual((await api('devices/events')).events, [])
+  assert.equal((await api('updates')).state, 'disabled')
   const tasks = await api('tasks')
   assert(Array.isArray(tasks.current) && Array.isArray(tasks.recent) && tasks.time > 0)
   return { ...replay.sample, gpu: live.gpus?.[0]?.index ?? 0 }
 }
 
 export async function smokeDashboard(exe, expectedVersion) {
-  const dir = mkdtempSync(join(tmpdir(), 'pulse-smoke-'))
-  const binary = join(dir, basename(exe))
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'pulse-smoke-')))
+  const binary = join(dir, 'bin', basename(exe))
   try {
     // Isolate both history and legacy app/device rules read next to the executable.
+    mkdirSync(dirname(binary))
     copyFileSync(exe, binary)
     const first = await sample()
+    const backup = join(dir, 'backup')
+    for (const args of [
+      ['-data', join(dir, 'history'), '-backup-to', backup],
+      ['-restore-from', backup, '-data', join(dir, 'restored')],
+    ]) {
+      const result = spawnSync(binary, args, {
+        cwd: dir,
+        timeout: 20000,
+        windowsHide: true,
+        encoding: 'utf8',
+      })
+      assert.equal(result.status, 0, 'Migration check failed: ' + result.stderr)
+    }
     await sample(first)
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
   }
   async function sample(previous) {
     const address = await loopbackAddress()
-    const args = ['-no-open', '-sensors=false', '-listen', address, '-data', join(dir, 'history')]
+    const args = [
+      '-no-open',
+      '-sensors=false',
+      '-listen',
+      address,
+      '-data',
+      join(dir, previous ? 'restored' : 'history'),
+    ]
     const child = spawn(binary, args, {
       cwd: dir,
       windowsHide: true,
@@ -120,6 +142,35 @@ export async function smokeDashboard(exe, expectedVersion) {
       const [ready] = await once(lines, 'line', { signal })
       assert(ready === `Pulse ${expectedVersion} ${address}`, 'Unexpected Pulse startup message')
       const point = await checkDashboard(address, expectedVersion, signal, previous)
+      if (process.platform === 'linux' && !previous) {
+        // The meter uses the disposable instance, never the user's configured dashboard.
+        const cli = spawnSync(
+          'python3',
+          [
+            '-I',
+            '-B',
+            join(dirname(exe), 'pulse-meter.py'),
+            '--once',
+            '--json',
+            '--port',
+            address.split(':')[1],
+          ],
+          {
+            encoding: 'utf8',
+            timeout: 10000,
+            stdio: ['ignore', 'pipe', 'ignore'],
+            maxBuffer: 2048,
+          },
+        )
+        assert.equal(cli.status, 0, 'Linux meter failed to read the temporary dashboard')
+        let result
+        try {
+          result = JSON.parse(cli.stdout)
+        } catch {
+          throw new Error('Invalid desktop meter output')
+        }
+        assert(result.state === 'online' && Number.isSafeInteger(result.time), 'No fresh meter sample')
+      }
       signal.throwIfAborted()
       return point
     } finally {

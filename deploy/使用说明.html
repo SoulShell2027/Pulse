@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Pulse 7.4.0 · 共生使用说明 · Windows x64</title>
+<title>Pulse 8.0.0 · 共生使用说明 · Windows x64</title>
 <style>
 :root {
   --paper:#f2f6f5; --card:#fff; --ink:#132924; --text:#405655; --muted:#546d69;
@@ -187,7 +187,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
       <circle cx="20" cy="20" r="19" fill="url(#brand)" stroke="#e2fff8" stroke-opacity=".46"/>
       <path d="M6 21h8l3-9 6 16 3-9 2 2h6" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     </svg>
-    <b>Pulse</b><span>7.4.0 · 共生 · Windows 10 / 11 x64</span>
+    <b>Pulse</b><span>8.0.0 · 共生 · Windows 10 / 11 x64</span>
   </div>
   <h1>使用说明</h1>
   <p>旋转三维主机，近看主板与显卡。比较多台设备的算力，查看硬件健康档案，回放负载变化。</p>
@@ -295,6 +295,9 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   <h3>比较最近两周的运行情况</h3>
   <p>在「总览」选择「实机」看外观示意、「透视」看内部，或「生命」看负载变化。进入沉浸模式后点左上角的设备名查看部件配置。</p>
   <p>「设备 → 布局」调整密度与顺序。点候选数比较显卡。开启单台设备的历史汇总后，可在「历史对比」拖动查看同一时刻的读数。连接与采样变化记录在本机「设备动态」里。</p>
+  <p>桌面仪表　先启动本机看板，再双击 PulseTray.exe。在通知区域点图标显示小窗，右键可置顶、开启高温提醒或退出托盘。高温提醒默认关闭。托盘不提权，不安装服务。自定义端口可用 PulseTray.exe -port 9611。</p>
+  <p>点「显示设置 → 连接与诊断」检查权限、历史写入和可用传感器。导出诊断只包含状态与分类统计。可信 HTTPS 或本机地址可从显示设置查看安装说明。断网时重新打开只显示重连页。</p>
+  <p>离线迁移　先停采。用 -data 原目录 -backup-to 新备份目录 创建副本，用 -restore-from 备份目录 -data 全新目录 恢复。父目录须存在，目标不能在源目录或程序目录下。备份未加密，包含历史与配置。启用前核对授权，review 中的独立规则需单独处理。</p>
   <p>任务说明　打开本机「应用 → 任务与成本」。在可执行文件旁的 apps.json 数组中加入规则，保留已有配置，重启看板后生效。示例 {"adapter":"ffmpeg","monitor":"process"} 只识别进程，适用于 ffmpeg、blender、docker、lmstudio、comfyui、ollama、vllm。</p>
   <p>仅授权自己的监听应用。例 {"process":"python.exe","address":"127.0.0.1","port":8188,"name":"ComfyUI","protocol":"http","monitor":"comfyui"} 读取运行与等待合计。进程名、监听地址和端口必须与实际相符。ollama 仅检查版本接口响应，vllm 只显示接口报告的负载。</p>
   <p>提供 GET /pulse-metrics 的本机数值插件可设置 "monitor":"metrics" 和对应的 "adapter"。连续两次明确报告 running 大于 0，才记录可估算费用的任务时段。按同期显卡整体用电估价，包含并发任务。已结束时段可导出后在另一台设备导入对比。</p>
@@ -468,7 +471,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   </dl>
 </section>
 </div>
-<footer><span>Pulse 7.4.0 · 离线使用说明　按 <kbd>Ctrl</kbd> + <kbd>P</kbd> 打印或另存为 PDF</span><a href="#top">回到开头 ↑</a></footer>
+<footer><span>Pulse 8.0.0 · 离线使用说明　按 <kbd>Ctrl</kbd> + <kbd>P</kbd> 打印或另存为 PDF</span><a href="#top">回到开头 ↑</a></footer>
 </main>
 </body>
 </html>
