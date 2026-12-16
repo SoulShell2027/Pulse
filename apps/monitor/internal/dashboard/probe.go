@@ -68,12 +68,21 @@ func decodeLimited(r io.Reader, limit int64, out any) bool {
 
 func (j probeJob) check(ctx context.Context) webCheck {
 	result := webCheck{Time: time.Now().UnixMilli()}
+	if j.rule.taskOnly() && (!j.addr.Addr().IsLoopback() || j.addr.Port() == 0 || j.addr.Addr().Zone() != "" || (j.rule.Protocol != "http" && j.rule.Protocol != "https")) {
+		return result
+	}
 	path, method := "/", http.MethodHead
 	switch j.rule.Monitor {
 	case "get":
 		method = http.MethodGet
 	case "metrics":
 		method, path = http.MethodGet, "/pulse-metrics"
+	case "comfyui":
+		method, path = http.MethodGet, "/prompt"
+	case "vllm":
+		method, path = http.MethodGet, "/load"
+	case "ollama":
+		method, path = http.MethodHead, "/api/version"
 	case "head":
 	default:
 		return result
@@ -91,6 +100,12 @@ func (j probeJob) check(ctx context.Context) webCheck {
 	}
 	defer res.Body.Close()
 	result.Code = res.StatusCode
+	if j.rule.taskOnly() {
+		if result.Code == 200 && method == http.MethodGet {
+			result.Task = readTaskWork(j.rule.Monitor, res.Body)
+		}
+		return result
+	}
 	if j.rule.Monitor == "metrics" && result.Code == 200 {
 		var w workload
 		if decodeLimited(res.Body, 8192, &w) && w != (workload{}) &&
@@ -112,13 +127,15 @@ func (m *Monitor) probe(ctx context.Context, j probeJob) {
 	}
 	m.mu.RLock()
 	current := m.tracks[j.id]
-	valid := current != nil && current.online && current.lastAttempt == j.sample && current.lastSeen == j.sample
+	valid := current != nil && current.online && current.lastAttempt == j.sample && current.lastSeen == j.sample && current.probeScope == scopeFor(&j.rule)
 	var match bool
+	var key appKey
 	if valid {
 		for _, l := range s.Listeners {
 			if l.PID == current.pid && l.Started == current.started && bindingID(bindingKey(l)) == j.id {
 				addr, ok := probeTarget(l, s.Listeners)
-				match = ok && addr == j.addr
+				key = bindingKey(l)
+				match = ok && addr == j.addr && scopeFor(m.rules[key]) == current.probeScope
 				break
 			}
 		}
@@ -133,7 +150,13 @@ func (m *Monitor) probe(ctx context.Context, j probeJob) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	tr := m.tracks[j.id]
-	if tr == nil || !tr.online || tr.lastAttempt != j.sample || tr.lastSeen != j.sample {
+	if tr == nil || !tr.online || tr.lastAttempt != j.sample || tr.lastSeen != j.sample || tr.probeScope != scopeFor(&j.rule) || scopeFor(m.rules[key]) != tr.probeScope {
+		return
+	}
+	if j.rule.taskOnly() {
+		// Native and explicit adapter observations are volatile. Never attach
+		// them to public /api/apps responses or application archives.
+		tr.taskProbe = &result
 		return
 	}
 	if old := tr.live.Probe; old != nil && (old.Code == 0) != (result.Code == 0) {

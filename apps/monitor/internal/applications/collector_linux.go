@@ -254,6 +254,6 @@ func linuxSnapshot(root string, previous map[int]process, at time.Time) (Sample,
 	return s.report(table, at), table, nil
 }
 
-func readSnapshot(previous map[int]process, at time.Time) (Sample, map[int]process, error) {
+func readSnapshot(previous map[int]process, at time.Time, _ map[string]bool) (Sample, map[int]process, error) {
 	return linuxSnapshot("/proc", previous, at)
 }

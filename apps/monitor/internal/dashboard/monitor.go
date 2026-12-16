@@ -36,18 +36,31 @@ type Monitor struct {
 	devices deviceList
 	gpu     atomic.Pointer[telemetry.Snapshot]
 	mu      sync.RWMutex
+	tasks   taskBook
 	tracks  map[string]*track
 	at      int64
 	current applications.Sample
 }
 
 func NewMonitor(access Access, data string) *Monitor {
-	m := &Monitor{source: applications.New(), rules: hostAppRules(), devices: hostDevices(access, data), tracks: make(map[string]*track)}
+	rules := hostAppRules()
+	var adapters []string
+	for _, rule := range rules {
+		if rule.Monitor == "process" {
+			adapters = append(adapters, rule.Adapter)
+		}
+	}
+	m := &Monitor{source: applications.New(adapters...), rules: rules, devices: hostDevices(access, data), tracks: make(map[string]*track)}
 	m.loadApps(data, time.Now().UnixMilli())
 	return m
 }
 
-func (m *Monitor) ObserveGPU(s telemetry.Snapshot) { m.gpu.Store(&s) }
+func (m *Monitor) ObserveGPU(s telemetry.Snapshot) {
+	m.gpu.Store(&s)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.tasks.observeGPU(s, m.current.Listeners)
+}
 
 type appRuntime struct {
 	ID            string    `json:"id"`
@@ -86,6 +99,8 @@ type appBin struct {
 }
 
 type track struct {
+	taskProbe   *webCheck
+	probeScope  probeScope
 	live        appRuntime
 	endpoint    stoppedApp
 	pid         int
@@ -166,6 +181,7 @@ func (tr *track) record(at int64, l *applications.Listener, procs map[int]teleme
 			tr.event(at, "stop")
 			tr.online = false
 			tr.live.Probe = nil
+			tr.taskProbe = nil
 		}
 		return
 	}
@@ -181,6 +197,7 @@ func (tr *track) record(at int64, l *applications.Listener, procs map[int]teleme
 		}
 		tr.event(at, kind)
 		tr.live.Probe = nil
+		tr.taskProbe = nil
 		tr.lastAttempt = 0
 	}
 	if !tr.online || changed || at-tr.lastSeen > appInterval.Milliseconds()*3/2 {
@@ -226,6 +243,7 @@ func (m *Monitor) update(s applications.Sample) []probeJob {
 		// In-memory points use wall-clock buckets. After a clock correction
 		// don't keep serving a future process owner as the current one.
 		clear(m.tracks)
+		m.tasks = taskBook{}
 	}
 	previous := m.at
 	m.current = s
@@ -313,6 +331,12 @@ func (m *Monitor) update(s applications.Sample) []probeJob {
 				tr.endpoint.Name = rule.Name
 			}
 		}
+		if scope := scopeFor(rule); scope != tr.probeScope {
+			tr.probeScope = scope
+			tr.taskProbe = nil
+			tr.live.Probe = nil
+			tr.lastAttempt = 0
+		}
 		if l.Started > gpuTime {
 			tr.record(s.Time, l, nil)
 		} else {
@@ -324,12 +348,13 @@ func (m *Monitor) update(s applications.Sample) []probeJob {
 			tr.quietSince, tr.live.ResidentSince = 0, 0
 		}
 		if !s.Partial && rule != nil && rule.Monitor != "" && (tr.lastAttempt == 0 || s.Time-tr.lastAttempt >= 30000) && l.PID != os.Getpid() && l.Started > 0 && len(jobs) < 4 {
-			if addr, ok := probeTarget(*l, s.Listeners); ok {
+			if addr, ok := probeTarget(*l, s.Listeners); ok && (!rule.taskOnly() || addr.Addr().IsLoopback()) {
 				tr.lastAttempt = s.Time
 				jobs = append(jobs, probeJob{id, *rule, addr, s.Time})
 			}
 		}
 	}
+	m.tasks.observe(s.Time, m.taskFactsLocked(s.Time), m.rules)
 	return jobs
 }
 

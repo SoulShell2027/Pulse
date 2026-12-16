@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-func readSnapshot(previous map[int]process, now time.Time) (Sample, map[int]process, error) {
+func readSnapshot(previous map[int]process, now time.Time, taskAdapters map[string]bool) (Sample, map[int]process, error) {
 	established := make(map[endpoint]int)
 	v4, err4 := tcpTable(false, established)
 	v6, err6 := tcpTable(true, established)
@@ -26,7 +26,7 @@ func readSnapshot(previous map[int]process, now time.Time) (Sample, map[int]proc
 	adapters, adapterErr := localAdapters()
 	rows := listeners(append(v4, v6...), adapters)
 	owners := countConnections(rows, established, adapters)
-	processes, err := processTable(rows, previous, now)
+	processes, err := processTable(rows, previous, now, taskAdapters)
 	complete := err == nil
 	if !complete {
 		// Fall back to the old handle-based sampler if process enumeration

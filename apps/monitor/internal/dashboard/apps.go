@@ -94,6 +94,7 @@ func appView(r *http.Request, access Access, sample applications.Sample) appList
 }
 
 type webCheck struct {
+	Task    *taskWork `json:"-"`
 	Time    int64     `json:"time"`
 	Code    int       `json:"code,omitempty"`
 	Latency float64   `json:"latencyMs"`
@@ -125,6 +126,7 @@ func checkBinding(ctx context.Context, b appBinding, scheme string) webCheck {
 }
 
 func (m *Monitor) appRoutes(mux *http.ServeMux, access Access, source appSource, rules appRules) {
+	mux.HandleFunc("GET /api/tasks", m.serveTasks)
 	mux.HandleFunc("GET /api/apps/today", m.appsToday)
 	mux.HandleFunc("GET /api/apps/history", m.history)
 	mux.HandleFunc("GET /api/apps/at", m.appsAt)

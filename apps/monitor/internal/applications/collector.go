@@ -38,22 +38,33 @@ type Listener struct {
 }
 
 type Sample struct {
-	Time      int64      `json:"time"`
-	Listeners []Listener `json:"listeners"`
-	Partial   bool       `json:"partial"`
+	TaskProcesses []TaskProcess `json:"-"`
+	Time          int64         `json:"time"`
+	Listeners     []Listener    `json:"listeners"`
+	Partial       bool          `json:"partial"`
 }
 
 type Collector struct {
-	mu     sync.Mutex
-	cached Sample
-	at     time.Time
+	taskAdapters map[string]bool
+	mu           sync.Mutex
+	cached       Sample
+	at           time.Time
 	// Process readers need not wait for /proc or lsof. Each published
 	// generation is immutable, including the values behind pointers.
 	procMu   sync.RWMutex
 	previous map[int]process
 }
 
-func New() *Collector { return &Collector{} }
+func New(processAdapters ...string) *Collector {
+	c := &Collector{}
+	if len(processAdapters) > 0 {
+		c.taskAdapters = make(map[string]bool, len(processAdapters))
+		for _, id := range processAdapters {
+			c.taskAdapters[id] = true
+		}
+	}
+	return c
+}
 
 // Snapshot shares one measurement across readers for two seconds.
 func (c *Collector) Snapshot() (Sample, error) { return c.collect(false) }
@@ -75,7 +86,7 @@ func (c *Collector) sampleLocked(force bool) error {
 	if !force && !c.at.IsZero() && now.Sub(c.at) < 2*time.Second {
 		return nil
 	}
-	sample, processes, err := readSnapshot(c.previous, now)
+	sample, processes, err := readSnapshot(c.previous, now, c.taskAdapters)
 	if err != nil {
 		return err
 	}
@@ -83,6 +94,9 @@ func (c *Collector) sampleLocked(force bool) error {
 	c.previous = processes
 	c.at = now
 	c.procMu.Unlock()
+	if len(c.taskAdapters) > 0 {
+		sample.TaskProcesses = taskProcesses(processes, c.taskAdapters)
+	}
 	c.cached = sample
 	return nil
 }
@@ -97,6 +111,11 @@ func attachProcesses(rows []Listener, processes map[int]process) {
 }
 
 func (s Sample) clone() Sample {
+	s.TaskProcesses = slices.Clone(s.TaskProcesses)
+	for i := range s.TaskProcesses {
+		p := &s.TaskProcesses[i]
+		p.CPU, p.RAM = copyMetric(p.CPU), copyMetric(p.RAM)
+	}
 	rows := slices.Clone(s.Listeners)
 	for i := range rows {
 		r := &rows[i]

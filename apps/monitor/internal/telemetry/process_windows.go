@@ -198,8 +198,10 @@ func (c *counters) read(gpus []GPU) ([]Process, bool) {
 		return m[id]
 	}
 	mem := processValues(c.video, func(pid int, _ string, x float64) {
-		if x > 0 {
-			get(pid).Memory += x / MiB
+		if x >= 0 {
+			p := get(pid)
+			p.MemoryKnown = true
+			p.Memory += x / MiB
 		}
 	})
 	processValues(c.shared, func(pid int, _ string, x float64) {

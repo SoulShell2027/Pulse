@@ -12,7 +12,7 @@ import (
 // Read process accounting once per sample. Windows can return these system
 // counters to a LocalService dashboard even when it cannot open a handle to
 // an interactive user's process. No command line, owner or path is retained.
-func processTable(rows []Listener, previous map[int]process, at time.Time) (map[int]process, error) {
+func processTable(rows []Listener, previous map[int]process, at time.Time, taskAdapters map[string]bool) (map[int]process, error) {
 	roots := make(map[int]bool, len(rows))
 	for _, r := range rows {
 		roots[r.PID] = true
@@ -37,7 +37,7 @@ func processTable(rows []Listener, previous map[int]process, at time.Time) (map[
 		if used > size {
 			return nil, windows.ERROR_INVALID_DATA
 		}
-		current, err := parseProcessTable(buf[:used], roots, previous, at, time.Now())
+		current, err := parseProcessTable(buf[:used], roots, previous, at, time.Now(), taskAdapters)
 		if err != nil {
 			return nil, err
 		}
@@ -68,7 +68,7 @@ func processTable(rows []Listener, previous map[int]process, at time.Time) (map[
 	return nil, windows.ERROR_INSUFFICIENT_BUFFER
 }
 
-func parseProcessTable(buf []byte, roots map[int]bool, previous map[int]process, at, sampled time.Time) (map[int]process, error) {
+func parseProcessTable(buf []byte, roots map[int]bool, previous map[int]process, at, sampled time.Time, taskAdapters map[string]bool) (map[int]process, error) {
 	const header = int(unsafe.Sizeof(windows.SYSTEM_PROCESS_INFORMATION{}))
 	const align = int(unsafe.Alignof(windows.SYSTEM_PROCESS_INFORMATION{}))
 	begin := ticks(windows.NsecToFiletime(0))
@@ -98,12 +98,17 @@ func parseProcessTable(buf []byte, roots map[int]bool, previous map[int]process,
 				ram:     &ram,
 			}
 			p.updateCPU(previous[pid])
+			entry := buf
+			if next != 0 {
+				entry = buf[:next]
+			}
 			if roots[pid] {
-				entry := buf
-				if next != 0 {
-					entry = buf[:next]
-				}
 				p.name = processBaseName(entry, row.ImageName)
+			} else if len(taskAdapters) > 0 {
+				// For non-listeners keep at most a known adapter enum.
+				if id := TaskAdapter(processBaseName(entry, row.ImageName)); taskAdapters[id] {
+					p.taskAdapter = id
+				}
 			}
 			current[pid] = p
 		}

@@ -20,7 +20,7 @@ func TestNativeCountersMatchOwnProcess(t *testing.T) {
 	if err := windows.GetProcessTimes(windows.CurrentProcess(), &created, &exit, &kernel, &user); err != nil {
 		t.Fatal(err)
 	}
-	table, err := processTable([]Listener{{PID: pid}}, nil, time.Now())
+	table, err := processTable([]Listener{{PID: pid}}, nil, time.Now(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestProtectedProcessAccounting(t *testing.T) {
 	if err != windows.ERROR_ACCESS_DENIED {
 		t.Skip("no protected system process to compare")
 	}
-	table, err := processTable([]Listener{{PID: pid}}, nil, time.Now())
+	table, err := processTable([]Listener{{PID: pid}}, nil, time.Now(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestProtectedProcessAccounting(t *testing.T) {
 		t.Fatalf("missing native accounting after access denied: %+v", p)
 	}
 	time.Sleep(280 * time.Millisecond)
-	next, err := processTable([]Listener{{PID: pid}}, table, time.Now())
+	next, err := processTable([]Listener{{PID: pid}}, table, time.Now(), nil)
 	if err != nil || next[pid].started != p.started || next[pid].cpu == nil || *next[pid].cpu < 0 || *next[pid].cpu > 100 {
 		t.Fatalf("missing second CPU sample after access denied: %+v, %v", next[pid], err)
 	}
@@ -79,7 +79,11 @@ func TestProcessTableWithoutIndividualHandles(t *testing.T) {
 		row.KernelTime, row.UserTime = 100, 200
 		row.NumberOfThreads, row.HandleCount = 9, 600
 		row.WorkingSetSize = 123 << 20
-		img, err := windows.UTF16FromString("C:\\private\\worker.exe")
+		image := "C:\\private\\worker.exe"
+		if i == 1 {
+			image = "ffmpeg.exe"
+		}
+		img, err := windows.UTF16FromString(image)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -89,7 +93,7 @@ func TestProcessTableWithoutIndividualHandles(t *testing.T) {
 		copy(unsafe.Slice(row.ImageName.Buffer, len(img)), img)
 	}
 	read := func() (map[int]process, error) {
-		return parseProcessTable(buf, map[int]bool{300: true, 302: true}, nil, now, now)
+		return parseProcessTable(buf, map[int]bool{300: true, 302: true}, nil, now, now, nil)
 	}
 	table, err := read()
 	if err != nil || len(table) != 2 || table[302].started != 0 {
@@ -99,8 +103,12 @@ func TestProcessTableWithoutIndividualHandles(t *testing.T) {
 	if root.name != "worker.exe" || root.parent != 299 || root.started != created.UnixMilli() ||
 		root.threads != 9 || root.handles != 600 ||
 		root.ram == nil || *root.ram != 123 || root.clock.used != 300 || root.cpu != nil ||
-		table[301].name != "" {
+		table[301].name != "" || table[301].taskAdapter != "" {
 		t.Fatal("incorrect root metadata or unneeded descendant name retained", table)
+	}
+	opted, err := parseProcessTable(buf, nil, nil, now, now, map[string]bool{"ffmpeg": true})
+	if err != nil || opted[301].taskAdapter != "ffmpeg" || opted[301].name != "" || opted[300].taskAdapter != "" {
+		t.Fatal("expected only the authorized non-listener adapter")
 	}
 	row := (*windows.SYSTEM_PROCESS_INFORMATION)(unsafe.Pointer(&buf[0]))
 	row.ImageName.Buffer = (*uint16)(unsafe.Pointer(&buf[stride+header]))

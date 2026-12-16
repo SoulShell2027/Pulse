@@ -57,6 +57,7 @@ type System struct {
 	Health          *HardwareHealth   `json:"health,omitempty"`
 }
 type Process struct {
+	MemoryKnown bool     `json:"-"` // A real per-PID dedicated-memory sample, including zero.
 	Started     int64    `json:"started,omitempty"`
 	CPU         *float64 `json:"cpu,omitempty"`
 	RAM         *float64 `json:"ram,omitempty"`

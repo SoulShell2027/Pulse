@@ -18,6 +18,7 @@ func IsApplicationPID(pid int) bool {
 
 type process struct {
 	name, product, fileVersion string
+	taskAdapter                string
 	parent                     int
 	threads, handles           int // -1 when unavailable
 	started                    int64

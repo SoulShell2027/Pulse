@@ -31,7 +31,7 @@ func localTable(ctx context.Context, path string, args ...string) ([]byte, bool)
 	return (*bytes.Buffer)(&buf).Bytes(), err == nil
 }
 
-func readSnapshot(_ map[int]process, at time.Time) (Sample, map[int]process, error) {
+func readSnapshot(_ map[int]process, at time.Time, _ map[string]bool) (Sample, map[int]process, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2500*time.Millisecond)
 	defer cancel()
 	// ucomm is the executable name, never argv or environment variables.

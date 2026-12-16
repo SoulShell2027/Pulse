@@ -22,6 +22,7 @@ type appIdentity struct {
 	Name     string `json:"name"`
 	Protocol string `json:"protocol"`
 	Monitor  string `json:"monitor,omitempty"`
+	Adapter  string `json:"-"`
 }
 
 type appKey struct {
@@ -71,6 +72,7 @@ func readAppRules(path string) (appRules, error) {
 		Process string `json:"process"`
 		Address string `json:"address"`
 		Port    int    `json:"port"`
+		Adapter string `json:"adapter"`
 		appIdentity
 	}
 	d := json.NewDecoder(bytes.NewReader(data))
@@ -80,6 +82,24 @@ func readAppRules(path string) (appRules, error) {
 	}
 	out := make(appRules, len(input))
 	for _, r := range input {
+		if r.Adapter != "" && !supportedAdapter(r.Adapter) {
+			return nil, invalid
+		}
+		if r.Monitor == "process" {
+			// A fixed adapter family is not a process pattern or a network target.
+			key := processRuleKey(r.Adapter)
+			if r.Adapter == "" || r.Address != "" || r.Port != 0 || r.Process != "" || r.Name != "" || r.Protocol != "" || out[key] != nil {
+				return nil, invalid
+			}
+			out[key] = &appIdentity{Adapter: r.Adapter, Monitor: r.Monitor}
+			continue
+		}
+		if nativeMode(r.Monitor) {
+			if r.Adapter != "" && r.Adapter != r.Monitor {
+				return nil, invalid
+			}
+			r.Adapter = r.Monitor
+		}
 		process := strings.ToLower(strings.TrimSpace(r.Process))
 		name := strings.TrimSpace(r.Name)
 		ip, err := netip.ParseAddr(r.Address)
@@ -87,14 +107,14 @@ func readAppRules(path string) (appRules, error) {
 			process == "" || len(process) > 255 || strings.ContainsAny(process, "/\\:*?") || strings.IndexFunc(process, unicode.IsControl) >= 0 ||
 			name == "" || utf8.RuneCountInString(name) > 48 || strings.IndexFunc(name, unicode.IsControl) >= 0 ||
 			(r.Protocol != "http" && r.Protocol != "https") ||
-			(r.Monitor != "" && r.Monitor != "head" && r.Monitor != "get" && r.Monitor != "metrics") {
+			(r.Monitor != "" && r.Monitor != "head" && r.Monitor != "get" && r.Monitor != "metrics" && !nativeMode(r.Monitor)) {
 			return nil, invalid
 		}
 		key := appKey{process, ip.Unmap(), r.Port}
 		if out[key] != nil {
 			return nil, invalid
 		}
-		out[key] = &appIdentity{Name: name, Protocol: r.Protocol, Monitor: r.Monitor}
+		out[key] = &appIdentity{Name: name, Protocol: r.Protocol, Monitor: r.Monitor, Adapter: r.Adapter}
 	}
 	return out, nil
 }
@@ -110,6 +130,9 @@ func (rules appRules) annotate(bindings []appBinding) {
 		}
 		if ip, err := netip.ParseAddr(b.Address); err == nil {
 			b.App = rules[appKey{strings.ToLower(b.Process), ip.Unmap(), b.Port}]
+			if b.App != nil && b.App.taskOnly() {
+				b.App = &appIdentity{Name: b.App.Name, Protocol: b.App.Protocol}
+			}
 		}
 	}
 }
