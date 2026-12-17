@@ -195,6 +195,9 @@ function Wait-PulseHealthy {
         try {
             $client=New-Object Net.WebClient
             $client.Proxy=$null
+            # Pulse serves UTF-8 JSON. Windows PowerShell otherwise uses the
+            # system code page, which can corrupt non-ASCII sensor names.
+            $client.Encoding=[Text.Encoding]::UTF8
             $status=$client.DownloadString("http://127.0.0.1:$Port/api/health") | ConvertFrom-Json
             if ($status.app -eq 'pulse'){
                 $snapshot=$client.DownloadString("http://127.0.0.1:$Port/api/snapshot?range=5m") | ConvertFrom-Json

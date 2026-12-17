@@ -70,6 +70,38 @@ test('Windows upgrades only recognize installer-owned LAN flags', { skip: !windo
     }
     Write-Output 'ok'
   `
+  checkPowerShell(script)
+})
+
+test('Windows installer reads UTF-8 health snapshots on GB2312 systems', { skip: !windows }, () => {
+  const begin = ps.indexOf('function Wait-PulseHealthy')
+  const end = ps.indexOf('function Install-PulsePawnIO', begin)
+  assert.ok(begin > 0 && end > begin)
+  // Exercise only the health check. Decode real UTF-8 bytes without opening a port.
+  checkPowerShell(String.raw`
+    $ErrorActionPreference='Stop'
+    function New-Object($type) {
+      if($type -ne 'Net.WebClient'){throw 'unexpected client'}
+      $mock=[pscustomobject]@{Proxy=$null;Encoding=[Text.Encoding]::GetEncoding(936)}
+      $mock | Add-Member ScriptMethod Dispose {}
+      $mock | Add-Member ScriptMethod DownloadString {
+        param($url)
+        if($url.EndsWith('/api/health')){return '{"app":"pulse"}'}
+        $json='{"persistent":true,"live":{"time":1,"sensor":"风扇组"}}'
+        $script:decoded=$this.Encoding.GetString([Text.Encoding]::UTF8.GetBytes($json))
+        return $script:decoded
+      }
+      return $mock
+    }
+    function Start-Sleep {throw 'health check rejected a valid snapshot'}
+    ${ps.slice(begin, end)}
+    Wait-PulseHealthy
+    if(($decoded | ConvertFrom-Json).live.sensor -cne '风扇组'){throw 'corrupted sensor name'}
+    Write-Output 'ok'
+  `)
+})
+
+function checkPowerShell(script) {
   const result = spawnSync(
     'powershell.exe',
     [
@@ -82,7 +114,7 @@ test('Windows upgrades only recognize installer-owned LAN flags', { skip: !windo
   )
   assert.equal(result.status, 0, result.stderr)
   assert.equal(result.stdout.trim(), 'ok')
-})
+}
 
 const sh = windows ? 'sh.exe' : '/bin/sh'
 const skip = windows && spawnSync(sh, ['-c', 'command -v cmp >/dev/null']).status !== 0
