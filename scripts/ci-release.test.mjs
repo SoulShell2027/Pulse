@@ -99,7 +99,9 @@ function publisher(t, v = version) {
   const api = async (path, method = 'GET', body) => {
     if (method !== 'GET') state.writes++
     if (path === '/commits/' + encodeURIComponent(ref)) return { sha: state.commit }
-    if (path === '/releases?per_page=100') return state.release ? [state.release] : []
+    if (path === '/releases?per_page=100&page=1')
+      return Array.from({ length: 100 }, (_, i) => ({ tag_name: 'v9.0.' + i }))
+    if (path === '/releases?per_page=100&page=2') return state.release ? [state.release] : []
     if (path === '/releases' && method === 'POST') {
       assert(!state.release && body.draft)
       state.release = {

@@ -75,10 +75,18 @@ export async function publish(dir, version, { repo, ref, sha }, api = github.bin
   await checkTag()
   const prerelease = version.includes('-rc.')
   const marker = `<!-- pulse-ci ${sha} -->`
-  const matches = (await api('/releases?per_page=100')).filter((r) => r.tag_name === tag)
-  if (matches.some((r) => !r.draft)) {
-    console.log('Already published, leaving unchanged:', tag)
-    return
+  const matches = []
+  for (let page = 1; ; page++) {
+    const releases = await api('/releases?per_page=100&page=' + page)
+    for (const release of releases) {
+      if (release.tag_name !== tag) continue
+      if (!release.draft) {
+        console.log('Already published, leaving unchanged:', tag)
+        return
+      }
+      matches.push(release)
+    }
+    if (releases.length < 100) break
   }
 
   // Resume only our own draft for this exact commit. Never replace a mismatching asset.
