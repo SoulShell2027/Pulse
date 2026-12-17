@@ -13,6 +13,11 @@ on:
       - 'package.json'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
+  # The tag build publishes with GITHUB_TOKEN. Refresh the static list after
+  # it completes, without depending on a second release event from that token.
+  workflow_run:
+    workflows: ['Pulse CI']
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -24,10 +29,18 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+        (github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.head_repository.full_name == github.repository &&
+         startsWith(github.event.workflow_run.head_branch, 'v') &&
+         !contains(github.event.workflow_run.head_branch, '-rc.')))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      # Always use the default branch. No upstream code or artifacts are loaded.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

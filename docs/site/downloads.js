@@ -40,9 +40,10 @@ export function selectRelease(data) {
 
 async function fetchRelease(url) {
   const response = await fetch(url, {
+    cache: 'no-cache',
     credentials: 'omit',
     referrerPolicy: 'no-referrer',
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout?.(5000),
   })
   if (!response.ok) throw Error('Release metadata unavailable')
   return selectRelease(await response.json())
@@ -88,8 +89,8 @@ export async function downloads(t) {
     status.textContent = live
       ? t('所有安装包均来自 GitHub Releases。', 'All files come from GitHub Releases.')
       : t(
-          '当前显示建站时的版本，请在 GitHub 确认最新版本。',
-          'Showing the site build’s release. Check GitHub for newer versions.',
+          '暂时无法实时查询，已加载本站保存的 ' + info.tag + ' 下载清单。',
+          'Live check unavailable. Showing the saved download list for ' + info.tag + '.',
         )
   }
   const saved = await snapshot
