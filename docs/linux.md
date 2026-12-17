@@ -1,4 +1,4 @@
-# Pulse 8.1.0 · Linux 使用说明
+# Pulse 8.1.1 · Linux 使用说明
 
 x64（x86-64）主机使用 `linux-amd64`，ARM64 主机使用 `linux-arm64`。核对压缩包的 SHA-256 后解压，进入包含 `pulse` 的目录。
 

@@ -85,7 +85,7 @@ export function useMobileInstall() {
     <Dialog title={title} color="var(--aqua)" close={() => show(false)}>
       <div className="mobile-install">
         <div className="mobile-install-app">
-          <img src="/pulse.svg" alt="" width="48" height="48" />
+          <img src="/pulse-app.svg" alt="" width="48" height="48" />
           <div>
             <strong>Pulse</strong>
             <p>从{mobile ? '主屏幕' : '桌面'}打开当前主机的看板。</p>

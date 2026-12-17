@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFileSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { iconset } from './icon.mjs'
+import { iconset, menuIcon } from './icon.mjs'
 import { numericVersion, releaseName } from './release.mjs'
 
 const variants = {
@@ -46,6 +46,13 @@ export function verifyArtifact(dir, file) {
     throw new Error('Checksum mismatch for ' + file)
 }
 
+export function menuResources() {
+  return {
+    'PulseMenuTemplate.png': menuIcon(18),
+    'PulseMenuTemplate@2x.png': menuIcon(36),
+  }
+}
+
 // Stage only public release assets, never a complete dist folder or local settings.
 function stageInputs(root, work, version, releases) {
   const files = []
@@ -56,6 +63,7 @@ function stageInputs(root, work, version, releases) {
   }
   add('dmg.sh', source('scripts/dmg.sh'))
   add('Launcher.m', source('deploy/macos/Launcher.m'))
+  for (const [name, image] of Object.entries(menuResources())) add(name, image)
   add(
     'Info.plist',
     source('deploy/macos/Info.plist')

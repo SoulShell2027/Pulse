@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { edition, pnpm, root, run, version, release } from './common.mjs'
 import { dmgRelease, verifyArtifact } from './dmg.mjs'
 import { extractVerified } from './ci-archive.mjs'
+import { verifyWindowsIcon } from './windows-icons.mjs'
 import { smokeDashboard } from './ci-smoke.mjs'
 
 const windows = process.platform === 'win32'
@@ -70,6 +71,10 @@ for (const name of packages) {
     const dir = mkdtempSync(join(tmpdir(), 'pulse-check-'))
     try {
       const unpacked = extractVerified(join(dist, name), dir)
+      if (windows) {
+        const ico = readFileSync(join(dist, 'Pulse.ico'))
+        for (const file of ['Pulse.exe', 'PulseTray.exe']) verifyWindowsIcon(join(unpacked, file), ico)
+      }
       await smokeDashboard(join(unpacked, windows ? 'Pulse.exe' : 'pulse'), release)
     } finally {
       rmSync(dir, { recursive: true, force: true, maxRetries: 5 })

@@ -2,6 +2,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { root, run, version } from './common.mjs'
 import { numericVersion } from './release.mjs'
+import { icon } from './icon.mjs'
+import { verifyWindowsIcon } from './windows-icons.mjs'
 
 const src = join(root, 'apps', 'tray')
 const work = join(root, 'output', 'tray-obj')
@@ -25,11 +27,15 @@ function compile(target, args) {
   ])
 }
 
-export function buildTray(dest, icon) {
+export function buildTray(dest, iconFile) {
   const file = numericVersion(version) + '.0'
   const attributes = join(work, 'Version.cs')
   mkdirSync(work, { recursive: true })
   mkdirSync(dest, { recursive: true })
+  if (!iconFile) {
+    iconFile = join(dest, 'Pulse.ico')
+    icon(iconFile)
+  }
   writeFileSync(
     attributes,
     [
@@ -47,11 +53,12 @@ export function buildTray(dest, icon) {
     '/reference:System.Windows.Forms.dll',
     '/reference:System.Drawing.dll',
     '/win32manifest:' + join(src, 'PulseTray.manifest'),
-    ...(icon ? ['/win32icon:' + icon] : []),
+    '/win32icon:' + iconFile,
     attributes,
     join(src, 'Program.cs'),
     join(src, 'MeterWindow.cs'),
   ])
+  verifyWindowsIcon(target, readFileSync(iconFile))
   return target
 }
 

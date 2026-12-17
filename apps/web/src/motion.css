@@ -5,13 +5,11 @@
   --rad: 24px;
   --veil: 6%;
   --max-light: 0.48;
-  --mark: #0a6ccd;
-  --mark2: #6558db;
+  --mark: #29b9a4;
+  --mark2: #0e6468;
   --pulse: color-mix(in srgb, var(--aqua), #ff812f calc(var(--thermal, 0) * 86%));
 }
 :root[data-theme='dark'] {
-  --mark: var(--aqua);
-  --mark2: var(--iris);
   --blue: var(--aqua);
   --link: color-mix(in srgb, var(--aqua) 79%, white);
   --grid: color-mix(in srgb, var(--aqua) 12%, var(--panel));
@@ -76,28 +74,27 @@ body {
   display: grid;
   place-items: center;
   isolation: isolate;
-  border-radius: 31%;
+  border-radius: 50%;
   width: 36px;
   aspect-ratio: 1;
   flex: none;
   color: #fff;
-  background: linear-gradient(140deg, var(--mark), var(--mark2));
-  box-shadow:
-    inset 0 1px 1px #fff8,
-    0 0 23px color-mix(in srgb, var(--pulse) 28%, transparent);
-  transition:
-    border-radius 0.64s var(--ease),
-    background 0.5s;
+  /* The static orb has no ECG. Only the animated inline SVG draws the pulse. */
+  background: url('/pulse-orb.svg') center / contain no-repeat;
+  box-shadow: 0 0 23px color-mix(in srgb, var(--pulse) 28%, transparent);
 }
 .pulse-mark svg {
-  width: 87%;
-  filter: drop-shadow(0 1px 3px #203c7788);
+  position: relative;
+  width: 79.2%;
+  filter: drop-shadow(0 1px 1.4px #0035319e);
   transition:
     transform 0.7s var(--ease),
-    opacity 0.5s;
+    stroke-width 0.7s var(--ease);
 }
 .signal-runner {
+  stroke-width: 3.2;
   stroke-dasharray: 18 108;
+  transition: stroke-width 0.7s var(--ease);
   animation: flow-signal 2.8s linear infinite;
 }
 @keyframes flow-signal {
@@ -118,13 +115,12 @@ body {
   opacity: 0;
   transition: opacity 0.45s;
 }
-:root[data-docked] .pulse-mark {
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--mark2), #07192f 65%);
-}
 :root[data-docked] .pulse-mark svg {
-  transform: scale(0.6);
-  opacity: 0.9;
+  transform: scale(0.74);
+  stroke-width: 3.48;
+}
+:root[data-docked] .signal-runner {
+  stroke-width: 3.9;
 }
 :root[data-docked] .pulse-mark i,
 :root[data-docked] .pulse-mark b,
@@ -145,7 +141,7 @@ body {
   animation: flow-spin 2.7s linear infinite reverse;
 }
 .pulse-mark b {
-  background: radial-gradient(circle, white 2%, var(--mark) 15%, transparent 62%);
+  background: radial-gradient(circle, var(--mark) 7%, transparent 60%);
   animation: flow-bloom 2.9s ease-in-out alternate infinite;
 }
 .handoff {
@@ -831,6 +827,9 @@ dialog .dialog-body {
 @media (max-width: 740px) {
   .logo .pulse-mark {
     width: 31px;
+  }
+  .pulse-mark svg {
+    stroke-width: 2.9;
   }
   .band,
   .band[aria-label='同步读数'] {

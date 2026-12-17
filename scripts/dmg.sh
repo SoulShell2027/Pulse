@@ -38,7 +38,8 @@ check_tools "$tools"
 [[ $(lipo -archs "$tools/pulse") == "$arch" ]] || die "Wrong CLI architecture"
 plutil -lint Info.plist
 cp Info.plist "$contents/"
-cp "$tools/NOTICE.txt" "$contents/Resources/"
+menu_icons=(PulseMenuTemplate.png PulseMenuTemplate@2x.png)
+cp "$tools/NOTICE.txt" "${menu_icons[@]}" "$contents/Resources/"
 iconutil -c icns -o "$contents/Resources/Pulse.icns" Pulse.iconset
 clang -arch "$arch" -mmacosx-version-min=12.0 -framework Cocoa -Wall -Werror -O2 -fobjc-arc Launcher.m -o "$contents/MacOS/Pulse"
 
@@ -78,6 +79,9 @@ for key in CFBundleShortVersionString CFBundleVersion; do
 done
 [[ $(plutil -extract PulseReleaseVersion raw "$plist") == "$version" ]] || die "Wrong app version"
 codesign --verify --strict --deep "$app"
+for icon in "${menu_icons[@]}"; do
+    cmp "$icon" "$app/Contents/Resources/$icon" || die "Wrong menu bar image $icon"
+done
 for bin in MacOS/Pulse Helpers/pulse; do
     [[ -x "$app/Contents/$bin" && $(lipo -archs "$app/Contents/$bin") == "$arch" ]] || die "Wrong binary $bin"
     cmp "$contents/$bin" "$app/Contents/$bin"

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { percent, memory, quantity, type Proc, type Data } from './model'
 import { Band } from './Band'
+import { isPulseProcess } from './AppIcons'
 import { Help } from './Help'
 import { Rolling } from './Rolling'
 import './system-processes.css'
@@ -32,6 +33,12 @@ const iconSet = [
   [/service|host/i, Network, 'var(--muted)'],
 ] as const
 export function AppIcon({ name }: { name: string }) {
+  if (isPulseProcess(name))
+    return (
+      <Glyph color="var(--aqua)">
+        <img src="/pulse.svg" style={{ width: '100%', height: '100%' }} alt="" />
+      </Glyph>
+    )
   const [, Icon, color] = iconSet.find(([re]) => re.test(name)) || [null, AppWindow, 'var(--muted)']
   return (
     <Glyph color={color}>

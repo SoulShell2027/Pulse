@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100" fill="none"><defs>
+<radialGradient id="body" cx=".30" cy=".035" r="1.02">
+<stop stop-color="#c1fff1"/><stop offset=".14" stop-color="#5ce8c9"/><stop offset=".39" stop-color="#1aad99"/><stop offset=".65" stop-color="#077572"/><stop offset=".86" stop-color="#103f4b"/><stop offset="1" stop-color="#158f87"/>
+</radialGradient>
+<radialGradient id="aura" cx=".5" cy=".48" r=".60">
+<stop offset=".61" stop-color="#0c6067" stop-opacity="0"/><stop offset=".89" stop-color="#06353b" stop-opacity=".34"/><stop offset=".976" stop-color="#32ad99" stop-opacity=".14"/><stop offset="1" stop-color="#8bf0d0" stop-opacity=".12"/>
+</radialGradient>
+<radialGradient id="reflex" cx=".765" cy="1.038" r=".364">
+<stop stop-color="#ffcb95"/><stop offset=".28" stop-color="#ffaa7c" stop-opacity=".72"/><stop offset=".68" stop-color="#d2866b" stop-opacity=".14"/><stop offset="1" stop-color="#d69c7b" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="soft" cx=".24" cy=".14" r=".60"><stop stop-color="#f5ffff" stop-opacity=".53"/><stop offset=".66" stop-color="#d9fff6" stop-opacity=".03"/><stop offset="1" stop-color="#9efff2" stop-opacity="0"/></radialGradient>
+<linearGradient id="edge" x1=".22" y1=".02" x2=".82" y2=".96"><stop stop-color="#edfffe"/><stop offset=".33" stop-color="#70ffeb" stop-opacity=".2"/><stop offset=".73" stop-color="#7adccc" stop-opacity=".45"/><stop offset="1" stop-color="#ffcda1"/></linearGradient>
+<filter id="shade" x="-.25" y="-.5" width="1.5" height="2"><feGaussianBlur stdDeviation="1.7"/></filter>
+</defs><circle cx="50" cy="50" r="49.6" fill="url(#body)"/><circle cx="50" cy="50" r="49.6" fill="url(#aura)"/><circle cx="50" cy="50" r="49.6" fill="url(#reflex)"/><circle cx="50" cy="50" r="49.6" fill="url(#soft)"/><circle cx="50" cy="50" r="49.6" stroke="url(#edge)" stroke-width=".65"/><g transform="translate(50 50) scale(2.2) translate(-18 -18)"><g transform="translate(0 .85)" opacity=".48" filter="url(#shade)"><path d="M2 19H9L14 7L21 28L25 15L28 19H34" fill="none" stroke="#003238" stroke-width="2.91" stroke-linejoin="round" stroke-linecap="round"/></g><path d="M2 19H9L14 7L21 28L25 15L28 19H34" fill="none" stroke="#fff" stroke-width="2.63" stroke-linejoin="round" stroke-linecap="round"/></g></svg>

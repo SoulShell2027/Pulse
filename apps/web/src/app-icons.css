@@ -6,8 +6,10 @@
   place-items: center;
   width: 1em;
   height: 1em;
-  border-radius: 24%;
   vertical-align: middle;
+}
+span.pulse-app-icon {
+  border-radius: 24%;
   isolation: isolate;
   color: #fff;
   background:
@@ -20,14 +22,14 @@
     inset 0 1px 1px #ffffff83,
     inset 0 -0.048em 0.065em #080e2630;
 }
-:root[data-theme='dark'] .pulse-app-icon {
+:root[data-theme='dark'] span.pulse-app-icon {
   box-shadow:
     0 0.065em 0.16em -0.065em #02070898,
     0 0.18em 0.36em -0.14em color-mix(in srgb, var(--app-base) 32%, transparent),
     inset 0 0.023em 1px #ffffff6b,
     inset 0 -0.04em 0.08em #020e222c;
 }
-.pulse-app-icon::before {
+span.pulse-app-icon::before {
   content: '';
   position: absolute;
   inset: 0;

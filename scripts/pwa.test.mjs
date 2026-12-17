@@ -69,15 +69,27 @@ test('manifest and local icons launch a clean, standalone dashboard', () => {
     ...manifest.icons,
     { src: '/apple-touch-icon.png', sizes: '180x180', purpose: 'maskable' },
   ]) {
-    assert.match(icon.src, /^\/[\w-]+\.png$/)
-    const png = source('public' + icon.src)
+    assert.match(icon.src, /^\/[\w-]+\.png(?:\?v=[0-9a-f]+)?$/)
+    const png = source('public' + new URL(icon.src, origin).pathname)
     assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
     const size = parseInt(icon.sizes, 10)
     assert.equal(png.readUInt32BE(16), size)
     assert.equal(png.readUInt32BE(20), size)
     if (icon.purpose === 'maskable') {
-      const start = png.indexOf('IDAT')
-      const pixels = inflateSync(png.subarray(start + 4, start + 4 + png.readUInt32BE(start - 4)))
+      const chunks = []
+      for (let p = 8; p < png.length; ) {
+        const bytes = png.readUInt32BE(p)
+        if (png.toString('ascii', p + 4, p + 8) === 'IDAT')
+          chunks.push(png.subarray(p + 8, p + 8 + bytes))
+        p += 12 + bytes
+      }
+      const pixels = inflateSync(Buffer.concat(chunks))
+      assert.equal(pixels.length, size * (size * 4 + 1))
+      for (let row = 0; row < pixels.length; row += size * 4 + 1) {
+        // resvg encodes RGBA rows with the PNG Sub filter.
+        assert.ok(pixels[row] === 0 || pixels[row] === 1)
+        if (pixels[row] === 1) for (let j = 5; j <= size * 4; j++) pixels[row + j] += pixels[row + j - 4]
+      }
       for (let y = 0; y < size; y++)
         for (let x = 0; x < size; x++) {
           const offset = y * (size * 4 + 1) + 1 + 4 * x

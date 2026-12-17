@@ -1,15 +1,24 @@
-param([Parameter(Mandatory=$true)][string]$Version)
+param([Parameter(Mandatory=$true)][string]$Version,[string]$Node='node.exe')
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $sdk=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Windows Kits\10\bin\*\x64\rc.exe'
 $rc=Get-ChildItem -Path $sdk -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
 $cvt=(Get-ChildItem -Path "$env:ProgramFiles\Microsoft Visual Studio\*\*\VC\Tools\MSVC\*\bin\Hostx64\x64\cvtres.exe" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1).FullName
 $object=Join-Path $root 'apps\monitor\resource_windows_amd64.syso'
-if(!$rc -or !$cvt){Write-Host 'Optional Windows SDK missing. Skipping icon refresh.';exit 0}
+$icon=Join-Path $root 'dist\Pulse.ico'
+function Confirm-PulseIcon([string]$File){
+    $result=& $Node (Join-Path $PSScriptRoot 'windows-icons.mjs') $File $icon
+    if($LASTEXITCODE -or $result -cne 'verified'){throw 'Windows icon mismatch. Refresh the tracked .syso with Windows SDK and Visual C++ build tools.'}
+}
 if($Version -cnotmatch '^([0-9]+\.[0-9]+\.[0-9]+)(-rc\.[1-9][0-9]*)?\z'){throw 'Expected a release or RC version.'}
 # PE fixed fields are numeric. Retain the exact release in both string fields.
 $nums=$Matches[1].Replace('.',',')+',0'
 $flags=if($Matches[2]){'0x2L'}else{'0x0L'}
+if(!$rc -or !$cvt){
+    Confirm-PulseIcon $object
+    Write-Host 'Windows resource tools unavailable. Reusing the tracked object with verified icons.'
+    exit 0
+}
 # CVTRES writes absolute input, output, working directory and tool paths into
 # CodeView. Keep the C13 signature only. Check the CVTRES x64 layout first so
 # an unexpected compiler format cannot silently damage a resource or leak paths.
@@ -92,6 +101,7 @@ END
     $obj[$first+12]=254
  }
  [IO.File]::WriteAllBytes($candidate,$obj)
+ Confirm-PulseIcon $candidate
  if([IO.File]::Exists($object)){
     [IO.File]::Replace($candidate,$object,[NullString]::Value)
  }else{

@@ -79,10 +79,6 @@
 .band > button:last-of-type strong {
   color: var(--iris);
 }
-:root .logo .pulse-mark {
-  border-radius: 50%;
-  background: radial-gradient(circle at 34% 6%, #93ffe2, #26b399 39%, #17525b 72%, #e29069);
-}
 :root .panel .glyph {
   border-radius: 50%;
 }

@@ -1,5 +1,6 @@
 import { createContext, useEffect, useLayoutEffect, useState } from 'react'
 import { intensity } from './scene/edition'
+import { pulsePath } from './pulse-brand'
 import type { Page } from './model'
 
 export const Rhythm = createContext({ rate: 1, heat: 0, rest: false, energy: 0 })
@@ -171,22 +172,16 @@ export function Mark() {
     <span className="pulse-mark" aria-hidden="true">
       <i />
       <b />
-      <svg viewBox="0 0 36 36" fill="none">
-        <path
-          d="M2 19H9L14 7L21 28L25 15L28 19H34"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-        <path
-          className="signal-runner"
-          pathLength="100"
-          d="M2 19H9L14 7L21 28L25 15L28 19H34"
-          stroke="white"
-          strokeWidth="2.7"
-          strokeLinecap="round"
-        />
+      <svg
+        viewBox="0 0 36 36"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.63"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      >
+        <path d={pulsePath} />
+        <path className="signal-runner" pathLength="100" d={pulsePath} />
       </svg>
     </span>
   )

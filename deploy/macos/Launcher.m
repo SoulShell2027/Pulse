@@ -5,6 +5,18 @@
 #include <math.h>
 
 static NSString * const base = @"http://127.0.0.1:9610/";
+
+// Keep both bundle representations so AppKit can switch scales when the
+// menu bar moves between displays. The system chooses the foreground color.
+static NSImage *pulseMenuIcon(NSImage *image) {
+    if (![image isValid])
+        return [NSImage imageWithSystemSymbolName:@"waveform.path.ecg" accessibilityDescription:@"Pulse"];
+    image.size = NSMakeSize(18, 18);
+    image.template = YES;
+    image.accessibilityDescription = @"Pulse";
+    return image;
+}
+
 static BOOL portAvailable(void) {
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) return NO;
@@ -390,7 +402,7 @@ static NSTextField *label(NSView *parent, NSRect frame, NSString *text, CGFloat 
 }
 - (void)startMeters {
     self.item = [NSStatusBar.systemStatusBar statusItemWithLength:NSVariableStatusItemLength];
-    self.normalIcon = [NSImage imageWithSystemSymbolName:@"waveform.path.ecg" accessibilityDescription:@"Pulse"];
+    self.normalIcon = pulseMenuIcon([NSBundle.mainBundle imageForResource:@"PulseMenuTemplate"]);
     self.hotIcon = [NSImage imageWithSystemSymbolName:@"exclamationmark.triangle.fill" accessibilityDescription:@"Pulse 热状态提醒"];
     self.item.button.font = [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightMedium];
     self.heat = [PulseHeat new];

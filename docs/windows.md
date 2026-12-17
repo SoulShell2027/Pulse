@@ -15,7 +15,7 @@
 在 ZIP 所在目录打开 PowerShell，可用以下命令核对标准包。使用增强包时修改文件名。
 
 ```powershell
-$file = 'Pulse-8.1.0-organic-windows-x64.zip'
+$file = 'Pulse-8.1.1-organic-windows-x64.zip'
 $expected = ((Get-Content -LiteralPath "$file.sha256" -Raw).Trim() -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $expected) {
     throw 'SHA-256 mismatch'
@@ -113,7 +113,7 @@ Windows 防火墙启用时，安装脚本默认仅为专用和域网络添加指
 1. 记录原来的端口、允许网段和启动方式，保留原安装包。按上表备份。若未开启应用记录持久化，重启后内存中的应用运行记录将重新积累。
 2. **已安装服务**时，从新包运行 `Install.cmd`，无需重新指定网络参数。标准包也能原地更新已有增强服务。看板和已安装的采集服务会短暂重启，默认保留服务账户、地址、端口、网段、防火墙配置、历史和设备列表。无需重装 PawnIO。
 3. **便携预览**先运行旧目录的 `Stop-Preview.cmd`，再从新目录启动。沿用原数据目录，把程序旁仍在使用的规则文件复制到新目录。
-4. 查看[健康接口](http://127.0.0.1:9610/api/health)，应显示 `8.1.0-organic`。等待几次采样，检查访问范围、温度与功耗、设备、应用规则，并在「历史」回放升级前的时间点。
+4. 查看[健康接口](http://127.0.0.1:9610/api/health)，应显示 `8.1.1-organic`。等待几次采样，检查访问范围、温度与功耗、设备、应用规则，并在「历史」回放升级前的时间点。
 
 标准服务升级仅补上 `-network-ui` 时不会创建或重写防火墙规则。已有发现参数、回环监听或自定义命令的服务不会自动解锁页面管理。
 

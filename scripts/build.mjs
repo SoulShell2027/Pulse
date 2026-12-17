@@ -4,9 +4,11 @@ import { root, run, goDir, pnpm, version, edition, release } from './common.mjs'
 import { buildSensors } from './sensors.mjs'
 import { buildTray } from './tray.mjs'
 import { join } from 'node:path'
-import { icon } from './icon.mjs'
+import { icon, syncBrand } from './icon.mjs'
+import { verifyWindowsIcon } from './windows-icons.mjs'
 import { buildUnix } from './unix.mjs'
 import { buildDMGs, dmgTargets } from './dmg.mjs'
+syncBrand()
 const dist = root + 'dist/'
 mkdirSync(dist, { recursive: true })
 const windows = process.platform === 'win32'
@@ -28,9 +30,19 @@ else if (all && archive)
   )
 
 function buildWindows() {
-  icon(dist + 'Pulse.ico')
-  buildTray(dist, join(dist, 'Pulse.ico'))
-  run('powershell.exe', ['-NoProfile', '-File', root + 'scripts/resources.ps1', '-Version', version])
+  const path = join(dist, 'Pulse.ico')
+  icon(path)
+  const expected = readFileSync(path)
+  run('powershell.exe', [
+    '-NoProfile',
+    '-File',
+    root + 'scripts/resources.ps1',
+    '-Version',
+    version,
+    '-Node',
+    process.execPath,
+  ])
+  buildTray(dist, path)
   run(
     'go',
     [
@@ -45,6 +57,8 @@ function buildWindows() {
     goDir,
     { GOOS: 'windows', GOARCH: 'amd64' },
   )
+  verifyWindowsIcon(dist + 'Pulse.exe', expected)
+  verifyWindowsIcon(dist + 'PulseTray.exe', expected)
   if (process.argv.includes('--zip')) {
     const label = 'Pulse-' + release + '-windows-x64'
     const dir = dist + label + '/'
@@ -59,8 +73,10 @@ function buildWindows() {
       '使用说明.html',
     ]
     const files = ['Pulse.exe', 'PulseTray.exe', ...scripts]
-    copyFileSync(dist + 'Pulse.exe', dir + 'Pulse.exe')
-    copyFileSync(dist + 'PulseTray.exe', dir + 'PulseTray.exe')
+    for (const name of ['Pulse.exe', 'PulseTray.exe']) {
+      copyFileSync(dist + name, dir + name)
+      verifyWindowsIcon(dir + name, expected)
+    }
     for (const name of scripts) {
       const text = readFileSync(root + 'deploy/' + name, 'utf8').replace(/\r?\n/g, '\r\n')
       writeFileSync(dir + name, (name.endsWith('.txt') ? '\ufeff' : '') + text)

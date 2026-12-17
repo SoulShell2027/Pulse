@@ -188,25 +188,7 @@ export const appIcons = {
       <circle cx="34" cy="33" r="2.6" fill="#08b387" />
     </>,
   ),
-  pulse: tile(
-    'Pulse',
-    '#33dabb',
-    '#04545c',
-    <>
-      <circle
-        cx="24"
-        cy="24"
-        r="17.5"
-        fill="#003e4155"
-        stroke="#aeffed"
-        strokeOpacity=".84"
-        strokeWidth="1.8"
-        strokeDasharray="36 19"
-        transform="rotate(-34 24 24)"
-      />
-      <path d="M6 25H13L18 12 24 37 31 19 35 25H42" fill="none" stroke="currentColor" strokeWidth="3.2" />
-    </>,
-  ),
+  pulse: tile('Pulse', '#33dabb', '#04545c', null),
   windows: tile(
     '系统',
     '#51c5ff',
@@ -265,6 +247,15 @@ export type AppIconKey = keyof typeof appIcons
 export function AppIcon({ name, size = 52 }: { name: AppIconKey; size?: number }) {
   const icon = Object.hasOwn(appIcons, name) ? appIcons[name] : appIcons.server
   const style = { fontSize: size, '--app-top': icon.top, '--app-base': icon.base } as CSSProperties
+  if (icon === appIcons.pulse)
+    return (
+      <img
+        className="pulse-app-icon"
+        style={style}
+        src={size <= 32 ? '/pulse.svg' : '/pulse-app.svg'}
+        alt=""
+      />
+    )
   return (
     <span className="pulse-app-icon" style={style} aria-hidden="true">
       <svg viewBox="0 0 48 48" fill="currentColor" strokeLinejoin="round" strokeLinecap="round">
@@ -287,6 +278,7 @@ function register(icon: AppIconKey, name: string, executables: string, products:
 
 register('pulse', 'Pulse', 'pulse|pulsemonitor')
 register('pulse', 'Pulse 传感器', 'pulse.sensors')
+register('pulse', 'Pulse 托盘', 'pulsetray')
 register('node', 'Node.js', 'node|nodejs', [
   'Node.js JavaScript Runtime',
   'Node.js: Server-side JavaScript',
@@ -409,6 +401,10 @@ register('server', 'PHP', 'php|php-cgi')
 register('server', 'Ruby', 'ruby')
 register('monitor', 'NVIDIA DCGM Exporter', 'dcgm-exporter')
 register('monitor', 'Netdata', 'netdata')
+
+export function isPulseProcess(name: string) {
+  return byProcess.get(name.toLowerCase().replace(/\.exe$/, ''))?.icon === 'pulse'
+}
 
 function clean(text: string) {
   return text

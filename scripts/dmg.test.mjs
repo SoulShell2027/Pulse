@@ -4,12 +4,31 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { dmgRelease, dmgTargets, verifyArtifact } from './dmg.mjs'
+import { dmgRelease, dmgTargets, menuResources, verifyArtifact } from './dmg.mjs'
+import { brandSVG, pulsePath } from './icon.mjs'
 import { numericVersion, releaseName } from './release.mjs'
 
 const mac = { platform: 'darwin', archive: true, arch: 'arm64' }
 const full = { platform: 'win32', archive: true, all: true }
 const both = ['arm64', 'amd64']
+
+test('AppKit menu template ships in standard and Retina resolutions with alpha', () => {
+  const icons = menuResources()
+  for (const [name, size] of [
+    ['PulseMenuTemplate.png', 18],
+    ['PulseMenuTemplate@2x.png', 36],
+  ]) {
+    const png = icons[name]
+    assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+    assert.equal(png.readUInt32BE(16), size)
+    assert.equal(png.readUInt32BE(20), size)
+    assert.equal(png[25], 6) // RGBA
+    const svg = brandSVG('menu', size)
+    assert.ok(svg.includes(`d="${pulsePath}"`))
+    assert.match(svg, /stroke="#000"/)
+    assert.doesNotMatch(svg, /<(circle|rect|image)\b/)
+  }
+})
 
 test('Native packages include a matching DMG only on macOS', () => {
   assert.deepEqual(dmgTargets(mac), ['arm64'])

@@ -3,6 +3,8 @@ import { spawnSync } from 'node:child_process'
 import { run, goDir, root, pnpm } from './common.mjs'
 import { buildSensors } from './sensors.mjs'
 import { testTray } from './tray.mjs'
+import { syncBrand } from './icon.mjs'
+syncBrand()
 pnpm('typecheck')
 run(process.execPath, [
   ...(process.features.typescript === false
@@ -26,6 +28,7 @@ run(process.execPath, [
   'scripts/release-manifest.test.mjs',
   'scripts/diagnostics.test.mjs',
   'scripts/pwa.test.mjs',
+  'scripts/windows-icons.test.mjs',
   'scripts/network-install.test.mjs',
   'scripts/network-access.test.mjs',
   'scripts/tower.test.mjs',

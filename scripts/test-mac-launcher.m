@@ -9,6 +9,21 @@
 #import "../deploy/macos/Launcher.m"
 #undef main
 
+static void testMenuIcon(void) {
+    NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(18, 18)];
+    for (NSInteger px = 18; px <= 36; px += 18) {
+        NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
+            pixelsWide:px pixelsHigh:px bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES
+            isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+        rep.size = image.size;
+        [image addRepresentation:rep];
+    }
+    NSImage *icon = pulseMenuIcon(image);
+    assert(icon == image && [icon isTemplate] && NSEqualSizes(icon.size, NSMakeSize(18, 18)));
+    assert(icon.representations.count == 2 && [icon.accessibilityDescription isEqual:@"Pulse"]);
+    assert(pulseMenuIcon(nil) != nil);
+}
+
 static NSData *fixture(NSDictionary *system, id cards) {
     NSDictionary *payload = @{@"live":@{@"time":@123456000, @"system":system, @"gpus":cards}};
     return [NSJSONSerialization dataWithJSONObject:payload options:0 error:nil];
@@ -101,6 +116,7 @@ static void testWarnings(void) {
 
 int main(void) {
     @autoreleasepool {
+        testMenuIcon();
         testSnapshot();
         testAbsence();
         testWarnings();

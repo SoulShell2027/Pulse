@@ -1,4 +1,4 @@
-# 在 macOS 上运行 Pulse 8.1.0
+# 在 macOS 上运行 Pulse 8.1.1
 
 ## 从 DMG 安装
 
