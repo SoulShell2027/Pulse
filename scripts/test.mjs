@@ -13,6 +13,7 @@ run(process.execPath, [
   '--test',
   'scripts/app-catalog.test.mjs',
   'scripts/ci-archive.test.mjs',
+  'scripts/ci-release.test.mjs',
   'scripts/device-config.test.mjs',
   'scripts/device-readings.test.mjs',
   'scripts/dmg.test.mjs',

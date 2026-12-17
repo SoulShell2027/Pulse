@@ -59,7 +59,7 @@ Windows 和 macOS 原生仪表自动化测试只检查数据逻辑，Linux 验�
 
 ## GitHub Actions
 
-[工作流](../.github/workflows/ci.yml)随代码入库。将仓库推送到启用 Actions 的 GitHub 仓库后，推送、拉取请求和手动运行均可触发。它使用托管环境，无需访问局域网机器或配置 SSH 凭据。
+推送、拉取请求和手动运行均可触发 [Pulse CI](../.github/workflows/ci.yml)。工作流使用 GitHub 托管环境，无需访问局域网机器或配置 SSH 凭据。
 
 | 原生目标 | 验收的发布文件 |
 | --- | --- |
@@ -69,7 +69,19 @@ Windows 和 macOS 原生仪表自动化测试只检查数据逻辑，Linux 验�
 | Linux x64 | `linux-amd64.tar.gz` |
 | Linux ARM64 | `linux-arm64.tar.gz` |
 
-各任务独立执行并核对实际架构。任一任务失败不会取消其余平台的验证。推送和手动运行时，每个成功的任务将对应的包与 SHA-256 保存为工作流产物，保留 7 天。拉取请求只做验证。工作流不发布 Release、不部署服务。可用环境和额度以 [GitHub 托管运行器说明](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) 为准。
+各任务独立执行并核对实际架构。任一任务失败不会取消其余平台的验证。拉取请求只做验证。推送和手动运行时，每个成功的任务将对应的包与 SHA-256 保存为 Actions 产物，保留 7 天。可用环境和额度以 [GitHub 托管运行器说明](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) 为准。
+
+### 用版本标签自动发布
+
+1. 将根目录 `package.json`、`apps/web/package.json` 和 `packages/ui/package.json` 的 `version` 同步为 `X.Y.Z` 或 `X.Y.Z-rc.N`，其中 `N` 从 1 开始。
+2. 推送到 `main` 演练发布。五个平台全部通过后，`Verify release bundle` 会汇总 8 个包并重新计算摘要。主分支推送和手动运行都不会创建 Release。
+3. 确认本地 `HEAD` 是演练通过的提交。标签必须指向包含发布工作流的提交。将命令中的 `X.Y.Z` 换成完整版本号，先执行 `git tag vX.Y.Z HEAD`，成功后执行 `git push origin tag vX.Y.Z`。
+
+推送版本标签会重新构建并验证全部平台。标签中的版本与项目版本不一致时会中止发布。`vX.Y.Z-rc.N` 会发布为预发布版，不标为 Latest。
+
+发布任务先创建草稿，上传 8 个包、对应的 8 个 `.sha256`、`SHA256SUMS.txt` 和 `pulse-release.json`，核对文件大小、摘要和远端标签指向后再公开。Release 附件不受 Actions 产物 7 天保留期限制。发行清单未签名，不能用于自动更新。
+
+上传中断时，可在原标签推送的 Actions 运行中重跑失败任务。已发布的同名 Release 保持不变。工作流只会续传自己为同一提交创建的唯一草稿，遇到标签移动、草稿冲突或同名附件内容不符时会停止。先核对提交和草稿来源。确认冲突草稿是本次发布遗留且可丢弃后，可手动删除该草稿再重跑。若需更改代码或替换已发布内容，请递增版本并推送新标签。
 
 ## 验收范围
 
@@ -89,4 +101,4 @@ Windows 和 macOS 原生仪表自动化测试只检查数据逻辑，Linux 验�
 | Ubuntu x64，WSL 2 | 64 项通过 | Linux tar.gz | 103 秒 |
 | Mac mini（M4），ARM64 | 64 项通过 | macOS tar.gz 和 DMG | 25 秒 |
 
-本轮还验证了 Windows 中文文件名解压、缺少内置 TypeScript 支持的 Linux Node.js 环境，以及 Go 许可证未放在 GOROOT 中的打包环境。工作流通过 actionlint 静态检查。当前仓库尚未连接远端，没有云端运行记录，Intel Mac 和 Linux ARM64 尚待原生验证。
+本轮还验证了 Windows 中文文件名解压、缺少内置 TypeScript 支持的 Linux Node.js 环境，以及 Go 许可证未放在 GOROOT 中的打包环境。工作流通过 actionlint 静态检查。

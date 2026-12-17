@@ -2,7 +2,7 @@
 
 **在浏览器里看实时负载，回放过去 24 小时的硬件读数。** Pulse 8.1.1 支持 Windows、macOS 和 Linux，每 2 秒采样一次，历史保存在本机。准备跑模型时，可以把多台电脑放在一起，找出哪张显卡还有足够的显存。
 
-[▶ 24 秒宣传片](docs/media/pulse.mp4) · [▶ 2 分 30 秒全功能导览](docs/media/tour.mp4) · [章节索引](#全功能导览) · [快速开始](#快速开始) · [设备演示](#设备演示)
+**[下载最新版](https://github.com/SoulShell2027/Pulse/releases/latest)** · [▶ 24 秒宣传片](docs/media/pulse.mp4) · [▶ 2 分 30 秒全功能导览](docs/media/tour.mp4) · [章节索引](#全功能导览) · [快速开始](#快速开始) · [设备演示](#设备演示)
 
 [![Pulse 8.1.1 总览。左侧是 GeForce RTX 5090 的显存、温度和功耗，右侧是过去五分钟的 GPU 利用率。点击观看宣传片。](docs/media/overview.webp)](docs/media/pulse.mp4)
 
