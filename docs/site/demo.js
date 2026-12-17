@@ -1,148 +1,235 @@
-// Generated samples only. The page never connects to a local Pulse instance.
-const profiles = [
-  [3, 1.6, 35, 24],
-  [68, 17.4, 62, 283],
-  [97, 27.5, 78, 524],
+import mac from './studio-m4.webp'
+import geforce from './studio-5090.webp'
+import workstation from './studio-pro.webp'
+import frames from './gpu-history.json'
+
+// Five hours at two-minute intervals. Each row holds relative minutes and
+// GPU utilization percentages for the Mac mini, RTX 5090 and RTX PRO 6000.
+const $ = (selector) => document.querySelector(selector)
+const $$ = (selector) => document.querySelectorAll(selector)
+const images = [mac, geforce, workstation]
+const names = ['Mac mini · M4', 'RTX 5090', 'RTX PRO 6000']
+// A separate snapshot includes available VRAM reported by the driver (GiB).
+const cards = [
+  { name: names[1], gpu: 6, free: 13.195 },
+  { name: names[2], gpu: 0, free: 93.317 },
 ]
 
 export function demo(t) {
-  const canvas = document.querySelector('canvas')
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  const freeze = document.querySelector('#freeze')
-  const defs = [
-    ['pulse', 'aqua', t('GPU 利用率', 'GPU load'), '%', 0, 100],
-    ['memory', 'violet', t('显存占用', 'VRAM'), 'GiB', 1, 32],
-    ['temp', 'orange', t('GPU 温度', 'Temperature'), '°C', 0, 90],
-    ['power', 'green', t('实时功耗', 'Power'), 'W', 0, 600],
-  ]
-  const meters = defs.map(([icon, color, name, unit]) => {
-    const el = document.createElement('div')
-    el.className = 'meter'
-    el.style.setProperty('--metric', 'var(--' + color + ')')
-    el.innerHTML =
-      '<span><svg aria-hidden="true"><use href="#' +
-      icon +
-      '"/></svg>' +
-      name +
-      '</span>' +
-      '<strong><bdi></bdi><small>' +
-      unit +
-      '</small></strong>' +
-      '<svg class="spark" aria-hidden="true" viewBox="0 0 150 28" preserveAspectRatio="none"><path/><circle r="2.5" fill="currentColor" stroke="none" cx="150"/></svg>'
-    document.getElementById('meters').append(el)
-    return el
+  const reduce = matchMedia('(prefers-reduced-motion:reduce)')
+  const freeze = $('#freeze')
+  let art,
+    paused = reduce.matches
+  const sceneState = () => ({
+    view: 'life',
+    flow: true,
+    load: 0.08,
+    heat: 0,
+    fan: 504 / 2400,
+    frozen: paused || watching || document.hidden,
   })
-  let engine
-  let profile = 1,
-    step = 0,
-    view = 'life',
-    paused = reduced.matches,
-    inView = false,
-    watching = false,
-    timer
-  const history = []
-  function sample() {
-    // Fixed variations keep the model, numbers and spark lines on the same clock.
-    step++
-    const wave = Math.sin(step * 0.7) + Math.cos(step * 0.31) + Math.sin(step * 2.4)
-    const [load, memory, temp, watts] = profiles[profile]
-    const next = [
-      Math.round(load + wave * [0.8, 6, 1][profile]),
-      memory + Math.sin(step * 0.52) * [0.1, 1.2, 0.8][profile] + wave * 0.15,
-      Math.round(temp + Math.sin(step * 0.25) * 3 + wave * 0.5),
-      Math.round(watts + wave * [2, 26, 13][profile]),
-    ]
-    history.push(next)
-    if (history.length > 36) history.shift()
-  }
-  for (let i = 0; i < 36; i++) sample()
-  const stopped = () => paused || watching || document.hidden || !inView
-  function update() {
-    const latest = history.at(-1)
-    meters.forEach((el, i) => {
-      el.querySelector('bdi').textContent = latest[i].toFixed(defs[i][4])
-      const max = defs[i][5]
-      const low = Math.min(...history.map((row) => row[i]))
-      const high = Math.max(...history.map((row) => row[i]))
-      const span = Math.max(max * 0.18, high - low)
-      const y = (value) => 14 - ((value - (high + low) / 2) / span) * 22
-      const path = history.map(
-        (row, j) =>
-          (j ? 'L' : 'M') + ((j * 150) / (history.length - 1)).toFixed(1) + ' ' + y(row[i]).toFixed(1),
-      )
-      el.querySelector('path').setAttribute('d', path.join(' '))
-      el.querySelector('circle').setAttribute('cy', y(latest[i]))
-    })
-    const signal = {
-      view,
-      flow: view === 'life',
-      load: latest[0] / 100,
-      heat: Math.max(0, (latest[2] - 70) / 16),
-      fan: profile === 0 ? 0 : latest[0] / 100,
-      frozen: stopped(),
-    }
-    engine?.update(signal)
-    return signal
-  }
-  function refresh() {
-    clearInterval(timer)
-    document.body.classList.toggle('running', !stopped())
-    if (!stopped())
-      timer = setInterval(() => {
-        sample()
-        update()
-      }, 2000)
-    const label = paused ? t('继续演示', 'Resume demo') : t('暂停演示', 'Pause demo')
-    freeze.title = label
-    freeze.setAttribute('aria-label', label)
+  let watching = false
+  function pauseScene(active) {
+    watching = active
+    art?.update(sceneState())
+    if (active) stop()
     freeze.querySelector('use').setAttribute('href', paused ? '#play' : '#pause')
-    update()
+    freeze.title = paused ? t('继续动效', 'Resume animation') : t('暂停动效', 'Pause animation')
+    freeze.setAttribute('aria-label', freeze.title)
   }
   freeze.onclick = () => {
     paused = !paused
-    refresh()
+    pauseScene(watching)
+    if (paused) stop()
   }
-  document.querySelector('#reset').onclick = () => engine?.reset()
-  for (const button of document.querySelectorAll('[data-load], [data-view]')) {
-    button.onclick = () => {
-      for (const b of button.parentElement.children) b.setAttribute('aria-pressed', String(b === button))
-      if (button.dataset.view) view = button.dataset.view
-      else {
-        profile = Number(button.dataset.load)
-        sample()
-      }
-      refresh()
-    }
+  reduce.onchange = () => {
+    paused = reduce.matches
+    pauseScene(watching)
+    if (paused) stop()
   }
-  document.addEventListener('visibilitychange', refresh)
-  reduced.addEventListener('change', () => {
-    paused = reduced.matches
-    refresh()
-  })
-  new IntersectionObserver(([entry]) => {
-    inView = entry.isIntersecting
-    refresh()
-  }).observe(document.getElementById('demo'))
-  function fallback() {
-    canvas.hidden = true
-    document.getElementById('static-preview').hidden = false
-    document.querySelector('.fallback').hidden = false
-    document.querySelector('.under-model').hidden = true
-    engine?.dispose()
-    engine = undefined
+  function standby() {
+    art = undefined
+    $('canvas').hidden = true
+    $('.fallback').hidden = false
+    freeze.disabled = true
   }
-  refresh()
   import('../../apps/web/src/scene/engine.ts')
     .then(({ mountScene }) => {
-      engine = mountScene(canvas, update(), fallback)
-      if (!engine) return
-      canvas.hidden = false
-      document.querySelector('.fallback').hidden = true
-      document.querySelector('.under-model').hidden = false
+      art = mountScene($('canvas'), sceneState(), standby)
+      if (art) {
+        $('canvas').hidden = false
+        $('.fallback').hidden = true
+      }
     })
-    .catch(fallback)
-  return (active) => {
-    watching = active
-    refresh()
+    .catch(standby)
+  pauseScene(false)
+  const applied = [12, 24, 48, 96]
+  function selectMemory(need) {
+    for (const button of $('#capacity').children)
+      button.setAttribute('aria-pressed', Number(button.dataset.size) === need)
+    const matching = []
+    $('#cards').replaceChildren()
+    for (const info of cards) {
+      const fits = info.free >= need
+      const diff = Math.abs(info.free - need).toFixed(1)
+      if (fits) matching.push(info.name)
+      const row = document.createElement('div')
+      row.className = 'entry' + (fits ? ' fits' : '')
+      row.innerHTML =
+        '<div class="partname"><b>' +
+        info.name +
+        '</b><small>' +
+        t('GPU 利用率 ', 'GPU load ') +
+        info.gpu +
+        '%</small></div><div class="available"><strong>' +
+        info.free.toFixed(1) +
+        '</strong> GiB ' +
+        t('可用', 'free') +
+        '</div><div class="track"><i style="width:' +
+        Math.min(100, (info.free / need) * 100) +
+        '%"></i></div><span class="fit">' +
+        (fits ? t('余量 ', 'Spare ') : t('还差 ', 'Short by ')) +
+        diff +
+        ' GiB</span>'
+      $('#cards').append(row)
+    }
+    $('#choice').textContent =
+      matching.length === 2
+        ? t('两张卡都能满足显存要求。', 'Both cards have enough free VRAM.')
+        : matching.length === 1
+          ? t(
+              '只有 ' + matching[0] + ' 达到显存要求。',
+              'Only the ' + matching[0] + ' has enough free VRAM.',
+            )
+          : t('两张卡的可用显存都不够。', 'Neither card has enough free VRAM.')
   }
+  for (const size of applied) {
+    const b = document.createElement('button')
+    b.dataset.size = size
+    b.textContent = size + ' GiB'
+    b.onclick = () => selectMemory(size)
+    $('#capacity').append(b)
+  }
+  selectMemory(24)
+  let selection = 0
+  const caption = [
+    t('GPU 利用率 99% · 已用统一内存 17.7 GiB', '99% GPU load · 17.7 GiB unified memory used'),
+    t('GPU 利用率 8% · 已用显存 18.05 GiB', '8% GPU load · 18.05 GiB VRAM used'),
+    t('GPU 利用率 0% · GPU 温度 27 °C', '0% GPU load · 27 °C GPU temperature'),
+  ]
+  function pick(i) {
+    selection = i
+    for (const [idx, b] of Array.from($('#shots').children).entries())
+      b.setAttribute('aria-pressed', idx === i)
+    $('#frame').src = images[i]
+    $('#frame').alt = names[i] + ' · ' + caption[i]
+    $('#snapnote').textContent = caption[i]
+  }
+  for (const [i, name] of names.entries()) {
+    const b = document.createElement('button')
+    b.textContent = name
+    b.onclick = () => pick(i)
+    $('#shots').append(b)
+  }
+  pick(0)
+  $('#zoom').onclick = () => {
+    const d = $('#enlarge')
+    $('#enlarge img').src = images[selection]
+    $('#enlarge img').alt = $('#frame').alt
+    $('#enlarge strong').textContent = names[selection]
+    $('#guide').pause()
+    d.showModal()
+    pauseScene(true)
+  }
+  $('#enlarge button').onclick = () => $('#enlarge').close()
+  $('#enlarge').onclose = () => pauseScene(false)
+  $('#enlarge').onclick = (e) => {
+    if (e.target === e.currentTarget) e.currentTarget.close()
+  }
+  const lines = ['var(--aqua)', 'var(--violet)', 'var(--cyan)']
+  const chart = $('.plot')
+  for (let i = 0; i < 3; i++) {
+    const path = frames
+      .map(
+        (a, j) =>
+          (j ? 'L' : 'M') +
+          ((1000 * j) / (frames.length - 1)).toFixed(2) +
+          ' ' +
+          (189 - 1.87 * a[i + 1]).toFixed(2),
+      )
+      .join(' ')
+    chart.insertAdjacentHTML(
+      'beforeend',
+      '<path d="' + path + '" style="stroke:' + lines[i] + '" vector-effect="non-scaling-stroke"/>',
+    )
+    $('.values').insertAdjacentHTML(
+      'beforeend',
+      '<div style="--series:' + lines[i] + '"><small>' + names[i] + '</small><strong></strong></div>',
+    )
+    $('.cursor').insertAdjacentHTML('beforeend', '<i style="background:' + lines[i] + '"></i>')
+  }
+  const input = $('.graph input')
+  input.max = frames.length - 1
+  function seek(index) {
+    const [minute, ...values] = frames[index]
+    input.value = index
+    const time = Math.floor(minute / 60) + ':' + String(minute % 60).padStart(2, '0')
+    $('.minutes').textContent = '+' + time
+    input.setAttribute(
+      'aria-valuetext',
+      time + ' · ' + values.map((v, i) => names[i] + ' ' + v.toFixed(1) + '%').join(', '),
+    )
+    $('.cursor').style.left = (index / (frames.length - 1)) * 100 + '%'
+    values.forEach((v, i) => {
+      $$('.values strong')[i].textContent = v.toFixed(1) + '%'
+      $$('.cursor i')[i].style.top = ((189 - 1.87 * v) / 190) * 100 + '%'
+    })
+  }
+  let timer
+  function stop() {
+    clearInterval(timer)
+    timer = null
+    $('.run use').setAttribute('href', '#play')
+    $('.run').setAttribute('aria-label', t('播放回放', 'Play replay'))
+  }
+  $('.run').onclick = () => {
+    if (timer) return stop()
+    $('#guide').pause()
+    if (+input.value === frames.length - 1) seek(0)
+    $('.run use').setAttribute('href', '#pause')
+    $('.run').setAttribute('aria-label', t('暂停回放', 'Pause replay'))
+    timer = setInterval(() => {
+      const next = +input.value + 1
+      seek(next)
+      if (next === frames.length - 1) stop()
+    }, 155)
+  }
+  input.oninput = () => {
+    stop()
+    seek(+input.value)
+  }
+  for (const b of $$('.quick button'))
+    b.onclick = () => {
+      stop()
+      seek(+b.dataset.i)
+    }
+  new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) stop()
+  }).observe($('.history-box'))
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stop()
+  })
+  seek(0)
+  function parallax() {
+    const height = $('.hero').offsetHeight
+    if (scrollY < height * 1.12) {
+      const ratio = Math.min(1, scrollY / height)
+      $('.word').style.transform = reduce.matches ? '' : 'translateY(' + ratio * height * 0.19 + 'px)'
+      $('.word').style.opacity = reduce.matches ? 1 : Math.max(0, 1 - ratio * 2.5)
+    }
+  }
+  addEventListener('scroll', parallax, { passive: true })
+  parallax()
+
+  return pauseScene
 }

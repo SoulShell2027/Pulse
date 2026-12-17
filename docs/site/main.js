@@ -27,10 +27,73 @@ const sections = links.map((link) => $(link.hash))
 function markActive() {
   let current = sections.findLastIndex((el) => el.getBoundingClientRect().top < innerHeight * 0.36)
   if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) current = links.length - 1
-  links.forEach((link, i) => link.classList.toggle('active', i === current))
+  links.forEach((link, i) => {
+    link.classList.toggle('active', i === current)
+    if (i === current) link.setAttribute('aria-current', 'location')
+    else link.removeAttribute('aria-current')
+  })
 }
 markActive()
 addEventListener('scroll', markActive, { passive: true })
+addEventListener('resize', markActive)
+
+const root = document.documentElement
+const theme = $('#theme'),
+  colors = $('#colors')
+const darkMode = matchMedia('(prefers-color-scheme: dark)')
+let pref = root.dataset.preference
+function appearance(key) {
+  if (!['dark', 'light', 'system'].includes(key)) key = 'system'
+  pref = key
+  root.dataset.theme = key === 'system' ? (darkMode.matches ? 'dark' : 'light') : key
+  for (const b of colors.children) {
+    const active = b.dataset.theme === key
+    b.setAttribute('aria-pressed', active)
+    if (active) theme.replaceChildren(b.firstElementChild.cloneNode(true))
+  }
+  theme.title = t('外观', 'Appearance')
+  root.dataset.preference = key
+  $('meta[name="theme-color"]').content = root.dataset.theme === 'light' ? '#f4f5f8' : '#061111'
+}
+appearance(pref)
+darkMode.onchange = () => appearance(pref)
+function setOpen(open) {
+  colors.hidden = !open
+  theme.setAttribute('aria-expanded', open)
+  if (open) colors.querySelector('[aria-pressed="true"]').focus({ preventScroll: true })
+}
+theme.onclick = () => setOpen(colors.hidden)
+for (const b of colors.children)
+  b.onclick = () => {
+    appearance(b.dataset.theme)
+    setOpen(false)
+    theme.focus({ preventScroll: true })
+    try {
+      localStorage.setItem('pulse.site.theme', pref)
+    } catch {}
+  }
+document.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest('.tools')) setOpen(false)
+})
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !colors.hidden) {
+    setOpen(false)
+    theme.focus()
+  }
+})
+$('nav').onkeydown = (e) => {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+  e.preventDefault()
+  const idx = links.indexOf(e.target)
+  links[
+    e.key === 'Home'
+      ? 0
+      : e.key === 'End'
+        ? links.length - 1
+        : (idx + (e.key === 'ArrowRight' ? 1 : -1) + links.length) % links.length
+  ].focus()
+}
+
 downloads(t)
 const clips = import.meta.glob('../media/*.mp4', { eager: true, query: '?url', import: 'default' })
 const modal = $('dialog')

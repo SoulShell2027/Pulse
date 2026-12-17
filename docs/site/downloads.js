@@ -73,7 +73,9 @@ export async function downloads(t) {
   }
   function show(info, live) {
     for (const el of document.querySelectorAll('[data-version]')) el.textContent = 'Pulse ' + info.tag
-    document.querySelector('.release').href = releases + '/tag/' + info.tag
+    const version = document.querySelector('.version')
+    version.textContent = info.tag
+    version.href = releases + '/tag/' + info.tag
     if (info.files[choice]) get.href = info.files[choice]
     else get.href = '#downloads'
     document.querySelectorAll('.packages').forEach((el) => el.replaceChildren())
