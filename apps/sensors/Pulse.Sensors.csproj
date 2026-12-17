@@ -8,6 +8,8 @@
     <LangVersion>10</LangVersion>
     <Nullable>enable</Nullable>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <!-- The pinned net472 package below supplies the targeting pack on every host. -->
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <RestoreSources>https://api.nuget.org/v3/index.json</RestoreSources>
     <Deterministic>true</Deterministic>
