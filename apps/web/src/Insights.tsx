@@ -536,141 +536,152 @@ export function Insights({ data, gpu, detail, paused }: View & { paused: boolean
   const price = text.trim() !== '' && Number.isFinite(+text) && +text >= 0 ? +text : undefined
   const r = data.history.insights
   if (!r) return <section className="panel instrument">采集服务尚未提供洞察数据。</section>
+  const summaries = (
+    <div className="insight-summaries">
+      <HealthInsights data={data} gpu={gpu} paused={paused} />
+      <AppDaily paused={paused} />
+    </div>
+  )
   if (!gpu || (gpu.unified && !data.history.stats.power))
     return (
       <>
-        <section className="panel instrument">
-          <SectionTitle icon={Activity}>主机活动</SectionTitle>
-          <p className="explain">
-            {gpu?.unified ? '当前没有 GPU 功耗样本。' : '未读到 GPU，暂时无法估算显卡能耗。'}CPU
-            平均利用率 {percent(data.history.stats.cpu?.avg)}。
-          </p>
-          <Trend data={data} k="cpu" />
-          {gpu && data.history.stats.gpu && (
-            <>
-              <p className="instrument-note">GPU 平均利用率 {percent(data.history.stats.gpu.avg)}</p>
-              <Trend data={data} k="gpu" />
-            </>
-          )}
-        </section>
-        <HealthInsights data={data} gpu={gpu} paused={paused} />
-        <RunReview data={data} gpu={gpu} paused={paused} />
-        <AppDaily paused={paused} />
+        <div className="insight-reports">
+          <section className="panel instrument host-activity">
+            <SectionTitle icon={Activity}>主机活动</SectionTitle>
+            <p className="explain">
+              {gpu?.unified ? '当前没有 GPU 功耗样本。' : '未读到 GPU，暂时无法估算显卡能耗。'}CPU
+              平均利用率 {percent(data.history.stats.cpu?.avg)}。
+            </p>
+            <Trend data={data} k="cpu" />
+            {gpu && data.history.stats.gpu && (
+              <>
+                <p className="instrument-note">GPU 平均利用率 {percent(data.history.stats.gpu.avg)}</p>
+                <Trend data={data} k="gpu" />
+              </>
+            )}
+          </section>
+          <RunReview data={data} gpu={gpu} paused={paused} />
+        </div>
+        {summaries}
         <Findings report={r} long={long} data={data} />
       </>
     )
   return (
     <>
-      <section className="panel instrument energy-hero">
-        <div className="energy-main">
+      <div className="insight-reports">
+        <section className="panel instrument energy-hero">
+          <div className="energy-main">
+            <SectionTitle
+              icon={Zap}
+              aside={
+                <button className="link" onClick={() => detail('power')}>
+                  {shortName(gpu.name)} <ArrowUpRight size={16} />
+                </button>
+              }
+            >
+              显卡用电估算
+            </SectionTitle>
+            <div className="energy-total">
+              <Rolling text={energy(r.energyWh)} />
+              <span>{price != null && charge(r.energyWh, price)}</span>
+            </div>
+            <p className="instrument-note">有效采样 {elapsed(r.energySec)} · 仅计显卡，跳过缺测时段</p>
+            <div className="power-heading">
+              <span>显卡功耗</span>
+              <span>均值 {quantity(data.history.stats.power?.avg, 'W', 1)}</span>
+            </div>
+            <div className="energy-trace">
+              <Trend k="power" data={data} annotate />
+            </div>
+            <Hours report={r} long={long} />
+          </div>
+          <div className="today-summary">
+            <SectionTitle icon={CalendarClock}>今日累计</SectionTitle>
+            <strong>{energy(r.todayWh)}</strong>
+            <p className="instrument-note">主机零点起 · 有效 {elapsed(r.todaySec)}</p>
+            <label>
+              本地电价{' '}
+              <span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="any"
+                  placeholder="未设置"
+                  aria-label="本地电价"
+                  value={text}
+                  onChange={(e) => {
+                    const v = e.target.value
+                    setPrice(v)
+                    if (v === '' || +v >= 0) save('pulse.price', v)
+                  }}
+                />{' '}
+                元/kWh
+              </span>
+            </label>
+            <p className="instrument-note">
+              {price == null
+                ? text
+                  ? '请输入非负单价。'
+                  : '填写单价后估算电费，仅存于此浏览器。'
+                : '今日预估电费 ' + charge(r.todayWh, price)}
+            </p>
+            <Efficiency report={r} />
+          </div>
+        </section>
+        <RunReview data={data} gpu={gpu} paused={paused} />
+      </div>
+      {summaries}
+      <div className="insight-usage">
+        <section className="panel instrument workload">
           <SectionTitle
-            icon={Zap}
+            icon={Activity}
+            help={
+              <Help title="算力使用时长" hint="各项分别按有效采样统计，时段可能重叠。">
+                <p>
+                  <strong>GPU 利用率</strong> 达到 10% 计为活跃，达到 90%
+                  计为高载。「最长连续高载」只取持续时间最长的一段。
+                </p>
+                <p>
+                  <strong>计算引擎</strong> 利用率达到 10%
+                  计为活跃。多种任务都能占用该引擎，具体任务数和队列进度可在已接入的应用详情中查看。
+                </p>
+                <p>
+                  <strong>轻载高显存</strong> 指 GPU 利用率低于 10%，同时可用显存不超过总量的一半。
+                </p>
+                <p>各项分别按有效采样时长计算，时段可能重叠。</p>
+              </Help>
+            }
             aside={
-              <button className="link" onClick={() => detail('power')}>
-                {shortName(gpu.name)} <ArrowUpRight size={16} />
-              </button>
+              !gpu.unified && (
+                <span>所选时段 · 显存峰值 {quantity(data.history.stats.vram?.max, 'GiB', 2)}</span>
+              )
             }
           >
-            显卡用电估算
+            算力使用
           </SectionTitle>
-          <div className="energy-total">
-            <Rolling text={energy(r.energyWh)} />
-            <span>{price != null && charge(r.energyWh, price)}</span>
-          </div>
-          <p className="instrument-note">有效采样 {elapsed(r.energySec)} · 仅计显卡，跳过缺测时段</p>
-          <div className="power-heading">
-            <span>显卡功耗</span>
-            <span>均值 {quantity(data.history.stats.power?.avg, 'W', 1)}</span>
-          </div>
-          <div className="energy-trace">
-            <Trend k="power" data={data} annotate />
-          </div>
-          <Hours report={r} long={long} />
-        </div>
-        <div className="today-summary">
-          <SectionTitle icon={CalendarClock}>今日累计</SectionTitle>
-          <strong>{energy(r.todayWh)}</strong>
-          <p className="instrument-note">主机零点起 · 有效 {elapsed(r.todaySec)}</p>
-          <label>
-            本地电价{' '}
-            <span>
-              <input
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="any"
-                placeholder="未设置"
-                aria-label="本地电价"
-                value={text}
-                onChange={(e) => {
-                  const v = e.target.value
-                  setPrice(v)
-                  if (v === '' || +v >= 0) save('pulse.price', v)
-                }}
-              />{' '}
-              元/kWh
-            </span>
-          </label>
-          <p className="instrument-note">
-            {price == null
-              ? text
-                ? '请输入非负单价。'
-                : '填写单价后估算电费，仅存于此浏览器。'
-              : '今日预估电费 ' + charge(r.todayWh, price)}
-          </p>
-          <Efficiency report={r} />
-        </div>
-      </section>
-      <HealthInsights data={data} gpu={gpu} paused={paused} />
-      <RunReview data={data} gpu={gpu} paused={paused} />
-      <AppDaily paused={paused} />
-      <section className="panel instrument workload">
-        <SectionTitle
-          icon={Activity}
-          help={
-            <Help title="算力使用时长" hint="各项分别按有效采样统计，时段可能重叠。">
-              <p>
-                <strong>GPU 利用率</strong> 达到 10% 计为活跃，达到 90%
-                计为高载。「最长连续高载」只取持续时间最长的一段。
-              </p>
-              <p>
-                <strong>计算引擎</strong> 利用率达到 10%
-                计为活跃。多种任务都能占用该引擎，具体任务数和队列进度可在已接入的应用详情中查看。
-              </p>
-              <p>
-                <strong>轻载高显存</strong> 指 GPU 利用率低于 10%，同时可用显存不超过总量的一半。
-              </p>
-              <p>各项分别按有效采样时长计算，时段可能重叠。</p>
-            </Help>
-          }
-          aside={
-            !gpu.unified && (
-              <span>所选时段 · 显存峰值 {quantity(data.history.stats.vram?.max, 'GiB', 2)}</span>
-            )
-          }
-        >
-          算力使用
-        </SectionTitle>
-        <div className="workload-grid">
-          {(
-            [
-              ['GPU 活跃', r.activeSec, r.loadSec],
-              ['最长连续高载', r.longestBusySec, r.loadSec],
-              ['计算引擎活跃', r.computeSec, r.computeCoverageSec],
-              ['轻载高显存', r.residentSec, r.residencyCoverageSec],
-            ] as const
-          ).map(([title, n, valid]) => (
-            <div key={title}>
-              <span>{title}</span>
-              <strong>{valid > 0 ? elapsed(n) : '—'}</strong>
-              <div className="workload-bar">
-                {valid > 0 && <i style={{ width: Math.min(100, (n * 100) / valid) + '%' }} />}
+          <div className="workload-grid">
+            {(
+              [
+                ['GPU 活跃', r.activeSec, r.loadSec],
+                ['最长连续高载', r.longestBusySec, r.loadSec],
+                ['计算引擎活跃', r.computeSec, r.computeCoverageSec],
+                ['轻载高显存', r.residentSec, r.residencyCoverageSec],
+              ] as const
+            ).map(([title, n, valid]) => (
+              <div key={title}>
+                <span>{title}</span>
+                <strong>{valid > 0 ? elapsed(n) : '—'}</strong>
+                <div className="workload-bar">
+                  {valid > 0 && <i style={{ width: Math.min(100, (n * 100) / valid) + '%' }} />}
+                </div>
+                <small>有效采样 {elapsed(valid)}</small>
               </div>
-              <small>有效采样 {elapsed(valid)}</small>
-            </div>
-          ))}
-        </div>
-      </section>
+            ))}
+          </div>
+        </section>
+        <Findings report={r} long={long} data={data} gpu={gpu} />
+      </div>
       <div className="instruments insight-grid">
         <section className="panel instrument">
           <SectionTitle icon={Clock} aside={<span>有效 {elapsed(r.loadSec)}</span>}>
@@ -708,7 +719,6 @@ export function Insights({ data, gpu, detail, paused }: View & { paused: boolean
           <Residents data={data} />
         )}
       </div>
-      <Findings report={r} long={long} data={data} gpu={gpu} />
     </>
   )
 }

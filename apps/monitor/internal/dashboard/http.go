@@ -15,8 +15,10 @@ import (
 )
 
 type Access struct {
-	prefix netip.Prefix
-	host   string
+	network *NetworkListener
+	prefix  netip.Prefix
+	lanIP   string
+	host    string
 }
 
 func NewAccess(cidr string) (Access, error) {
@@ -32,14 +34,35 @@ func NewAccess(cidr string) (Access, error) {
 	a.prefix = p.Masked()
 	return a, nil
 }
+func (a Access) current() Access {
+	if a.network != nil {
+		a.network.mu.RLock()
+		a.prefix = a.network.active
+		if a.network.view.Active == "lan" {
+			a.lanIP = a.network.view.Address
+		} else {
+			a.lanIP = ""
+		}
+		a.network.mu.RUnlock()
+	}
+	return a
+}
+
 func (a Access) allowed(ip netip.Addr) bool {
 	ip = ip.Unmap()
 	return ip.IsLoopback() || a.prefix.Contains(ip)
 }
 func (a Access) accepts(r *http.Request) bool {
+	a = a.current()
 	from, e := netip.ParseAddrPort(r.RemoteAddr)
 	if e != nil || !a.allowed(from.Addr()) {
 		return false
+	}
+	if a.lanIP != "" && !from.Addr().Unmap().IsLoopback() {
+		here, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr)
+		if !ok || here.IP.String() != a.lanIP {
+			return false
+		}
 	}
 	host, _, err := net.SplitHostPort(r.Host)
 	if err != nil {
@@ -49,10 +72,22 @@ func (a Access) accepts(r *http.Request) bool {
 		return true
 	}
 	ip, err := netip.ParseAddr(host)
-	return err == nil && a.allowed(ip)
+	if err != nil {
+		return false
+	}
+	// A custom source range can be a /32 that excludes the dashboard's own IP.
+	// In that case accept only the real local destination as a numeric Host.
+	if here, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr); ok && ip.IsPrivate() && ip == here.AddrPort().Addr().Unmap() {
+		return true
+	}
+	return a.allowed(ip)
 }
 func (m *Monitor) Handler(st *history.Store, assets fs.FS, access Access, version string) http.Handler {
 	mux := http.NewServeMux()
+	if access.network != nil {
+		mux.HandleFunc("GET /api/network", access.network.serveNetwork)
+		mux.HandleFunc("PUT /api/network", access.network.serveNetwork)
+	}
 	m.appRoutes(mux, access, m.source, m.rules)
 	registerReviews(mux, st)
 	mux.HandleFunc("GET /api/devices", m.devices.serve)
@@ -145,7 +180,7 @@ func (m *Monitor) Handler(st *history.Store, assets fs.FS, access Access, versio
 		// dashboard URL when following a link to another device.
 		w.Header().Set("Referrer-Policy", "same-origin")
 		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
-		configPath := r.URL.EscapedPath() == "/api/devices" || r.URL.EscapedPath() == "/api/apps/storage"
+		configPath := (access.network != nil && r.URL.EscapedPath() == "/api/network") || r.URL.EscapedPath() == "/api/devices" || r.URL.EscapedPath() == "/api/apps/storage"
 		edit := r.Method == http.MethodPut && configPath
 		if !access.accepts(r) || (strings.HasPrefix(r.URL.Path, "/api/") && r.Header.Get("Sec-Fetch-Site") == "cross-site") {
 			if edit {

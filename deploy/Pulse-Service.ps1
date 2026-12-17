@@ -153,16 +153,41 @@ function Copy-PulseRelease([string]$Root,[string]$Stage,[hashtable]$Files) {
     $Files[$receipt]=Get-PulseHash $path
     Confirm-PulseFiles $Stage $Files
 }
+function Read-PulseRecommendation([string]$OutputText,[int]$ExitCode) {
+    # Only an explicit empty line means "no LAN". A failed process or
+    # malformed output must never silently drop the firewall ceiling.
+    if($ExitCode -ne 0 -or $OutputText -cnotmatch '^(([0-9.]+)/(2[4-9]|30))?\r?\n\z'){
+        throw 'Could not read the recommended Pulse network.'
+    }
+    if(!$Matches[1]){return ''}
+    $range=$Matches[1]
+    $ip=[ipaddress]$Matches[2]
+    $mask=(1 -shl (32-[int]$Matches[3]))-1
+    if($ip.ToString() -cne $Matches[2] -or ($ip.GetAddressBytes()[3] -band $mask)){
+        throw 'Unexpected recommended Pulse network.'
+    }
+    return $range
+}
 function Get-PulseNetwork {
-    $addresses=Get-NetIPAddress -AddressFamily IPv4 -AddressState Preferred |
-        Where-Object {$_.IPAddress -match '^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)' -and $_.PrefixLength -le 30}
-    $physical=@((Get-NetAdapter -Physical | Where-Object Status -eq 'Up').ifIndex)
-    $a=$addresses | Where-Object {$_.InterfaceIndex -in $physical} | Sort-Object InterfaceIndex | Select-Object -First 1
-    if(!$a){throw 'No active private IPv4 adapter. Specify -LanCIDR, for example 192.168.0.0/24.'}
-    $ip=([ipaddress]$a.IPAddress).GetAddressBytes()
-    $prefix=[Math]::Max(24,[int]$a.PrefixLength)
-    $ip[3]=$ip[3] -band (256-(1 -shl (32-$prefix)))
-    return ($ip -join '.')+'/'+$prefix
+    # Use the dashboard's own routing and virtual-adapter checks. Pulse.exe
+    # has a GUI subsystem, so explicitly redirect its one-line CLI output.
+    $probe=New-Object System.Diagnostics.Process
+    try {
+        $probe.StartInfo.FileName=Join-Path $PSScriptRoot 'Pulse.exe'
+        $probe.StartInfo.WorkingDirectory=$PSScriptRoot
+        $probe.StartInfo.Arguments='-recommended-lan'
+        $probe.StartInfo.UseShellExecute=$false
+        $probe.StartInfo.CreateNoWindow=$true
+        $probe.StartInfo.RedirectStandardOutput=$true
+        $probe.StartInfo.StandardOutputEncoding=[Text.Encoding]::ASCII
+        if(!$probe.Start()){throw 'Cannot start the Pulse network check.'}
+        $result=$probe.StandardOutput.ReadToEndAsync()
+        if(!$probe.WaitForExit(15000)){
+            $probe.Kill()
+            throw 'Pulse network check timed out.'
+        }
+        return Read-PulseRecommendation ($result.GetAwaiter().GetResult()) $probe.ExitCode
+    }finally{$probe.Dispose()}
 }
 function Wait-PulseHealthy {
     $message="Pulse did not respond. See $history\last-error.log"
@@ -240,32 +265,50 @@ if($Action -eq 'Uninstall'){
     Write-Host "Removed Pulse. Existing history is preserved in $history. PawnIO is managed separately."
     return
 }
+# Verify the full package, including Pulse.exe, before running its network check.
+$release=Get-PulseFiles $PSScriptRoot
 # Defaults and automatic adapter selection apply only to first installation.
 # An update with no networking options must also preserve the absence of a
 # firewall rule (for example after an earlier -NoFirewallRule installation).
 $setPort=$PSBoundParameters.ContainsKey('Port')
 $setRange=$PSBoundParameters.ContainsKey('LanCIDR')
+$localOnly=$false
 if($old){
     $bin=$old.PathName
     $listenPattern='(?<!\S)(-listen\s+(?:0\.0\.0\.0|127\.0\.0\.1):)([0-9]{1,5})(?=\s|$)'
     $allowPattern='(?<!\S)(-allow\s+)([0-9.]+/[0-9]{1,2})(?=\s|$)'
     $listener=[regex]::Matches($bin,$listenPattern)
     $allowed=[regex]::Matches($bin,$allowPattern)
-    if($listener.Count -ne 1 -or $allowed.Count -ne 1){
+    $localOnly=$listener.Count -eq 1 -and $listener[0].Groups[1].Value.EndsWith('127.0.0.1:')
+    # Only this exact command belongs to a first install without a private
+    # adapter. On upgrade do not infer a new firewall grant from a new NIC.
+    $autoLAN=$bin.Substring($exe.Length+2) -cmatch '^ -service -listen 0\.0\.0\.0:[0-9]{1,5} -network-ui\z'
+    if($listener.Count -ne 1 -or ($allowed.Count -ne 1 -and !$autoLAN -and !($localOnly -and $allowed.Count -eq 0 -and !$setRange))){
         throw 'Cannot safely determine the installed Pulse port and subnet. Check the service command line.'
     }
     if($setPort){$bin=$bin -replace $listenPattern,('${1}'+$Port)}
     else{$Port=[int]$listener[0].Groups[2].Value}
-    if($setRange){$bin=$bin -replace $allowPattern,('${1}'+$LanCIDR)}
-    else{$LanCIDR=$allowed[0].Groups[2].Value}
+    if($setRange -and $autoLAN){$bin=$bin -replace ' -network-ui\z',(' -allow '+$LanCIDR+' -network-ui')}
+    elseif($setRange){$bin=$bin -replace $allowPattern,('${1}'+$LanCIDR)}
+    elseif($allowed.Count){$LanCIDR=$allowed[0].Groups[2].Value}
 }else{
-    if(!$LanCIDR){$LanCIDR=Get-PulseNetwork}
-    $bin='"'+$exe+'" -service -listen 0.0.0.0:'+$Port+' -allow '+$LanCIDR
+    if(!$setRange){$LanCIDR=Get-PulseNetwork}
+    $bin='"'+$exe+'" -service -listen 0.0.0.0:'+$Port
+    if($LanCIDR){$bin+=' -allow '+$LanCIDR}
+    else{$bin+=' -network-ui'}
 }
-$changeNetwork=$old -and $bin -cne $old.PathName
-if($LanCIDR -notmatch '^(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})/(1[6-9]|2\d|3[0-2])$'){throw 'Use a private IPv4 CIDR from /16 to /32.'}
-$null=[ipaddress]($LanCIDR.Split('/')[0])
-$release=Get-PulseFiles $PSScriptRoot
+# Changing only the UI capability must never create or rewrite a firewall rule.
+$changeNetwork=$old -and !$localOnly -and $LanCIDR -and $bin -cne $old.PathName
+if($LanCIDR -or $setRange){
+    if($LanCIDR -notmatch '^(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})/(1[6-9]|2\d|3[0-2])\z'){throw 'Use a private IPv4 CIDR from /16 to /32.'}
+    $null=[ipaddress]($LanCIDR.Split('/')[0])
+}
+# Match only our exact installer arguments after the quoted executable. Leave
+# discovery, loopback, already managed and administrator-defined flags intact.
+if($bin.Substring($exe.Length+2) -ceq (' -service -listen 0.0.0.0:'+$Port+' -allow '+$LanCIDR)){
+    $bin+=' -network-ui'
+}
+$changeCommand=$old -and $bin -cne $old.PathName
 Confirm-PulseFiles $destination $current
 if(!$old -and ((Test-Path -LiteralPath $exe) -or (Test-Path -LiteralPath (Join-Path $destination $receipt)))){
     throw "Unmanaged files already exist at $destination"
@@ -336,7 +379,7 @@ try {
         $sid=$account.Translate([Security.Principal.SecurityIdentifier]).Value
         & "$env:SystemRoot\System32\icacls.exe" $history /grant:r ("*"+$sid+':(OI)(CI)M') | Out-Host
         if($LASTEXITCODE){throw 'Could not set the history directory ACL.'}
-    }elseif($changeNetwork){
+    }elseif($changeCommand){
         $change=Invoke-CimMethod -InputObject $old -MethodName Change -Arguments @{PathName=$bin}
         if($change.ReturnValue -ne 0){throw 'Service update failed.'}
         $configured=$true
@@ -356,7 +399,7 @@ try {
     Start-Service -Name $service -ErrorAction Stop
     Wait-PulseHealthy
     if($useCpu -and (Get-Service -Name $cpuName).Status -ne 'Running'){throw 'Hardware sensor service did not stay running.'}
-    if(!$NoFirewallRule -and ($created -or $changeNetwork) -and (Get-NetFirewallProfile | Where-Object Enabled -eq True)){
+    if(!$NoFirewallRule -and $LanCIDR -and ($created -or $changeNetwork) -and (Get-NetFirewallProfile | Where-Object Enabled -eq True)){
         if(Get-NetFirewallRule -Name $ruleName -ErrorAction SilentlyContinue){
             Set-NetFirewallRule -Name $ruleName -Program $exe -Protocol TCP -LocalPort $Port -RemoteAddress $LanCIDR
         }else{
@@ -393,4 +436,6 @@ try {
         }catch{Write-Warning "Check update files in $transaction. $_"}
     }else{Write-Warning "Rollback incomplete. Recovery files retained in $transaction."}
 }
-Write-Host "Pulse is ready on http://127.0.0.1:$Port/ and $LanCIDR."
+Write-Host "Pulse is ready on http://127.0.0.1:$Port/"
+if(!$localOnly -and $LanCIDR){Write-Host "Configured LAN limit: $LanCIDR."}
+elseif(!$localOnly){Write-Host 'Automatic private LAN selection. No firewall rule added.'}

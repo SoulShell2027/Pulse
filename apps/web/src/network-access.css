@@ -1,0 +1,224 @@
+.network-access {
+  display: grid;
+  gap: 18px;
+  font-size: 0.93rem;
+  line-height: 1.55;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.network-access > * {
+  min-width: 0;
+}
+.network-access p {
+  margin: 0;
+  font-size: 0.86rem;
+}
+.network-access code {
+  white-space: nowrap;
+}
+.access-current {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  background:
+    radial-gradient(
+      ellipse 55% 135% at 8% 95%,
+      color-mix(in srgb, var(--aqua) 14%, transparent),
+      transparent
+    ),
+    var(--well);
+  border-radius: 19px;
+  padding: 15px 17px;
+  font-size: 0.87rem;
+}
+.access-current > svg {
+  flex: none;
+  color: var(--aqua);
+}
+.access-current strong,
+.access-options legend,
+.access-field > div:first-child {
+  font-weight: 610;
+  color: var(--ink);
+}
+.access-current strong {
+  display: block;
+  font-size: 0.98rem;
+  margin-bottom: 3px;
+}
+.access-current > div > span {
+  user-select: all;
+}
+.access-copy,
+.access-actions button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 560;
+  border-radius: 20px;
+  min-height: 44px;
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+.access-copy {
+  margin-left: auto;
+  min-width: 44px;
+  color: var(--aqua);
+}
+.access-options {
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+.access-options legend {
+  padding: 0;
+  margin-bottom: 9px;
+}
+.access-options > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.access-options label {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  font-size: 0.9rem;
+  font-weight: 560;
+  padding: 15px 3px 11px;
+  cursor: pointer;
+  transition:
+    color 0.18s,
+    border-color 0.24s,
+    background-color 0.24s;
+}
+.access-options input {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  width: 15px;
+  height: 15px;
+  accent-color: var(--aqua);
+  margin: 0;
+  cursor: inherit;
+}
+.access-options label:has(:checked) {
+  color: var(--aqua);
+  border-color: color-mix(in srgb, var(--aqua) 65%, transparent);
+  background-color: color-mix(in srgb, var(--aqua) 8%, transparent);
+}
+.access-options label:has(:focus-visible) {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+.access-options input:focus-visible {
+  outline: 0;
+}
+.access-options:disabled label {
+  cursor: default;
+}
+.access-field {
+  display: grid;
+  gap: 7px;
+  color: var(--ink);
+  font-weight: 590;
+}
+.access-field > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.access-field select,
+.access-field input {
+  width: 100%;
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 470;
+  background: var(--well);
+  border-radius: 13px;
+  padding-inline: 13px;
+  min-height: 45px;
+  text-overflow: ellipsis;
+}
+.access-field > span {
+  font-size: 0.84rem;
+  color: var(--secondary);
+  font-weight: 440;
+}
+.access-issue,
+.network-access [role='alert'] {
+  display: block;
+  color: var(--iris);
+}
+.access-actions {
+  padding-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  border-top: 1px solid var(--border);
+}
+.access-actions button:first-child:not(:only-child) {
+  margin-right: auto;
+}
+.access-actions .action {
+  padding-inline: 18px;
+  background: var(--aqua);
+  color: var(--panel);
+}
+.access-actions .action:disabled {
+  background: var(--well);
+  color: var(--muted);
+  opacity: 1;
+}
+@media (hover: hover) {
+  .access-options:not(:disabled) label:hover,
+  .access-copy:hover,
+  .access-actions button:not(.action, :disabled):hover {
+    background-color: color-mix(in srgb, var(--aqua) 11%, transparent);
+  }
+}
+@media (max-width: 520px) {
+  .access-current {
+    gap: 8px;
+    padding: 13px;
+  }
+  .access-current > svg {
+    display: none;
+  }
+  .access-copy {
+    flex-direction: column;
+    font-size: 0.77rem;
+    gap: 2px;
+    padding-inline: 2px;
+    white-space: normal;
+  }
+  .access-options label {
+    font-size: 0.84rem;
+    padding-top: 20px;
+  }
+  .access-actions button {
+    padding-inline: 6px;
+  }
+  .access-actions .action {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .access-actions .action {
+    width: 100%;
+  }
+}
+@media (forced-colors: active) {
+  .access-options label:has(:checked),
+  .access-actions .action {
+    outline: 2px solid Highlight;
+  }
+}

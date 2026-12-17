@@ -38,6 +38,11 @@ async function checkDashboard(address, expectedVersion, signal, previous) {
 
   const health = await api('health')
   assert(health.app === 'pulse' && health.version === expectedVersion, 'Unexpected Pulse version')
+  const network = await api('network')
+  assert(
+    network.managed && network.active === 'local' && '127.0.0.1:' + network.port === address,
+    'An explicit loopback address must override LAN preferences',
+  )
   const page = await get('/')
   const html = await page.text()
   assert(page.ok && html.includes('id="root"'), 'Missing Pulse dashboard')

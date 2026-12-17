@@ -288,22 +288,74 @@
   }
 }
 
-/* Insights. The energy and daily reports can run side by side only when
-   the 24-hour heat map and both comparison periods still fit. */
-@container (min-width: 106rem) {
-  .content:has(> .energy-hero):has(> .run-review) {
-    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+/* Pair related panels in source order. A full-width or loading panel must
+   never interrupt a row, including when a platform omits GPU diagnostics. */
+.insight-reports,
+.insight-summaries,
+.insight-usage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  min-width: 0;
+}
+@container (min-width: 68rem) {
+  .insight-usage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .content:has(> .energy-hero) > :not(.energy-hero, .run-review) {
-    grid-column: 1 / -1;
+  .insight-usage .workload-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (min-width: 88rem) {
+  .insight-summaries {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .insight-reports:has(> .host-activity):has(> .run-review) {
+    grid-template-columns: minmax(0, 37fr) minmax(0, 63fr);
+  }
+  .host-activity {
+    display: flex;
+    flex-direction: column;
+  }
+  .host-activity .plot {
+    flex: 1 0 11rem;
+    min-height: 0;
+  }
+}
+@container (min-width: 96rem) {
+  .insight-reports:has(> .energy-hero):has(> .run-review) {
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
   }
   .run-review .review-content {
     gap: var(--inset);
   }
-  .energy-main .energy-trace .plot {
-    height: 16rem;
+  .insight-reports:has(> .run-review) .energy-main {
+    display: flex;
+    flex-direction: column;
+  }
+  .insight-reports:has(> .run-review) .energy-trace {
+    flex: 1 0 16rem;
+    min-height: 0;
+  }
+  .insight-reports:has(> .run-review) .energy-trace .plot {
+    height: calc(100% - 8px);
   }
   .instruments.insight-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container (min-width: 100rem) {
+  .insight-usage .workload-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@container (min-width: 72rem) {
+  .instruments.insight-grid:has(> :nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (width < 72rem) {
+  .insight-grid > :nth-child(odd):last-child {
+    grid-column: 1 / -1;
   }
 }

@@ -12,6 +12,7 @@ import (
 )
 
 var sample = map[string]string{
+	".pulse-network-v1.json":                   `{"mode":"local","cidr":""}`,
 	"20261214-03.pulse-v1.jsonl":               "hour\n",
 	"20261214.pulse-30s-v1.jsonl":              "30s\n",
 	"20261214.pulse-5m-v1.jsonl":               "5m\n",

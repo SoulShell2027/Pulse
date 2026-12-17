@@ -57,6 +57,7 @@ import type { Fleet } from './deviceConfig'
 import { Insights } from './Insights'
 import { useMobileInstall } from './MobileInstall'
 import { useDiagnostics } from './Diagnostics'
+import { useNetworkAccess } from './NetworkAccess'
 
 const nav = [
   ['overview', '总览', LayoutGrid],
@@ -261,6 +262,7 @@ function currentPage(): Page {
 }
 export function App() {
   const mobile = useMobileInstall()
+  const network = useNetworkAccess()
   const [page, setPage] = useState<Page>(currentPage)
   const [span, setSpan] = useState<Span>(
     () => ranges.find(([k]) => k === new URLSearchParams(location.search).get('range'))?.[0] ?? '5m',
@@ -417,6 +419,7 @@ export function App() {
                 retry={reconnect}
                 extras={
                   <>
+                    {network.entry}
                     {diagnostics.entry}
                     {mobile.entry}
                   </>
@@ -594,6 +597,7 @@ export function App() {
         )}
       </main>
       {mobile.dialog}
+      {network.dialog}
       {diagnostics.dialog}
       {finding && (
         <QuickFind

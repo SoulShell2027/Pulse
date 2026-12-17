@@ -40,6 +40,7 @@ type appList struct {
 // Use the actual transport addresses. Host and forwarding headers may refer to
 // a proxy or a different adapter; neither is a safe substitute for a binding.
 func appView(r *http.Request, access Access, sample applications.Sample) appList {
+	access = access.current()
 	from, _ := netip.ParseAddrPort(r.RemoteAddr)
 	var here netip.AddrPort
 	if a, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr); ok {

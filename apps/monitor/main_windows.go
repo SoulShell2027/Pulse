@@ -15,13 +15,15 @@ import (
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
+	"pulse.local/monitor/internal/dashboard"
 )
 
 const serviceName = "PulseMonitor"
 
 var (
-	service     = flag.Bool("service", false, "Run as Windows service")
-	sensorAdmin = flag.Bool("sensor-admin", false, "Request elevation once for the read-only sensor reader on a 127.0.0.1 preview")
+	service        = flag.Bool("service", false, "Run as Windows service")
+	sensorAdmin    = flag.Bool("sensor-admin", false, "Request elevation once for the read-only sensor reader on a 127.0.0.1 preview")
+	recommendedLAN = flag.Bool("recommended-lan", false, "Print the suggested private IPv4 subnet for the installer and exit")
 )
 
 func openBrowser(url string) {
@@ -86,6 +88,13 @@ func writeError(err error) {
 }
 func main() {
 	flag.Parse()
+	if *recommendedLAN {
+		if flag.NFlag() != 1 || flag.NArg() != 0 {
+			os.Exit(2)
+		}
+		fmt.Println(dashboard.RecommendedLAN())
+		return
+	}
 	explicitData := *data != ""
 	if *data == "" {
 		base := os.Getenv("LOCALAPPDATA")

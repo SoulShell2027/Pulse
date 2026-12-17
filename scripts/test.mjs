@@ -26,6 +26,8 @@ run(process.execPath, [
   'scripts/release-manifest.test.mjs',
   'scripts/diagnostics.test.mjs',
   'scripts/pwa.test.mjs',
+  'scripts/network-install.test.mjs',
+  'scripts/network-access.test.mjs',
   'scripts/tower.test.mjs',
 ])
 run('go', ['test', '-count=1', 'scripts/hostcheck/main.go', 'scripts/hostcheck/main_test.go'])

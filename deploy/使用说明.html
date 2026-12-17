@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Pulse 8.0.0 · 共生使用说明 · Windows x64</title>
+<title>Pulse 8.1.0 · 共生使用说明 · Windows x64</title>
 <style>
 :root {
   --paper:#f2f6f5; --card:#fff; --ink:#132924; --text:#405655; --muted:#546d69;
@@ -187,7 +187,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
       <circle cx="20" cy="20" r="19" fill="url(#brand)" stroke="#e2fff8" stroke-opacity=".46"/>
       <path d="M6 21h8l3-9 6 16 3-9 2 2h6" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     </svg>
-    <b>Pulse</b><span>8.0.0 · 共生 · Windows 10 / 11 x64</span>
+    <b>Pulse</b><span>8.1.0 · 共生 · Windows 10 / 11 x64</span>
   </div>
   <h1>使用说明</h1>
   <p>旋转三维主机，近看主板与显卡。比较多台设备的算力，查看硬件健康档案，回放负载变化。</p>
@@ -236,6 +236,7 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
 </nav>
 <section id="start">
   <h2><span>01</span>在这台电脑上打开看板</h2>
+  <p class="callout warn"><strong>普通启动默认共享到局域网，无登录密码。</strong>允许网段中的访客可查看主机名、硬件、进程和端口。只在可信网络启动。在公共网络上，请在解压目录打开 PowerShell，用 <code>.\Pulse.exe -listen 127.0.0.1:9610</code> 限制为仅本机。</p>
   <div class="split">
     <ol class="steps">
       <li><strong>完整解压 ZIP。</strong>Pulse 程序未签名，请从可信来源获取并核对 SHA-256。右键点击压缩包，选择「全部解压」。将 <code>sensors</code> 文件夹和 <code>Pulse.exe</code> 放在同一目录。</li>
@@ -407,7 +408,14 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
 </section>
 <section id="phone">
   <h2><span>07</span>让手机或另一台电脑查看看板</h2>
-  <p>在被监测电脑上停止本机预览，选择一种服务安装方式并确认管理员提示。安装后看板随系统启动，无需登录。</p>
+  <p>普通预览也能共享。在运行 Pulse 的电脑上直连 <code>http://127.0.0.1:9610/</code> 或 <code>http://localhost:9610/</code>，打开<strong>「显示设置 → 网络访问」</strong>。保存后立即生效，下次沿用。</p>
+  <dl>
+    <div><dt>仅本机</dt><dd>停止共享，其他设备无法继续查看。</dd></div>
+    <div><dt>局域网访问</dt><dd>默认自动跟随一个私有子网，最多 /24，多个候选时优先默认路由。也可固定某个推荐子网。无合适子网时暂时仅本机可用。</dd></div>
+    <div><dt>自定义</dt><dd>填写允许来访的 RFC 1918 私有 IPv4 来源网段（/16 至 /32）。系统防火墙也须放行。</dd></div>
+  </dl>
+  <p class="small">手动指定 <code>-listen</code>、<code>-allow</code>、启用 <code>-discover</code> 或使用仅本机的增强预览时，由启动参数管理。</p>
+  <p>如需开机自启，先停止预览，选择一种服务安装方式并确认管理员提示。安装后看板随系统启动，无需登录。</p>
   <figure class="network">
     <div>
       <svg width="54" height="44" viewBox="0 0 54 44" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
@@ -433,9 +441,10 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
     <li><strong>确认服务。</strong>看板 <code>PulseMonitor</code> 仍使用 <code>LocalService</code> 账户。独立采集服务沿用 <code>PulseCpuSensors</code> 名称，以高权限 <code>LocalSystem</code> 账户只读访问本机传感器，不监听网络。</li>
     <li><strong>检查整机读数。</strong>在「硬件」展开「扩展传感器」，查看 CPU、主板、控制器和显卡的读数。硬件支持时，还能查看风扇和水泵转速、冷却液流量、内存与存储设备温度。</li>
     <li><strong>用手机访问。</strong>在电脑上点看板左上角的主机名，查看局域网 IPv4 地址。手机连到同一可信网络，打开 <code>http://电脑的IPv4地址:9610/</code>，把中文部分换成实际地址。</li>
-    <li><strong>核对范围。</strong>首次安装默认最多允许当前 /24 子网，防火墙规则限专用和域网络。自定义网段或端口见 <code>README.txt</code>，启用整机采集仍用 <code>-CpuService</code> 参数。</li>
+    <li><strong>核对范围。</strong>首次安装服务默认最多允许当前 /24 子网，防火墙规则限专用和域网络。若已指定授权网段，页面只能在该范围内调整。自定义网段或端口见 <code>README.txt</code>，启用整机采集仍用 <code>-CpuService</code> 参数。</li>
   </ol>
-  <p class="callout warn"><strong>仅限可信内网。</strong>看板使用明文 HTTP，无登录密码。允许网段内的访问者能看到硬件型号、主板厂商、BIOS 版本、监控芯片、原始传感器读数、应用、监听地址、端口和进程。请勿映射到公网。Pulse 不会替其他应用开放访问权限。</p>
+  <p class="small">没有合适的私网时也能安装，脚本不会创建防火墙规则。自动模式下暂时仅本机可用，接入合适的私网后自动跟随。请核对系统防火墙是否允许查看设备访问。</p>
+  <p class="callout warn"><strong>仅限可信内网。</strong>看板使用明文 HTTP，无登录密码。允许网段内的访问者能看到硬件读数、应用、监听地址、端口和进程。请勿映射到公网。Pulse 不会替其他应用开放访问权限。</p>
 </section>
 </div>
 <div class="sheet">
@@ -461,17 +470,18 @@ footer {display:flex;flex-wrap:wrap;justify-content:space-between;color:var(--mu
   <h2><span>09</span>升级、卸载与常见问题</h2>
   <p><strong>更新本机预览</strong>　停止预览，解压新包，复制仍在使用的 <code>apps.json</code> 和旧版 <code>devices.json</code>。沿用数据目录可保留历史和从页面保存的设备列表。</p>
   <p><strong>更新服务</strong>　普通包或增强包均可运行 <code>Install.cmd</code> 更新看板和已安装的独立采集服务。服务会短暂重启，默认保留配置文件、设备列表、硬件历史、监听地址、端口、网段及防火墙配置，无需重装 PawnIO。</p>
+  <p><strong>备份和回退</strong>　数据目录中的 <code>.pulse-network-v1.json</code> 随备份恢复。回退前停止新版并备份最新数据，旧程序启动前恢复原服务命令，移除 <code>-network-ui</code> 并核对访问范围。旧版不读取网页保存的网络设置。</p>
   <p><strong>卸载服务</strong>　运行 <code>Uninstall.cmd</code> 可移除看板服务、独立采集服务、程序及配套防火墙规则。设备列表、历史记录和 PawnIO 驱动会保留。</p>
   <dl>
     <div><dt>浏览器打不开</dt><dd>在本机打开 <code>http://127.0.0.1:9610/api/health</code>，应显示应用名和版本。若端口已占用，检查旧预览或已安装的服务。</dd></div>
     <div><dt>传感器显示「—」</dt><dd>确认 <code>sensors</code> 目录与程序来自同一版本，文件齐全。预览见第 06 节，增强服务见第 07 节。查看 NVIDIA 指标需要正常工作的显卡驱动。</dd></div>
-    <div><dt>手机连不上</dt><dd>确认电脑已开机并安装服务，核对 IPv4、端口、网段和网络类型。访客 Wi-Fi 可能隔离设备。请勿关闭防火墙。</dd></div>
+    <div><dt>手机连不上</dt><dd>确认看板正在运行，核对网络访问设置、IPv4、端口和防火墙规则。访客 Wi-Fi 可能隔离设备。请勿关闭防火墙。</dd></div>
     <div><dt>应用入口消失了</dt><dd>先继续刷新，清空搜索并切回「全部」。确认目标程序仍在监听。收藏离线时请切到卡片视图。需要更多帮助时，点应用页的「访问说明」。</dd></div>
     <div><dt>采集或安装异常</dt><dd>按 <kbd>Win</kbd> + <kbd>R</kbd>，输入 <code>services.msc</code> 查看 Pulse Compute Monitor 服务。若历史目录里有 <code>last-error.log</code>，请查看最近的错误信息。</dd></div>
   </dl>
 </section>
 </div>
-<footer><span>Pulse 8.0.0 · 离线使用说明　按 <kbd>Ctrl</kbd> + <kbd>P</kbd> 打印或另存为 PDF</span><a href="#top">回到开头 ↑</a></footer>
+<footer><span>Pulse 8.1.0 · 离线使用说明　按 <kbd>Ctrl</kbd> + <kbd>P</kbd> 打印或另存为 PDF</span><a href="#top">回到开头 ↑</a></footer>
 </main>
 </body>
 </html>

@@ -27,7 +27,7 @@ var errUnsafe = errors.New("refusing a link, special file, or changed path")
 func allowed(name string) bool {
 	switch name {
 	case "review/apps.json", "review/devices.json",
-		"data/.pulse-health-v1.json", "data/.pulse-devices-v1.json", "data/.pulse-device-events-v1.json":
+		"data/.pulse-network-v1.json", "data/.pulse-health-v1.json", "data/.pulse-devices-v1.json", "data/.pulse-device-events-v1.json":
 		return true
 	}
 	file, ok := strings.CutPrefix(name, historyPrefix)

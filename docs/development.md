@@ -18,7 +18,11 @@ pnpm dev
 
 打开 [开发看板](http://127.0.0.1:5173/)。Vite 将 `/api` 转给本机 `9611` 上的 Go 服务，开发历史单独存入 `output/dev-history`。前端支持热更新。修改 Go 后按 `Ctrl+C` 停止，再运行 `pnpm dev`。
 
+测试[网络访问](guide.md#网络访问)请使用独立数据目录，直连 Go 看板的实际端口。开发服务显式指定 `-listen`，Vite 代理也不满足网络设置的直连条件。普通启动默认共享到一个私有子网，隔离测试应显式绑定 `127.0.0.1`。运行 `node --test scripts/network-install.test.mjs` 可模拟服务升级，无需启停本机服务。
+
 ## 验证与打包
+
+检查洞察布局时，打开 `/#insights`，从 320 到 2560 像素调整窗口。覆盖 Windows 独显、Linux 三张诊断卡、统一内存无功耗、无 GPU 和运行日报请求失败。每组内每行应从内容区左侧排至右侧，卡片和页面都不应横向溢出。展开和收起 14 天热力图时，检查同排趋势图的高度能随之变化并恢复。
 
 | 目标 | 命令 | 产出或检查内容 |
 | --- | --- | --- |
@@ -38,7 +42,7 @@ Windows 的真实硬件读取测试需显式设置环境变量 `PULSE_HARDWARE_T
 
 ### 发布前核对
 
-1. 同步更新根目录、`apps/web` 和 `packages/ui` 的 `package.json` 及说明文件。[版本规则](../scripts/release.mjs)接受正式版和候选版。当前版本为 `8.0.0`，完整看板版本为 `8.0.0-organic`。
+1. 同步更新根目录、`apps/web` 和 `packages/ui` 的 `package.json` 及说明文件。[版本规则](../scripts/release.mjs)接受正式版和候选版。当前版本为 `8.1.0`，完整看板版本为 `8.1.0-organic`。
 2. 停止从同一输出目录启动的预览，再构建。核对 `Ready` 清单、同名 `.sha256` 与包内说明。旧文件可能仍在 `dist/`。
 3. [检查当前验证范围](platforms.md)。编译通过、实机启动、硬件读取和浏览器交互要分别记录。[旧版验证摘要](legacy-validation.md)仅作历史参考。
 
@@ -52,7 +56,7 @@ curl.exe --noproxy "*" -fsS "http://127.0.0.1:9610/api/snapshot?range=5m&gpu=0" 
 
 在 macOS 或 Linux 上将 `curl.exe` 换为 `curl`。若使用 `pnpm dev`，将端口改为 `9611`。
 
-用浏览器打开 `dist/Pulse-8.0.0-preview.html`。可切换场景、旋转和观察部件。预览只含采样快照和短趋势，不继续采集。导出脚本省略主机名、IP、进程和设备列表，保留平台、部分机型标识、部件型号与读数。分享前请核对画面内容。文件不会进入安装包。
+用浏览器打开 `dist/Pulse-8.1.0-preview.html`。可切换场景、旋转和观察部件。预览只含采样快照和短趋势，不继续采集。导出脚本省略主机名、IP、进程和设备列表，保留平台、部分机型标识、部件型号与读数。分享前请核对画面内容。文件不会进入安装包。
 
 ## 在哪里改代码
 
@@ -76,6 +80,8 @@ curl.exe --noproxy "*" -fsS "http://127.0.0.1:9610/api/snapshot?range=5m&gpu=0" 
 
 | 请求 | 返回内容 |
 | --- | --- |
+| `GET /api/network` | 仅本机 `127.0.0.1` 或 `localhost` 按实际端口直连。返回当前生效范围、推荐子网、启动限制及 `revision` |
+| `PUT /api/network` | 同源直连，要求 `X-Pulse-Network: 1` 和 JSON 字段 `mode`、`cidr`、`revision`。模式为 `local`、`lan` 或 `custom`。仅本机和自动跟随时 `cidr` 传空字符串。配置冲突时重新获取状态 |
 | `GET /api/updates` | 本机同源直连的已缓存更新状态。不会触发联网，不接受 URL、路径和查询参数 |
 | `GET /api/health` | 应用标识和版本。首帧尚未生成时可能返回 503 |
 | `GET /api/snapshot?range=5m&gpu=0` | 实时快照与所选时段的历史。范围支持 `5m`、`1h`、`6h`、`24h`、`7d`、`30d`、`1y` |

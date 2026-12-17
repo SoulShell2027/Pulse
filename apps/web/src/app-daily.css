@@ -5,7 +5,7 @@
 .day-app-summary {
   display: grid;
   grid-template-columns: minmax(0, 1.9fr) minmax(13rem, 1fr);
-  gap: clamp(1.4rem, 4vw, 4rem);
+  gap: clamp(1.4rem, 4cqi, 4rem);
   align-items: center;
 }
 .day-app-service,
@@ -172,7 +172,7 @@
     transition: width 0.6s var(--ease);
   }
 }
-@container app-daily (max-width:42rem) {
+@container app-daily (max-width:39rem) {
   .day-app-summary {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;

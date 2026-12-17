@@ -34,7 +34,8 @@ var (
 	variant     = flag.String("update-variant", "", "enhanced for Windows drivers, cli for macOS tarball; default Windows standard, macOS DMG or Linux archive")
 	sensors     = flag.Bool("sensors", true, "Enable additional hardware sensors")
 	noOpen      = flag.Bool("no-open", false, "Do not open a browser")
-	listen      = flag.String("listen", "127.0.0.1:9610", "HTTP bind address")
+	networkUI   = flag.Bool("network-ui", false, "Allow local settings to control explicit listener under the -allow ceiling")
+	listen      = flag.String("listen", "127.0.0.1:9610", "Explicit HTTP address (default: automatic private LAN, otherwise localhost)")
 	allow       = flag.String("allow", "", "Private IPv4 subnet allowed in addition to localhost")
 	discover    = flag.Bool("discover", false, "Announce and receive Pulse ports on a matching private IPv4 LAN (requires -allow and LAN HTTP bind)")
 	data        = flag.String("data", "", "History directory")
@@ -87,19 +88,29 @@ func runMigration(explicitData bool) (bool, error) {
 }
 
 func run(ctx context.Context, ready func()) error {
-	acl, err := dashboard.NewAccess(*allow)
-	if err != nil {
-		return err
-	}
-	root, _ := fs.Sub(ui, "ui")
-	store := history.Open(*data)
-	monitor := dashboard.NewMonitor(acl, *data)
-	app := &http.Server{Handler: monitor.Handler(store, root, acl, version), ReadTimeout: 6 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 35 * time.Second, MaxHeaderBytes: 8192}
-	ln, err := net.Listen("tcp4", *listen)
+	explicit := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "listen" || f.Name == "allow" {
+			explicit = true
+		}
+	})
+	ln, acl, err := dashboard.ListenDashboard(dashboard.NetworkOptions{
+		Listen: *listen, Allow: *allow, Directory: *data,
+		Managed:     explicit && !*networkUI || *discover || sensorPrompt(),
+		LegacyLocal: *service && !explicit && !*networkUI,
+	})
 	if err != nil {
 		return err
 	}
 	defer ln.Close()
+	*listen = ln.Addr().String()
+	networkCtx, cancelNetwork := context.WithCancel(ctx)
+	defer cancelNetwork()
+	go ln.Watch(networkCtx)
+	root, _ := fs.Sub(ui, "ui")
+	store := history.Open(*data)
+	monitor := dashboard.NewMonitor(acl, *data)
+	app := &http.Server{Handler: monitor.Handler(store, root, acl, version), ReadTimeout: 6 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 35 * time.Second, MaxHeaderBytes: 8192}
 	monitor.Updates.Start(ctx, update.Config{Feed: *feed, Key: *publisher, Directory: *downloads, Version: version, Variant: *variant})
 	if *discover {
 		stop := monitor.StartDiscovery(ctx, ln.Addr().(*net.TCPAddr).AddrPort())
